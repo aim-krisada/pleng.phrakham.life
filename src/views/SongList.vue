@@ -337,7 +337,8 @@ function draftDate(d) {
 
 // ---- bookshelf derivations (pure logic in lib/bookshelf.js, unit-tested there) ----
 // grouped by `category` (real books); each entry = { code, name, count, fallback }.
-const shelf = computed(() => orderedBooks(shownSongs.value)) // ordered เล่ม, empties hidden
+// ordered เล่ม · the public sees only books with songs; the team also sees an empty book (ใบ v3/pleng#184)
+const shelf = computed(() => orderedBooks(shownSongs.value, { includeEmpty: loggedIn.value }))
 // m1.wpa.24.us01 — วิธีเรียงและทิศทางของ "เล่มที่เปิดอยู่" อ่านจากค่าที่จำแยกทีละเล่ม
 // (lib/sortPref.js) ⇒ สลับเล่มแล้วลำดับกลับไปเป็นแบบที่เล่มนั้นถูกทิ้งไว้ · เล่มที่ยังไม่เคยแตะ
 // ตกไปใช้ เลขข้อ น้อยไปมาก · การเรียงจริงยังเป็นหน้าที่ของ songSort.js ที่นี่แค่ส่งค่าที่เลือกต่อไป
@@ -881,6 +882,10 @@ onMounted(async () => {
         </div>
       </div>
       <p v-if="shelf.length === 0" class="muted empty">{{ booksEmptyMsg }}</p>
+      <!-- ใบ v3/pleng#184 — ผู้อนุมัติเพิ่ม เปลี่ยนชื่อ เลื่อน และลบเล่มเอง (views/BookManage.vue) -->
+      <p v-if="canApprove" class="shelf-manage">
+        <router-link to="/books" class="facet-chip book-numbers" data-test="book-manage">จัดการเล่ม</router-link>
+      </p>
     </section>
   </div>
 </template>
@@ -1292,4 +1297,5 @@ onMounted(async () => {
 .empty { padding: var(--sp-4) 0; }
 /* ใบ v3/pleng#182 — the ใส่เลขเพลง link is a router-link: no underline, same finger size as the chips */
 .book-numbers { text-decoration: none; display: inline-flex; align-items: center; min-height: 44px; }
+.shelf-manage { margin: 12px 0 0; }
 </style>

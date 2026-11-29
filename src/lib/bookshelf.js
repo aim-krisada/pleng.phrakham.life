@@ -9,19 +9,42 @@
 // เล่มเล็ก 282") — handled in the component via bookCodes.js, not here.
 
 // The app's ONE song-ordering rule (B131) — this file used to carry its own comparator.
+import { reactive } from 'vue'
 import { sortSongs, DEFAULT_SORT, DEFAULT_DIR } from './songSort.js'
 
-// The real books, in shelf order, with their display names. Data-driven: any category
-// code the data actually carries appears even if it's not in this map (raw code shown),
-// so a newly-imported book needs no code change here. THREE canonical books only (P'Aim
-// 12 ก.ค. — see docs/ds/home-redesign.md §Taxonomy): the old `yuwachon` (0 songs, never
-// used) was replaced by `dek-lek` (เด็กเล็ก). เด็กเล็ก songs are imported later with this
-// code; the book stays hidden until it has songs (orderedBooks drops empty เล่ม).
-export const CATEGORY_ORDER = ['lem-yai', 'anuchon', 'dek-lek']
-export const CATEGORY_NAMES = {
-  'lem-yai': 'เล่มใหญ่',
-  anuchon: 'อนุชน',
-  'dek-lek': 'เด็กเล็ก',
+// The real books, in shelf order, with their display names.
+//
+// ใบ v3/pleng#184 — the list now lives in the database (table book_categories, db/019) so an approver
+// adds, renames, reorders and deletes books on จัดการเล่ม without a code change. These two objects are
+// Vue-reactive and are filled IN PLACE by applyBookList() once lib/books.js has read the table, so every
+// computed that reads them (the shelf, the editor's หมวด list, names on cards) follows by itself.
+// Until then — or for good, if the table is not installed yet or the read fails — they hold the 3 books
+// below (P'Aim 12 ก.ค.: เล่มใหญ่ · อนุชน · เด็กเล็ก), exactly what the site always showed.
+// Any category code the songs carry that is NOT in the list still appears, under its raw code.
+export const DEFAULT_BOOKS = Object.freeze([
+  Object.freeze({ code: 'lem-yai', name: 'เล่มใหญ่' }),
+  Object.freeze({ code: 'anuchon', name: 'อนุชน' }),
+  Object.freeze({ code: 'dek-lek', name: 'เด็กเล็ก' }),
+])
+export const CATEGORY_ORDER = reactive(DEFAULT_BOOKS.map((b) => b.code))
+export const CATEGORY_NAMES = reactive(Object.fromEntries(DEFAULT_BOOKS.map((b) => [b.code, b.name])))
+
+// Replace the book list in place with [{ code, name }] in shelf order. Rows without a code or a name
+// are skipped. An empty or invalid list changes nothing (never wipe the shelf on a bad read).
+export function applyBookList(list) {
+  const clean = (Array.isArray(list) ? list : [])
+    .map((b) => ({ code: String(b?.code ?? '').trim(), name: String(b?.name ?? '').trim() }))
+    .filter((b) => b.code && b.name)
+  if (!clean.length) return false
+  CATEGORY_ORDER.splice(0, CATEGORY_ORDER.length, ...clean.map((b) => b.code))
+  for (const k of Object.keys(CATEGORY_NAMES)) delete CATEGORY_NAMES[k]
+  for (const b of clean) CATEGORY_NAMES[b.code] = b.name
+  return true
+}
+
+// The current list as [{ code, name }] in shelf order — for pickers and จัดการเล่ม.
+export function bookList() {
+  return CATEGORY_ORDER.map((code) => ({ code, name: CATEGORY_NAMES[code] || code }))
 }
 
 // Sentinel for the "อื่นๆ / ยังไม่จัดเล่ม" bucket (songs with no category). Not a real
@@ -145,16 +168,19 @@ export function tallyCategories(songs) {
 // `unfinished` rides on every entry (0 when the เล่ม is complete) so the landing row can print
 // it without a second pass over the songs. Additive — nothing that already reads
 // { code, name, count, fallback } changes.
-export function orderedBooks(songs) {
+//
+// `includeEmpty` (ใบ v3/pleng#184): the signed-in team also sees books with 0 songs, so a book พี่เปา just
+// added on จัดการเล่ม is on the shelf at once. The public still sees only books that have songs.
+export function orderedBooks(songs, { includeEmpty = false } = {}) {
   const { counts, none, unfinished, noneUnfinished } = tallyCategories(songs)
-  const known = CATEGORY_ORDER.filter((c) => (counts.get(c) || 0) > 0)
+  const known = CATEGORY_ORDER.filter((c) => includeEmpty || (counts.get(c) || 0) > 0)
   const extra = [...counts.keys()]
     .filter((c) => !CATEGORY_NAMES[c] && (counts.get(c) || 0) > 0)
     .sort((a, b) => a.localeCompare(b, 'th'))
   const shelf = [...known, ...extra].map((c) => ({
     code: c,
     name: categoryName(c),
-    count: counts.get(c),
+    count: counts.get(c) || 0,
     unfinished: unfinished.get(c) || 0,
     fallback: false,
   }))
