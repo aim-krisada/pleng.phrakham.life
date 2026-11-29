@@ -12,7 +12,7 @@ import { lintBar, SEVERITY } from '../lib/notationLint.js'
 import { migrateToV2, splitSyllables, joinSyllables, resolveContent, lyricSetName, lyricSetIndex, setCaption, songLangs, shownLangs, orderLangs, LANG_LABEL, langMarks } from '../lib/songModel.js'
 import { songLangChoice } from '../store.js'
 import { songHaystack } from '../lib/songSearch.js'
-import { visibleSongs, categoryName } from '../lib/bookshelf.js'
+import { visibleSongs, categoryName, bookList } from '../lib/bookshelf.js'
 import { sortSongs } from '../lib/songSort.js'
 import { songBookRefs, parseBookRefs, bookRefsCodeText, bookRefLabels } from '../lib/bookCodes.js'
 import { pendingReview } from '../lib/reviewQueue.js'
@@ -411,15 +411,11 @@ const themeText = (t) => String(t ?? '').trim()
 const themeOk = (t) => themeText(t).length > 0 && themeText(t).length <= 60
 const themeErr = (t) =>
   themeText(t).length > 60 ? 'ชื่อธีมยาวเกินไป (ไม่เกิน 60 ตัวอักษร)' : 'พิมพ์ชื่อธีม หรือเลือก "— ไม่ระบุธีม —"'
-// The 3 canonical books (P'Aim 12 ก.ค. — see docs/ds/home-redesign.md §Taxonomy) are the ONLY
-// choices in the "หมวด" ComboSelect. Hard lock: no allow-custom — a value not in this list must
-// not stick, so an editor can only pick one of the 3 books. Extending the taxonomy (rename or a
-// 4th book) is an admin job (B096, deferred), not a free-text field. 1 song = 1 book (single-select).
-const CATEGORY_OPTIONS = [
-  { value: 'lem-yai', label: 'เล่มใหญ่' },
-  { value: 'anuchon', label: 'อนุชน' },
-  { value: 'dek-lek', label: 'เด็กเล็ก' },
-]
+// The books on the home shelf are the ONLY choices in the "หมวด" ComboSelect. Hard lock: no
+// allow-custom — a value not in this list must not stick. Since ใบ v3/pleng#184 the list comes from the
+// database (lib/books.js → bookshelf.js, reactive), so a book an approver adds on จัดการเล่ม shows here
+// at once; adding a book is done THERE, never by typing here. 1 song = 1 book (single-select).
+const CATEGORY_OPTIONS = computed(() => bookList().map((b) => ({ value: b.code, label: b.name })))
 
 // melodies + play order (v2). An arrangement row stores its words as a `syllables`
 // array (one token per syllable-bearing note) so the per-note lyric boxes under the

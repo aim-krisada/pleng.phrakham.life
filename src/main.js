@@ -29,6 +29,11 @@ router.afterEach(() => {
 // even then nothing goes to Google before the visitor says yes on the bar.
 installPageTracking(router)
 
+// ใบ v3/pleng#184 — the home-shelf books come from the database (จัดการเล่ม). Until the read answers,
+// or if it fails, the site shows the 3 built-in books.
+import { loadBooks } from './lib/books.js'
+loadBooks()
+
 createApp(App).use(router).mount('#app')
 
 // B107 step 9 — PWA service worker: precache the self-hosted instrument samples + app shell so the
