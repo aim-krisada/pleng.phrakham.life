@@ -23,6 +23,7 @@ function reason(error) {
   if (isNoTable(error)) return 'no-table'
   if (error.code === '23505') return 'duplicate'
   if (error.code === '42501') return 'refused'
+  if (error.code === 'P0002') return 'no-book'
   return error.message || 'error'
 }
 
@@ -137,5 +138,16 @@ export async function deleteBook(code) {
   const { data, error } = await supabase.rpc('delete_book', { p_code: code })
   if (error) return { error: reason(error) }
   await loadBooks({ force: true })
+  return { error: null, moved: Number(data) || 0 }
+}
+
+// Move many songs to one book in one database step (move_songs_to_book, db/020 · ใบ v3/pleng#185).
+// `code` null/'' = ยังไม่จัดเล่ม. Only the book changes; open drafts of those songs follow.
+// Returns { error: null, moved: n } or { error: reason }.
+export async function moveSongs(ids, code) {
+  const list = [...new Set((ids || []).filter(Boolean))]
+  if (!list.length) return { error: null, moved: 0 }
+  const { data, error } = await supabase.rpc('move_songs_to_book', { p_ids: list, p_code: code || null })
+  if (error) return { error: reason(error) }
   return { error: null, moved: Number(data) || 0 }
 }
