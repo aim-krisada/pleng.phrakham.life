@@ -769,9 +769,11 @@ function cellFlex(it) { return it?.flex || '0 0 auto' }
 .dk-bar.dk-one .dk-row + .dk-row { margin-top: 0; }
 .dk-bar.dk-one .dk-seekrow :deep([role="slider"]) { min-width: 240px; }
 /* page-drawn buttons (ท่อน · เสียงดนตรี · download · Aa · ความเร็ว) get the same 48px floor —
-   only the button on the bar, never the buttons inside its popover */
-.dk-bar .dk-btnrow > .dk-cell > :deep(button),
-.dk-bar .dk-btnrow > .dk-cell > :deep(:not(.dk-pop) > button) { min-width: var(--touch-min); min-height: var(--touch-min); }
+   only the button on the bar, never the buttons inside its popover.
+   A button that sets its own size and reach marks itself `dk-ownsize` (ฝึกร้อง | แผ่นเพลง, ใบ v3/pleng#160): the
+   floor made its halves taller than the pill they sit in. */
+.dk-bar .dk-btnrow > .dk-cell > :deep(button:not(.dk-ownsize)),
+.dk-bar .dk-btnrow > .dk-cell > :deep(:not(.dk-pop) > button:not(.dk-ownsize)) { min-width: var(--touch-min); min-height: var(--touch-min); }
 /* the editor's key band: on the narrowest phones the gap tightens (to 2px at 360px) so all 11
    keys of the longer row fit without running off the screen */
 .dk-bar .dk-keyrow { gap: clamp(2px, calc((100vw - 344px) / 10), 4px); }

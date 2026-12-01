@@ -317,14 +317,14 @@ const items = computed(() => {
       <span class="st-vm" role="group" aria-label="เลือกหน้า ฝึกร้อง หรือ แผ่นเพลง">
         <button
           type="button"
-          class="st-vmbtn"
+          class="st-vmbtn dk-ownsize"
           :class="{ on: viewMode !== 'sheet' }"
           :aria-pressed="viewMode !== 'sheet' ? 'true' : 'false'"
           @click="emit('view-mode', 'sing')"
         ><span class="st-vmlbl">ฝึกร้อง</span></button>
         <button
           type="button"
-          class="st-vmbtn"
+          class="st-vmbtn dk-ownsize"
           :class="{ on: viewMode === 'sheet' }"
           :aria-pressed="viewMode === 'sheet' ? 'true' : 'false'"
           @click="emit('view-mode', 'sheet')"
@@ -360,20 +360,37 @@ const items = computed(() => {
 </template>
 
 <style scoped>
-/* ===== ใบ v3/pleng#160 — ฝึกร้อง | แผ่นเพลง (a two-part pill, the page showing is filled) ===== */
-.st-vm { display: inline-flex; align-items: stretch; height: 40px; border: 1px solid var(--brand); border-radius: 20px; overflow: hidden; }
-/* flex + line-height 1: the Thai words sit in the middle of the pill (they sat low — พี่เอม 15 พ.ย. 2569) */
-.st-vmbtn { display: inline-flex; align-items: center; justify-content: center; line-height: 1; min-height: 0; height: 100%; padding: 0 12px; border: 0; border-radius: 0; background: var(--card, #fff); color: var(--brand); font: inherit; font-size: 0.9rem; font-weight: 600; white-space: nowrap; cursor: pointer; }
-.st-vmbtn + .st-vmbtn { border-left: 1px solid var(--brand); }
-/* พี่เอม 15 พ.ย. 2569 (2nd time) — on the phone the words still looked low: a Thai line box keeps room for the
-   vowel marks above (ึ ้), so the letters' body sits under the box's middle. Trim the box to the letters'
-   body (x-height → baseline) so THAT is what gets centred. Browsers without text-box keep the old look. */
+/* ===== ใบ v3/pleng#160 — ฝึกร้อง | แผ่นเพลง (a two-part pill, the page showing is filled) =====
+   พี่เอม 1 ธ.ค. 2569 "จอเล็ก android ไม่ pixel perfect เช่นเดียวกับ ipad" — what was wrong:
+   1. the bar's 48px floor for its buttons (DockKey) beat this rule, so each half was 48px tall inside a 40px
+      pill: the overflow was clipped away and the words were centred 4px below the pill's middle. The halves
+      now opt out of that floor (dk-ownsize) and are exactly the pill's height.
+   2. `font: inherit` came after `line-height: 1` and put the line height back to 1.6.
+   3. the filled half was clipped by the pill's rounded edge, leaving a pale hairline inside the border on
+      high-density screens. Each half now draws its own border and round corners, so fill and border are
+      one shape with nothing between them. The second half lies 1px over the first, so where the halves meet
+      on a part-pixel there is no pale gap either: the two borders sit on top of each other as one line.
+   Size follows Material 3 segmented buttons: 40px to the eye, a 48px touch target (4px above and below,
+   invisible). On a Fold opened flat the bar's buttons are 44px, and the pill is 44px with no extension. */
+.st-vm { --vm-h: 40px; --vm-reach: 4px; display: inline-flex; align-items: stretch; height: var(--vm-h); }
+.st-vmbtn {
+  position: relative; display: inline-flex; align-items: center; justify-content: center;
+  box-sizing: border-box; height: var(--vm-h); min-height: 0; min-width: 0; padding: 0 12px;
+  border: 1px solid var(--brand); border-radius: 0; background: var(--card, #fff); color: var(--brand);
+  font-family: inherit; font-size: 0.9rem; font-weight: 600; line-height: 1; white-space: nowrap; cursor: pointer;
+}
+.st-vmbtn:first-child { border-radius: calc(var(--vm-h) / 2) 0 0 calc(var(--vm-h) / 2); }
+.st-vmbtn:last-child { border-radius: 0 calc(var(--vm-h) / 2) calc(var(--vm-h) / 2) 0; margin-left: -1px; }
+.st-vmbtn::before { content: ''; position: absolute; inset: calc(-1px - var(--vm-reach)) 0; }
+/* the words: a Thai line box keeps room for the marks above (ึ ้), so where the browser can, trim the box to
+   the letters' body (x-height → baseline) and centre THAT (พี่เอม 15 พ.ย. 2569). With line-height 1 the
+   untrimmed box lands within half a pixel of the same place, so browsers without text-box look the same. */
 .st-vmlbl { display: block; text-box: trim-both ex alphabetic; }
 .st-vmbtn.on { background: var(--brand); color: #fff; }
-.st-vmbtn:focus-visible { outline: 2px solid var(--brand); outline-offset: -4px; }
+.st-vmbtn:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; z-index: 1; }
 @media (max-width: 420px) { .st-vmbtn { padding: 0 8px; font-size: 0.82rem; } }
 /* a Fold opened flat: slimmer, so the whole bar fits one row (DockKey's 600–767px rule) */
-@media (min-width: 600px) and (max-width: 767px) { .st-vmbtn { padding: 0 9px; } .st-vm { height: 44px; border-radius: 22px; } }
+@media (min-width: 600px) and (max-width: 767px) { .st-vm { --vm-h: 44px; --vm-reach: 0px; } .st-vmbtn { padding: 0 9px; } }
 
 /* ===== ไทม์ไลน์ ===== */
 /* The timeline cell asks for its natural width (so it never overflows into คีย์ · B1) but the RAIL
