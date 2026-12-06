@@ -16,6 +16,7 @@ import { loadBookPhrases, bookPhraseMap, bookPhraseNotice } from '../lib/bookPhr
 import { stopPlayback } from '../lib/midi.js'
 import { singTarget, keepInBox, SING_HANDS_OFF_MS } from '../lib/singFollow.js'
 import { KEYS } from '../lib/chords.js'
+import { noteBook } from '../lib/currentBook.js'
 import { tier, canStore, initAuth, shellMenu, currentSong, sheetLyricJoin, newSongRequest, songLangChoice } from '../store.js'
 import { trackPage, songPageTitle, trackFeature, trackDeadEnd, songParts } from '../lib/analytics.js'
 import { songBookRefs } from '../lib/bookCodes.js'
@@ -220,6 +221,8 @@ watch(
     // I1: the open song is the store SSOT for the navbar (title + DownloadTool) — every
     // mode + the editor feed liveSong, so this stays in sync as the song/title changes.
     currentSong.value = s
+    // ใบ v3/pleng#189 — remember the เล่ม being sung from, so 🔍 lists its songs first
+    if (s) noteBook(s.category)
   },
   { immediate: true },
 )

@@ -32,6 +32,7 @@ import { SITE_NAME } from '../lib/songName.js'
 import FavStar from '../components/FavStar.vue'
 import SongRow from '../components/SongRow.vue'
 import { songLangNames } from '../lib/songLangNames.js'
+import { currentBook, noteBook } from '../lib/currentBook.js'
 import { trackSearch, trackSearchSelect, noteOpenFrom, trackAction } from '../lib/analytics.js'
 
 const router = useRouter()
@@ -391,7 +392,8 @@ const booksEmptyMsg = computed(() =>
 // restores the full-catalog scope automatically. `inBook` is already songsInBook(shown, active).
 const searchBase = computed(() => (activeBook.value ? inBook.value : shownSongs.value))
 const results = computed(() => {
-  let list = filterSongs(searchBase.value, query.value)
+  // ใบ v3/pleng#189 — across every book, the เล่ม the reader is singing from comes first
+  let list = filterSongs(searchBase.value, query.value, { preferBook: activeBook.value ? null : currentBook.value })
   if (onlyUnverified.value) list = list.filter((s) => !s.verified)
   if (theme.value) list = list.filter((s) => s.theme === theme.value)
   return list
@@ -433,6 +435,7 @@ function foundInLabel(s) {
 }
 
 function openBook(code) {
+  noteBook(code)
   activeBook.value = code
   level.value = 'songs'
   router.replace({ path: '/', query: { book: code } })
