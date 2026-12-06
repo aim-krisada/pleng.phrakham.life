@@ -657,7 +657,8 @@ onMounted(async () => {
       <div class="level-head">
         <!-- หัวข้อบอกตรง ๆ ว่ากำลังดูอะไรอยู่: ค้นหา / เฉพาะที่ยังทำไม่เสร็จ (+ ชื่อเล่มถ้าจำกัดเล่ม)
              ⛔ ห้ามค้างคำว่า "ผลการค้นหา" ตอนที่ไม่มีใครค้นอะไร — คนจะไม่รู้ว่าทำไมได้รายการนี้มา -->
-        <h2 v-if="searching">ผลการค้นหา</h2>
+        <!-- ใบ v3/pleng#189 — inside a เล่ม the cards carry no book chip, so the heading names the เล่ม -->
+        <h2 v-if="searching">ผลการค้นหา{{ activeBookMeta ? ' · ' + activeBookMeta.name : '' }}</h2>
         <h2 v-else>{{ W.unfinished }}{{ activeBookMeta ? ' · ' + activeBookMeta.name : ' · ทุกเล่ม' }}</h2>
         <span class="count muted" aria-live="polite">{{ results.length }} เพลง</span>
         <!-- ทางออก: กลับไปหน้าแรก/เข้าเล่ม โดยไม่ต้องไปงมปิดสวิตช์เอง (ปิดสวิตช์ก็ยังทำได้อยู่) -->

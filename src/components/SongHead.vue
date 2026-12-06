@@ -13,8 +13,10 @@ const props = defineProps({
   info: { type: Object, default: () => ({ key: '', meter: '', refs: '' }) }, // songHeadInfo()
   head: { type: Boolean, default: true }, // show the คีย์ · จังหวะ · อ้างอิง line
   screenTitle: { type: Boolean, default: false },
+  // ใบ v3/pleng#189 — which เล่ม the song is from; on screen only (print keeps its fixed one-line head)
+  book: { type: String, default: '' },
 })
-const hasHead = computed(() => props.head && !!(props.info.key || props.info.meter || props.info.refs))
+const hasHead = computed(() => props.head && !!(props.info.key || props.info.meter || props.info.refs || props.book))
 </script>
 
 <template>
@@ -22,7 +24,7 @@ const hasHead = computed(() => props.head && !!(props.info.key || props.info.met
   <!-- ใบ v3/pleng#123 — the song's key and meter, once, at the top left above the first line of music
        (where a printed score and a โน้ตตัวเลข book put them). On screen and on paper. -->
   <p v-if="hasHead" class="sheet-head">
-    <span v-if="info.key" class="sheet-head-item">คีย์ <b>{{ info.key }}</b></span>{{ info.key && info.meter ? ' ' : '' }}<span v-if="info.meter" class="sheet-head-item">จังหวะ <b>{{ info.meter }}</b></span>{{ (info.key || info.meter) && info.refs ? ' ' : '' }}<span v-if="info.refs" class="sheet-head-item sheet-head-refs">อ้างอิง <b>{{ info.refs }}</b></span>
+    <span v-if="info.key" class="sheet-head-item">คีย์ <b>{{ info.key }}</b></span>{{ info.key && info.meter ? ' ' : '' }}<span v-if="info.meter" class="sheet-head-item">จังหวะ <b>{{ info.meter }}</b></span>{{ (info.key || info.meter) && info.refs ? ' ' : '' }}<span v-if="info.refs" class="sheet-head-item sheet-head-refs">อ้างอิง <b>{{ info.refs }}</b></span><span v-if="book" class="sheet-head-item sheet-head-book no-print" data-test="head-book">{{ book }}</span>
   </p>
 </template>
 
@@ -36,6 +38,16 @@ const hasHead = computed(() => props.head && !!(props.info.key || props.info.met
   color: var(--ink);
 }
 .sheet-head-item { display: inline-block; white-space: nowrap; margin-right: 1em; }
+/* ใบ v3/pleng#189 — the เล่ม, as the same small pill the search cards use */
+.sheet-head-book {
+  background: var(--cream);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 0 0.6em;
+  font-size: 0.85em;
+  color: var(--brand);
+}
+@media print { .sheet-head-book { display: none; } }
 .sheet-head b {
   font-weight: 800;
   font-variant-numeric: tabular-nums;
