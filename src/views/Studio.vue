@@ -288,9 +288,23 @@ const titleText = computed(() => {
   if (!s) return 'เพลง'
   return (s.number != null ? s.number + '. ' : '') + (s.title_th || 'เพลง')
 })
-const sheetPrintTitle = computed(() =>
-  sheetSetName.value ? titleText.value + ' — ' + sheetSetName.value : titleText.value,
-)
+// ใบ v3/pleng#190 — the paper's title follows the language buttons, the same rule as ฝึกร้อง (SongViewer):
+// English only ⇒ the English title · Thai and English ⇒ the Thai title with the English one under it.
+const sheetTitleEn = computed(() => {
+  const s = liveSong.value
+  return String((s && (s.title_en ?? loadedSong.value?.title_en)) || '').trim()
+})
+const sheetShowsEn = computed(() => !!sheetTitleEn.value && sheetLangs.value.includes('en'))
+const sheetShowsTh = computed(() => sheetLangs.value.includes('th'))
+const sheetPrintTitle = computed(() => {
+  let t = titleText.value
+  if (sheetShowsEn.value && !sheetShowsTh.value) {
+    const s = liveSong.value
+    t = (s && s.number != null ? s.number + '. ' : '') + sheetTitleEn.value
+  }
+  return sheetSetName.value ? t + ' — ' + sheetSetName.value : t
+})
+const sheetPrintSubtitle = computed(() => (sheetShowsEn.value && sheetShowsTh.value ? sheetTitleEn.value : ''))
 
 // ---------- ก่อนพิมพ์ — the sheet's settings (ใบ v3/pleng#146; were the แผ่นเพลง dock, DS dockkey-print-edit §1) ----------
 // The sheet used to be locked to ครบ · สมุดเพลง · ตัวอักษร · คีย์เดิม. These controls let the
@@ -442,6 +456,7 @@ const paperSheetProps = computed(() => ({
   showLyric: printShowLyric.value,
   displayKey: sheetKey.value,
   songTitle: sheetPrintTitle.value,
+  songSubtitle: sheetPrintSubtitle.value,
   bookRefs: sheetBookRefs.value,
   songbook: sheetBook.value === 'songbook',
   lyricJoin: sheetLyricJoin.value !== 'split',
@@ -956,6 +971,8 @@ function printSheet() {
     font-size: 16pt; font-weight: 700; margin: 0 0 6mm;
   }
   .pv-paper :deep(.sheet-print-title.on-screen.has-head) { margin-bottom: 0.5mm; }
+  /* ใบ v3/pleng#190 — the English title under the Thai one: smaller and not bold, as print draws it */
+  .pv-paper :deep(.sheet-print-title.sheet-subtitle.on-screen) { font-size: 12pt; font-weight: 400; margin-top: -5mm; }
   .pv-paper :deep(.sheet-head) {
     font-size: 10pt; line-height: 4mm; height: 4mm;
     white-space: nowrap; color: #000; margin: 0 0 1.5mm;
