@@ -50,12 +50,12 @@ describe('readerContent — who sees which language', () => {
 })
 
 describe('langMarks — "ยังไม่ได้ตรวจ" on a language button', () => {
-  it('the team: every non-Thai language that is not ตรวจแล้ว', () => {
+  it('approvers: every non-Thai language that is not ตรวจแล้ว', () => {
     expect(langMarks(v2([ROW]), true)).toEqual({ en: ['ยังไม่ได้ตรวจ'], zh: ['ยังไม่ได้ตรวจ'] })
     expect(langMarks(v2([ROW], { langVerified: { en: true } }), true)).toEqual({ zh: ['ยังไม่ได้ตรวจ'] })
   })
-  it('the public sees the same mark (they see the language too)', () => {
-    expect(langMarks(v2([ROW]), false)).toEqual({ en: ['ยังไม่ได้ตรวจ'], zh: ['ยังไม่ได้ตรวจ'] })
+  it('everyone else (public and editors) sees no mark — พี่เอม 7 ธ.ค. 2569', () => {
+    expect(langMarks(v2([ROW]), false)).toEqual({})
     expect(langMarks(v2([ROW], { langVerified: { en: true, zh: true } }), false)).toEqual({})
   })
   it('never on Thai, nothing for a Thai-only song', () => {

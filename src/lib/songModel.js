@@ -233,11 +233,11 @@ export function readerContent(content, team) {
 }
 
 // The small mark on a language button: "ยังไม่ได้ตรวจ" when a non-Thai language is not ตรวจแล้ว.
-// { en: ['ยังไม่ได้ตรวจ'] } — an approved language is left out. Shown to everyone now that the public
-// sees unchecked languages too (พี่เอม 17 พ.ย. 2569); with HIDE_UNCHECKED_LANGS it is team-only again.
+// { en: ['ยังไม่ได้ตรวจ'] } — an approved language is left out. Only the approvers see it
+// (พี่เอม 7 ธ.ค. 2569, ใบ v3/pleng#190): `approver` is store.js canApprove; everyone else gets {}.
 export const LANG_MARK_UNCHECKED = 'ยังไม่ได้ตรวจ'
-export function langMarks(content, team) {
-  if (!content || (HIDE_UNCHECKED_LANGS && !team)) return {}
+export function langMarks(content, approver) {
+  if (!content || !approver) return {}
   const out = {}
   for (const l of songLangs(content)) {
     if (l !== 'th' && !langApproved(content, l)) out[l] = [LANG_MARK_UNCHECKED]

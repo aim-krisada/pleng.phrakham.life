@@ -17,7 +17,7 @@ import { stopPlayback } from '../lib/midi.js'
 import { singTarget, keepInBox, SING_HANDS_OFF_MS } from '../lib/singFollow.js'
 import { KEYS } from '../lib/chords.js'
 import { noteBook } from '../lib/currentBook.js'
-import { tier, canStore, initAuth, shellMenu, currentSong, sheetLyricJoin, newSongRequest, songLangChoice } from '../store.js'
+import { tier, canStore, canApprove, initAuth, shellMenu, currentSong, sheetLyricJoin, newSongRequest, songLangChoice } from '../store.js'
 import { trackPage, songPageTitle, trackFeature, trackDeadEnd, songParts } from '../lib/analytics.js'
 import { songBookRefs } from '../lib/bookCodes.js'
 import Icon from '../components/Icon.vue'
@@ -270,7 +270,7 @@ const sheetSetContent = computed(() => {
 // ใบ v1#158 — the languages of the words on the paper: the same one choice as ฝึกร้อง and แก้ไข
 const sheetLangList = computed(() => songLangs(sheetSetContent.value))
 const sheetLangs = computed(() => shownLangs(songLangChoice.value, sheetLangList.value).shown)
-const sheetLangMarks = computed(() => langMarks(sheetSetContent.value, canStore.value))
+const sheetLangMarks = computed(() => langMarks(sheetSetContent.value, canApprove.value))
 const sheetContent = computed(() => {
   const c = sheetSetContent.value
   if (!c) return { key: 'C', timeSignature: '4/4', lines: [] }
