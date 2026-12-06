@@ -928,3 +928,6 @@ footer.site-footer.footer-dock-clear {
   .card { border: none; padding: 0; }
   .song-line { overflow-x: visible; break-inside: avoid; }
 }
+
+/* ใบ v3/pleng#188 — ตัวหนา (Aa ▸ ความหนา): the song's words only; notes and chords keep their own weight */
+:root[data-bold='1'] .sheet-root { font-weight: 700; }

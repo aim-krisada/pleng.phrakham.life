@@ -8,6 +8,7 @@
 // here; แผ่นเพลง and แก้ไข mount their own DockKey the same way.
 import { ref, computed, onMounted, onUnmounted, watch, watchEffect, nextTick } from 'vue'
 import { trackFeature, trackKeyChange, trackPlayTempo } from '../lib/analytics.js'
+import { songPref, setSongPref } from '../lib/songPrefs.js'
 import { KEYS } from '../lib/chords.js'
 import {
   playSong, playEnsemble, stopPlayback, setTranspose, keyTranspose, songToNotes, TEMPO_MARKS,
@@ -75,7 +76,16 @@ const CHORD_OPTS = [
   { value: 'roman', label: 'คอร์ดโรมัน (I IV V)' },
   { value: 'hidden', label: 'ซ่อนคอร์ด' },
 ]
-const chordSystem = ref('letter')
+// ใบ v3/pleng#188 — a reader's own choice that is not about one song is kept on this device, like the
+// sound settings in store.js: แบบคอร์ด and เล่นวนซ้ำ.
+function deviceRef(key, ok, dflt) {
+  let v = dflt
+  try { const s = localStorage.getItem(key); if (s != null && ok(s)) v = s } catch { /* storage blocked */ }
+  const r = ref(v)
+  watch(r, (x) => { try { localStorage.setItem(key, String(x)) } catch { /* private mode */ } })
+  return r
+}
+const chordSystem = deviceRef('pleng.chordSystem', (v) => CHORD_OPTS.some((o) => o.value === v), 'letter')
 // ---------- the four sound axes (B104 + B107) — shared option lists (soundOptions.js SSOT) ----------
 // เสียงที่เล่น (what voices) · การบรรเลง (solo/ensemble) · เครื่องดนตรี (the 5 solo voices) ·
 // อารมณ์/สไตล์ (how it performs). Step 9 collapsed their four dock menus into ONE "เสียงดนตรี"
@@ -122,7 +132,12 @@ const showLyric = computed(() => displayDef.value.lyric)
 const sheetChordSystem = computed(() => (chordSystem.value === 'roman' ? 'roman' : 'letter'))
 const sheetMode = computed(() => (showLyric.value && !showNote.value && !showChord.value ? 'lyrics' : 'full'))
 
-const displayKey = ref(props.song?.content?.key || 'C')
+// ใบ v3/pleng#188 — the key / speed this reader last picked for THIS song (lib/songPrefs.js), else the song's own
+// the page's song id comes as favId (Studio passes route.params.id); a draft / new song has none → nothing kept
+const sid = () => props.favId || props.song?.id || ''
+const songKey = () => songPref(sid()).key || props.song?.content?.key || 'C'
+const songTempo = () => songPref(sid()).bpm || props.song?.content?.bpm || 92
+const displayKey = ref(songKey())
 // ใบ v3/pleng#160 — แผ่นเพลง draws in the key chosen on this bar
 watch(displayKey, (k) => emit('key', k), { immediate: true })
 const playing = ref(false)
@@ -133,7 +148,9 @@ const playing = ref(false)
 const instrumentLoading = ref(false)
 const instrumentProgress = ref(0)
 const loop = ref(false)
-const tempo = ref(props.song?.content?.bpm || 92)
+try { loop.value = localStorage.getItem('pleng.loop') === '1' } catch { /* storage blocked */ }
+watch(loop, (v) => { try { localStorage.setItem('pleng.loop', v ? '1' : '0') } catch { /* private mode */ } }) // ใบ v3/pleng#188
+const tempo = ref(songTempo())
 const playingSeg = ref(null)
 const playingSyl = ref(null) // { li, si, syk } — the syllable+note sounding now (B006)
 const sheetWrap = ref(null)
@@ -432,8 +449,8 @@ watch(
     const c = props.song?.content
     if (!c) return
     stopPlay()
-    displayKey.value = c.key || 'C'
-    tempo.value = c.bpm || 92
+    displayKey.value = songKey() // ใบ v3/pleng#188 — the reader's own pick for this song comes back
+    tempo.value = songTempo()
     pausedIndex.value = 0
     posIndex.value = 0
     selectAllSecs() // B105: a fresh song starts with every ท่อน ticked (= whole song)
@@ -444,13 +461,26 @@ watch(
 // edited bpm/key never reached ฝึกร้อง. Re-sync when the STORED value itself changes —
 // editing bpm/key is an explicit intent to change them. DS-A04 still holds: a lyric-only
 // edit leaves content.bpm/key untouched, so these don't fire and the listener's pick sticks.
+// ใบ v3/pleng#188 — only an edit of the SAME song counts here; opening another song is the identity
+// watch's job (it brings back that song's remembered pick, which must not be wiped by this one).
 watch(
-  () => props.song?.content?.bpm,
-  (b) => { if (b) tempo.value = b },
+  () => [sid(), props.song?.content?.bpm],
+  ([id, b], [was, wasB]) => {
+    if (!b || id !== was || b === wasB) return
+    // the song's full data just arrived (it had no speed yet): the reader's own pick still wins
+    if (!wasB) { tempo.value = songTempo(); return }
+    tempo.value = b // the team set a new speed: it wins
+    setSongPref(id, 'bpm', null)
+  },
 )
 watch(
-  () => props.song?.content?.key,
-  (k) => { if (k) displayKey.value = k },
+  () => [sid(), props.song?.content?.key],
+  ([id, k], [was, wasK]) => {
+    if (!k || id !== was || k === wasK) return
+    if (!wasK) { displayKey.value = songKey(); return }
+    displayKey.value = k
+    setSongPref(id, 'key', null)
+  },
 )
 
 // ---------- follow-along scroll (B016 + B038) ----------
@@ -735,7 +765,7 @@ const settingDescs = computed(() => [
   },
   {
     id: 'key', icon: 'key-round', label: 'คีย์', kind: 'menu', value: displayKey.value, badge: displayKey.value,
-    options: keyOptions.value, onPick: (v) => { trackKeyChange(props.song?.content?.key, v); displayKey.value = v },
+    options: keyOptions.value, onPick: (v) => { trackKeyChange(props.song?.content?.key, v); displayKey.value = v; setSongPref(sid(), 'key', v, props.song?.content?.key || 'C') },
   },
   // ใบ v3/pleng#102 — ความเร็ว accepts ANY bpm in TEMPO_MIN..TEMPO_MAX, not only the nine marks, so
   // `onPick` clamps instead of snapping to a list. `songBpm` lets the dock offer "ตามเพลง" (one tap
@@ -747,7 +777,7 @@ const settingDescs = computed(() => [
     // ใบ v3/pleng#103 — the meter goes with it so the tap pad can read a tap as a whole bar
     // (3/4 · 6/8), and `src` says whether this change came from tapping or from a knob.
     timeSignature: String(props.song?.content?.timeSignature || ''),
-    onPick: (v, src) => { trackFeature('tempo'); tempoSrc = src === 'tap' ? 'tap' : 'ui'; tempo.value = clampTempo(v) },
+    onPick: (v, src) => { trackFeature('tempo'); tempoSrc = src === 'tap' ? 'tap' : 'ui'; tempo.value = clampTempo(v); setSongPref(sid(), 'bpm', tempo.value, Number(props.song?.content?.bpm) || 92) },
   },
   // ขนาดตัวอักษร (font) = top-nav Aa · download/พิมพ์/MP3 = the dock ExportTool (below).
 ])

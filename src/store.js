@@ -38,6 +38,13 @@ watch(readingFontScale, (v) => {
 try { localStorage.removeItem('pleng.editorFontScale') } catch { /* storage blocked — nothing to clear */ }
 export function bumpFontScale(d) { readingFontScale.value = clampFs(readingFontScale.value + d) }
 export function resetFontScale() { readingFontScale.value = 1 }
+// ใบ v3/pleng#188 — a typed size in percent (กดที่ตัวเลขแล้วพิมพ์) keeps its exact percent, inside 80–220
+export function setFontPct(pct) {
+  const n = Number(pct)
+  if (!Number.isFinite(n)) return
+  readingFontScale.value = Math.min(2.2, Math.max(0.8, Math.round(n) / 100))
+}
+
 export function setFontScale(v) { readingFontScale.value = clampFs(v) }
 
 // ---- ฝึกร้อง: what the sheet shows + how เนื้อล้วน is written (ใบ v3/pleng#100) ----
@@ -135,6 +142,14 @@ export const siteFont = ref((() => {
 watch(siteFont, (v) => {
   try { localStorage.setItem(FONT_KEY, v) } catch { /* ignore */ }
   applySiteFont(v)
+})
+// ใบ v3/pleng#188 — ตัวหนา for the song's words, with either typeface. Default = ปกติ (พี่เอม 6 ธ.ค. 2569).
+// data-bold on <html>, set pre-paint by index.html from the same key, styled in styles.css.
+const BOLD_KEY = 'pleng.fontBold'
+export const fontBold = ref((() => { try { return localStorage.getItem(BOLD_KEY) === '1' } catch { return false } })())
+watch(fontBold, (v) => {
+  try { localStorage.setItem(BOLD_KEY, v ? '1' : '0') } catch { /* ignore */ }
+  try { if (v) document.documentElement.setAttribute('data-bold', '1'); else document.documentElement.removeAttribute('data-bold') } catch { /* no DOM */ }
 })
 // Reassert on module load so a host without the index.html bootstrap (tests, embeds) still
 // reflects the saved choice; index.html already did this before paint in the real app.
