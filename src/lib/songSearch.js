@@ -322,6 +322,10 @@ export function scoreSong(song, query) {
     const refs = songBookRefs(song)
     return refs.some((r) => r && r.book === bref.book && r.no === bref.no) ? 0 : null
   }
+  // ใบ v3/pleng#189 — a bare number that IS this song's number outranks every other hit. Without
+  // this "45" listed song 20 (whose words contain 45) above song 45 itself: every substring hit
+  // scored 0 and kept catalog order.
+  if (/^\d+$/.test(q) && String(song.number ?? '') === q) return -3
   const hay = songHaystack(song)
   if (hay.includes(q)) {
     // Phrase-first ranking (title-boost): among exact-substring hits, a song whose TITLE
@@ -373,19 +377,23 @@ export function scoreSong(song, query) {
 // and the Studio picker get phrase-first ordering (exact title-prefix → title → lyric →
 // melody → fuzzy) with no call-site change; ties keep catalog order (stable). Empty query
 // returns the full catalog untouched. Fuzzy + lyrics aware.
-export function filterSongs(songs, query) {
+//
+// `preferBook` (ใบ v3/pleng#189): among equally good matches, songs of that เล่ม come first — the
+// book the reader is singing from. A better match in another book still ranks above.
+export function filterSongs(songs, query, { preferBook = null } = {}) {
   const q = normalize(query)
   if (!q) return songs
-  return searchSongs(songs, q).map((r) => r.song)
+  return searchSongs(songs, q, { preferBook }).map((r) => r.song)
 }
 
-// Ranked search for a picker UI: best matches first, ties keep catalog order.
-export function searchSongs(songs, query) {
+// Ranked search for a picker UI: best matches first, then the preferred เล่ม, then catalog order.
+export function searchSongs(songs, query, { preferBook = null } = {}) {
   const q = normalize(query)
   if (!q) return songs.map((song) => ({ song, score: 0 }))
+  const other = (song) => (preferBook && String(song.category ?? '') === preferBook ? 0 : 1)
   return songs
-    .map((song, i) => ({ song, score: scoreSong(song, q), i }))
+    .map((song, i) => ({ song, score: scoreSong(song, q), i, o: other(song) }))
     .filter((r) => r.score !== null)
-    .sort((a, b) => a.score - b.score || a.i - b.i)
+    .sort((a, b) => a.score - b.score || a.o - b.o || a.i - b.i)
     .map(({ song, score }) => ({ song, score }))
 }
