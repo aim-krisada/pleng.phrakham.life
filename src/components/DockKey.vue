@@ -70,6 +70,8 @@ const visible = computed(() => props.items.filter((i) => !i.hidden && !retired(i
 // items with a home in the ⚙ Setting page: everything not on the bar by default, plus
 // anything pinnable (so it can be un-pinned back into its home) — DS I4.
 const settingItems = computed(() => visible.value.filter((i) => i.default === 'inSetting' || i.pinnable))
+// ใบ v3/pleng#189 — page-drawn tools whose home is ⚙ and that are not pinned onto the bar
+const offBarSlots = computed(() => settingItems.value.filter((i) => SLOT_KINDS.includes(i.kind) && !i.place && !pins.value.includes(i.id)))
 
 // ---------- persisted pins ----------
 const LS_PINS = computed(() => `pleng.dockkey.${props.storeKey}.pins`)
@@ -218,7 +220,7 @@ const row2 = computed(() =>
 // already drawn by row1/row2, so honouring a stale pin for it would draw the same button twice
 // (ui-standards §2 single source of action). This also self-heals a saved pin from before an item
 // was promoted to the bar — e.g. พี่เปา's pinned 'draft' (issues9) — with no storage migration.
-const pinnedItems = computed(() => pins.value.map(byId).filter((i) => i && !i.place && !retired(i)))
+const pinnedItems = computed(() => pins.value.map(byId).filter((i) => i && !i.hidden && !i.place && !retired(i))) // ใบ#189: a pinned tool the page hides (no ท่อน) stays off the bar
 
 // ---------- ใบ v3/pleng#109 → #111 — the bar: seek row on top, the buttons centred below ----------
 // Material 3 media-player layout: the seek bar takes the full width of its own row; every
@@ -482,7 +484,7 @@ function cellFlex(it) { return it?.flex || '0 0 auto' }
             ><Icon :name="it.icon" :size="19" /></button>
 
             <!-- menu (dropdown of options + optional badge) -->
-            <span v-else-if="it.kind === 'menu'" class="dk-pinwrap" :data-cell="it.id">
+            <span v-else-if="it.kind === 'menu'" class="dk-pinwrap" :class="{ 'dk-narrowicon': it.narrowIcon }" :data-cell="it.id">
               <button
                 class="dk-pbtn"
                 :class="{ on: openId === it.id }"
@@ -524,6 +526,13 @@ function cellFlex(it) { return it?.flex || '0 0 auto' }
         </div>
       </div>
 
+      <!-- ใบ v3/pleng#189 — the popover of a ⚙-home page tool, while it is open (its bar trigger hidden) -->
+      <template v-for="it in offBarSlots" :key="'off-' + it.id">
+        <span v-if="openId === it.id" class="dk-offbar" :data-offbar="it.id">
+          <slot :name="`cell-${it.id}`" :item="it" :open="true" :toggle="() => toggleOpen(it.id)" :close="close" />
+        </span>
+      </template>
+
       <!-- ===== ⚙ Setting page — every item's home · adjust inline · ▲▼ · 📌 (DS §3) ===== -->
       <!-- a settings FORM, not a menu — its rows are controls, not menuitems (a11y 4.1.2) -->
       <div v-if="openId === 'setting'" class="dk-pop dk-panel" role="group" aria-label="ตั้งค่า" @click.stop>
@@ -532,8 +541,17 @@ function cellFlex(it) { return it?.flex || '0 0 auto' }
           <span class="dk-pl">{{ it.name }}</span>
           <span class="dk-pc">
             <!-- issues9: a `btn` row gets a real run button so every row in this panel does what it says -->
+            <!-- ใบ v3/pleng#189 — a page-drawn tool (ท่อน · เสียงดนตรี) whose home is ⚙: this row opens its
+                 own popover (the same one the bar button opens), anchored to the bar like any other -->
             <button
-              v-if="it.kind === 'btn'"
+              v-if="SLOT_KINDS.includes(it.kind) && !isPinned(it.id)"
+              class="dk-prun"
+              :data-open="it.id"
+              :aria-label="'เปิด ' + it.name"
+              @click="openId = it.id"
+            >เปิด</button>
+            <button
+              v-else-if="it.kind === 'btn'"
               class="dk-prun"
               :disabled="it.disabled"
               :aria-label="it.name"
@@ -700,6 +718,11 @@ function cellFlex(it) { return it?.flex || '0 0 auto' }
 
 /* popovers open ABOVE the bar; clampPops() lines their right edge up with the button group and
    keeps them on-screen +8px (DS I5), scrolling inside when taller than the room above the bar */
+/* ใบ v3/pleng#189 — `narrowIcon` menus drop their value text on a narrow phone so the row stays one line */
+@media (max-width: 459px) { .dk-narrowicon .dk-badge { display: none; } }
+/* ใบ v3/pleng#189 — no box of its own; only the popover inside shows (it anchors to .dk-dock) */
+.dk-offbar { display: contents; }
+.dk-offbar > button { display: none; }
 .dk-pop {
   pointer-events: auto;
   position: absolute; bottom: calc(100% + 8px); right: 8px; left: auto;

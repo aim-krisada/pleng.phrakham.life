@@ -133,6 +133,11 @@ async function toggleLoop(w) {
 }
 // the page's setting ids → the adapter's descriptor ids in the Setting page
 const SROW = { display: 'layer', chord: 'chord' }
+const BAR_LABEL = {
+  display: { all: 'ครบ (เนื้อ+คอร์ด+โน้ต)', chord: 'เนื้อ+คอร์ด', note: 'เนื้อ+โน้ต', lyric: 'เนื้อล้วน', noteonly: 'โน้ตล้วน' },
+  lyricjoin: { split: 'แยกพยางค์', join: 'ติดกันเป็นวรรคตามทำนอง', book: 'ตามต้นฉบับ (วรรคในหนังสือ)' },
+}
+const barText = (r) => r.text().replace('●', '').trim()
 // ใบ v3/pleng#102 — ความเร็ว left the ⚙ Setting page for dock row 2 and became a FREE number
 // (−/+ · เคาะตามจังหวะ). ใบ#143 took the slider away, so the helper walks there with − / + — one
 // click (as from the keyboard) is exactly one bpm.
@@ -164,6 +169,15 @@ async function pickSelect(w, id, value) {
     await w.find('[data-cell="key"] .dk-pbtn').trigger('click')
     await nextTick()
     const opt = w.findAll('[data-cell="key"] .dk-ddrow').find((r) => r.text().trim() === String(value))
+    await opt.trigger('click')
+    await nextTick()
+    return
+  }
+  // ใบ v3/pleng#189 — แสดงผล and เนื้อร้อง are bar dropdowns now (row 2), picked by their label
+  if (BAR_LABEL[id]) {
+    await w.find(`[data-cell="${SROW[id] || id}"] .dk-pbtn`).trigger('click')
+    await nextTick()
+    const opt = w.findAll(`[data-cell="${SROW[id] || id}"] .dk-ddrow`).find((r) => barText(r) === BAR_LABEL[id][value])
     await opt.trigger('click')
     await nextTick()
     return
@@ -421,10 +435,9 @@ describe('SongViewer key / tempo / loop / readability (US-A02, US-A03)', () => {
   it('ใบ#100 — the เนื้อร้อง menu appears only with เนื้อล้วน; ติดกันเป็นวรรค reaches the sheet and is remembered', async () => {
     const w = mountViewer()
     await nextTick()
-    await openSettings(w)
-    expect(w.find('.dk-panel [data-setting="lyricjoin"]').exists()).toBe(false) // ครบ: no such choice
+    expect(w.find('.dk-row [data-cell="lyricjoin"]').exists()).toBe(false) // ครบ: no such choice
     await pickSelect(w, 'display', 'lyric')
-    expect(w.find('.dk-panel [data-setting="lyricjoin"]').exists()).toBe(true)
+    expect(w.find('.dk-row [data-cell="lyricjoin"]').exists()).toBe(true)
     expect(sheet(w).props('lyricJoin')).toBe(false) // แยกพยางค์ (set in beforeEach)
     await pickSelect(w, 'lyricjoin', 'join')
     expect(sheet(w).props('lyricJoin')).toBe(true)
@@ -443,7 +456,11 @@ describe('SongViewer key / tempo / loop / readability (US-A02, US-A03)', () => {
     const w = mountViewer()
     await nextTick()
     await pickSelect(w, 'display', 'lyric')
-    const opts = w.findAll('.dk-panel [data-setting="lyricjoin"] option').map((o) => o.text())
+    await w.find('[data-cell="lyricjoin"] .dk-pbtn').trigger('click')
+    await nextTick()
+    const opts = w.findAll('[data-cell="lyricjoin"] .dk-ddrow').map(barText)
+    await w.find('[data-cell="lyricjoin"] .dk-pbtn').trigger('click') // close it again
+    await nextTick()
     expect(opts).toEqual(['แยกพยางค์', 'ติดกันเป็นวรรคตามทำนอง', 'ตามต้นฉบับ (วรรคในหนังสือ)'])
     expect(w.find('.book-note').exists()).toBe(false) // nothing is said until ตามต้นฉบับ is picked
     await pickSelect(w, 'lyricjoin', 'book')
@@ -467,6 +484,8 @@ describe('SongViewer key / tempo / loop / readability (US-A02, US-A03)', () => {
 })
 
 describe('SongViewer section selection (B043)', () => {
+  // ใบ v3/pleng#189 — ท่อน's home is ⚙; these tests work the bar button, so pin it there
+  beforeEach(() => { localStorage.setItem('pleng.dockkey.sing.pins', JSON.stringify(['tuan'])) })
   it('a plain (v1) song hides ⏮/⏭ + the selector, keeps ▶ (F = เงียบ)', async () => {
     const w = mountViewer(song)
     await nextTick()

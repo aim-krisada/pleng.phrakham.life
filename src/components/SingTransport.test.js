@@ -104,6 +104,23 @@ describe('timeline (col 1-3)', () => {
 })
 
 describe('selector (col 5-6)', () => {
+  // ใบ v3/pleng#189 — ท่อน's home is ⚙ now; pinned, it sits on the bar exactly as before
+  beforeEach(() => { localStorage.setItem('pleng.dockkey.sing.pins', JSON.stringify(['tuan'])) })
+
+  it('ใบ#189 — unpinned, ⚙ › เลือกท่อน › เปิด opens the same ท่อน panel', async () => {
+    localStorage.clear()
+    const w = mountT()
+    expect(w.find('.dk-row [data-cell="tuan"]').exists()).toBe(false)
+    await openSetting(w)
+    await w.find('.dk-panel [data-open="tuan"]').trigger('click')
+    await nextTick()
+    expect(w.find('.dk-panel').exists()).toBe(false)
+    const rows = w.findAll('.st-ssrow')
+    expect(rows).toHaveLength(2)
+    await rows[1].trigger('click')
+    expect(w.emitted('toggle-section')[0]).toEqual(['รับ'])
+  })
+
   it('count badge shows ONLY for a subset (icon-only when ทั้งหมด/none · mobile width)', () => {
     // all selected → icon only (no badge); a subset → the "n/total" badge appears + .sub highlight
     expect(mountT({ selected: new Set(['ร้อง 1', 'รับ']) }).find('.st-seltrig b').exists()).toBe(false)
@@ -159,10 +176,13 @@ describe('คีย์ on the bar (col 4)', () => {
 })
 
 describe('⚙ Setting page', () => {
-  it('holds วนซ้ำ · คอร์ด · แสดงผล (not คีย์/ความเร็ว — those live on the bar · no โปร่งใส, ใบ#111)', async () => {
+  it('holds ท่อน · เสียงดนตรี · วนซ้ำ · คอร์ด (not คีย์/ความเร็ว/แสดงผล — those live on the bar · ใบ#111 · ใบ#189)', async () => {
     const w = mountT()
     await openSetting(w)
-    for (const id of ['repeat', 'chord', 'layer']) expect(panel(w, id).exists()).toBe(true)
+    for (const id of ['tuan', 'repeat', 'chord']) expect(panel(w, id).exists()).toBe(true)
+    // ใบ v3/pleng#189 — แสดงผล moved onto the bar
+    expect(panel(w, 'layer').exists()).toBe(false)
+    expect(w.find('.dk-row [data-cell="layer"]').exists()).toBe(true)
     expect(panel(w, 'alpha').exists()).toBe(false)
     expect(panel(w, 'key').exists()).toBe(false)
     // ใบ v3/pleng#102 — ความเร็ว became a bar cell (its number must be readable at all times), so it
@@ -177,12 +197,24 @@ describe('⚙ Setting page', () => {
     expect(w.emitted('toggle-loop')).toHaveLength(1)
   })
 
-  it('a menu select calls the page descriptor onPick (แสดงผล → display)', async () => {
+  it('a menu select calls the page descriptor onPick (คอร์ด → chord)', async () => {
+    const onPick = vi.fn()
+    const settings = base.settings.map((s) => (s.id === 'chord' ? { ...s, onPick } : s))
+    const w = mountT({ settings })
+    await openSetting(w)
+    const sel = panel(w, 'chord').find('select')
+    const v = sel.findAll('option').at(-1).element.value
+    await sel.setValue(v)
+    expect(onPick).toHaveBeenCalledWith(v)
+  })
+
+  it('ใบ#189 — แสดงผล on the bar: its dropdown calls the page descriptor onPick', async () => {
     const onPick = vi.fn()
     const settings = base.settings.map((s) => (s.id === 'display' ? { ...s, onPick } : s))
     const w = mountT({ settings })
-    await openSetting(w)
-    await panel(w, 'layer').find('select').setValue('lyric')
+    await w.find('[data-cell="layer"] .dk-pbtn').trigger('click')
+    await nextTick()
+    await w.findAll('[data-cell="layer"] .dk-ddrow')[1].trigger('click')
     expect(onPick).toHaveBeenCalledWith('lyric')
   })
 
@@ -217,6 +249,7 @@ describe('⚙ Setting page', () => {
       { id: 'instrument', icon: 'music', label: 'เครื่องดนตรี', kind: 'menu', value: 'grand', badge: 'เปียโน', options: [{ value: 'grand', label: 'เปียโน', short: 'เปียโน' }, { value: 'violin', label: 'ไวโอลิน', short: 'ไวโอลิน' }], onPick: onPickInstr },
       { id: 'style', icon: 'sliders-horizontal', label: 'อารมณ์', kind: 'menu', value: 'arrangement', badge: 'บรรเลง', options: [{ value: 'arrangement', label: 'บรรเลง', short: 'บรรเลง' }, { value: 'plain', label: 'ตรงโน้ต', short: 'ตรงโน้ต' }], onPick: () => {} },
     ]
+    localStorage.setItem('pleng.dockkey.sing.pins', JSON.stringify(['soundctl'])) // ใบ#189 — home is ⚙; pinned here
     const w = mountT({ settings })
     // the single bar button exists — ICON-ONLY (glyph reflects the current mode/instrument, no text)
     const trig = w.find('.sc-trig')
