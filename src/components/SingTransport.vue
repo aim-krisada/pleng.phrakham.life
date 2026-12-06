@@ -208,17 +208,19 @@ const items = computed(() => {
     // times (ข้อ 4) and a new speed must be ≤3 taps away from the song page (ข้อ 3 — here it is 2:
     // tap the button, tap +). TempoControl draws the button and its popover.
     { id: 'speed', kind: 'slot', name: 'ความเร็ว', icon: 'gauge', place: { row: 2, col: 5, span: 1 }, permanent: true, hidden: !tempoSetting.value },
-    { id: 'tuan', kind: 'sel', name: 'เลือกท่อน', icon: 'list-music', place: { row: 2, col: 6, span: 1 }, hidden: !props.hasSections },
+    // พี่เอม 6 ธ.ค. 2569 (ใบ v3/pleng#189) — แสดงผล and เนื้อร้อง are used far more than ท่อน and เสียงดนตรี, so they
+    // trade places: แสดงผล · เนื้อร้อง sit on the bar, ท่อน · เสียงดนตรี live under ⚙ (pin either back if wanted).
+    { id: 'layer', kind: 'menu', name: 'แสดงผล', icon: 'layers', place: { row: 2, col: 6, span: 1 }, narrowIcon: true, control: menuControl('display') },
+    // ใบ v3/pleng#100 — เนื้อล้วน: แยกพยางค์ or ติดกันเป็นวรรค. The page supplies it only while แสดงผล = เนื้อล้วน,
+    // so the filter below drops this button in every other display.
+    { id: 'lyricjoin', kind: 'menu', name: 'เนื้อร้อง', icon: 'file-text', place: { row: 2, col: 7, span: 1 }, narrowIcon: true, control: menuControl('lyricjoin') },
+    { id: 'tuan', kind: 'sel', name: 'เลือกท่อน', icon: 'list-music', default: 'inSetting', pinnable: true, hidden: !props.hasSections },
     // B107 step 9 — the ONE "เสียงดนตรี" button (audio-lines) → popover with all 4 sound axes.
     // On row 2 (with the collapsed ท่อน) so row 1's transport never overflows a narrow phone.
-    { id: 'soundctl', kind: 'slot', name: 'เสียงดนตรี', icon: 'audio-lines', place: { row: 2, col: 7 }, hidden: !hasSound.value },
+    { id: 'soundctl', kind: 'slot', name: 'เสียงดนตรี', icon: 'audio-lines', default: 'inSetting', pinnable: true, hidden: !hasSound.value },
     // optional — home is the ⚙ Setting page · ปักขึ้นแถบได้
     { id: 'repeat', kind: 'toggle', name: 'วนซ้ำ', icon: 'repeat', default: 'inSetting', pinnable: true, control: { value: props.loop, onToggle: () => emit('toggle-loop') } },
     { id: 'chord', kind: 'menu', name: 'คอร์ด', icon: 'guitar', default: 'inSetting', pinnable: true, control: menuControl('chord') },
-    { id: 'layer', kind: 'menu', name: 'แสดงผล', icon: 'layers', default: 'inSetting', pinnable: true, control: menuControl('display') },
-    // ใบ v3/pleng#100 — เนื้อล้วน: แยกพยางค์ or ติดกันเป็นวรรค. The page supplies it only while แสดงผล = เนื้อล้วน,
-    // so the filter below drops this row in every other display.
-    { id: 'lyricjoin', kind: 'menu', name: 'เนื้อร้อง', icon: 'file-text', default: 'inSetting', pinnable: true, control: menuControl('lyricjoin') },
     // B107 step 9 — เสียงที่เล่น · การบรรเลง · เครื่องดนตรี · อารมณ์/สไตล์ moved into the single
     // "เสียงดนตรี" bar button + popover (soundctl above), so they're no longer separate ⚙ items.
     // ใบ#111 — โปร่งใส is gone: the bar is always solid.
