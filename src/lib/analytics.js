@@ -258,6 +258,16 @@ export function trackDeadEnd(kind) {
   return oncePerPage('d:' + kind, () => trackEvent('dead_end', { dead_end: kind, song_id: songIdOfPage() }))
 }
 
+// ใบ v3/pleng#187 — the speed a song was actually PLAYED at (once per speed per song open), so หน้าสถิติ
+// can show songs whose set speed most people do not use. It rides on feature_use as `bpm_<n>` with the
+// song id, so the featureSongs report already brings it back — no new Google setting, no ga-stats change.
+export const BPM_FEATURE = 'bpm_'
+export function trackPlayTempo(bpm) {
+  const n = Math.round(Number(bpm))
+  if (!(n > 0)) return false
+  return oncePerPage('b:' + n, () => trackEvent('feature_use', { feature: BPM_FEATURE + n, song_id: songIdOfPage() }))
+}
+
 // ใบ v3/pleng#168 — the key a song was moved to (once per key per song open)
 export function trackKeyChange(from, to) {
   if (!to || from === to) return false

@@ -394,6 +394,32 @@ export function featureSongs(bundle, songs, feature, limit = 5) {
     .slice(0, limit)
 }
 
+// ใบ v3/pleng#187 — songs whose set speed is not the one people play most. Rows are feature_use
+// `bpm_<n>` per song (once per speed per open). A song with no bpm set plays at 92 (SongViewer default).
+export const TEMPO_LOW = 5 // under this many plays, the top speed is a hint, not a finding
+export function tempoUse(bundle, songs, limit = 5) {
+  const rows = bundle?.reports?.featureSongs
+  if (!rows) return null
+  const per = new Map()
+  for (const [[f, id], n] of rows) {
+    const m = /^bpm_(\d+)$/.exec(String(f || ''))
+    if (!m || !realValue(id)) continue
+    const r = per.get(id) || { id, n: 0, bpm: new Map() }
+    r.n += n
+    r.bpm.set(Number(m[1]), (r.bpm.get(Number(m[1])) || 0) + n)
+    per.set(id, r)
+  }
+  return [...per.values()]
+    .map((r) => {
+      const song = songRow(songs, r.id)
+      const [top, topN] = [...r.bpm].sort(byCount)[0]
+      return { id: r.id, n: r.n, song, setBpm: Number(song?.content?.bpm) || 92, topBpm: top, topN, low: r.n < TEMPO_LOW }
+    })
+    .filter((r) => !removed(r.song) && r.topBpm !== r.setBpm)
+    .sort((a, b) => b.n - a.n)
+    .slice(0, limit)
+}
+
 const nameOf = (s) => (s ? `${s.number != null ? s.number + '. ' : ''}${s.title_th || ''}` : '')
 
 // one line per section: what the numbers say and what to do about it. null = nothing worth saying yet.

@@ -13,7 +13,7 @@ import { session, tier, legacy } from '../store.js'
 import { RANGES, rangeLabel, draftStats } from '../lib/teamStats.js'
 import {
   overview, gaErrorText, songIds, topSongs, regions, sources, notFound, foundNoPick, needsFix, keyChanges,
-  features, deadEnds, openFrom, devices, dayTicks, actions, visitors, featureSongs, advice, summaryText,
+  features, deadEnds, openFrom, devices, dayTicks, actions, visitors, featureSongs, tempoUse, advice, summaryText,
 } from '../lib/gaStats.js'
 import { readCatalog, CATALOG_COLUMNS } from '../lib/offlineSongs.js'
 import { fetchAllRows } from '../lib/fetchAllRows.js'
@@ -127,6 +127,7 @@ const cards = computed(() => {
     noPick: foundNoPick(b, firstSong),
     fix: needsFix(b, m, songParts),
     keys: keyChanges(b, m),
+    tempos: tempoUse(b, m) || [], // ใบ v3/pleng#187
     features: features(b, m),
     dead: deadEnds(b, m),
     from: openFrom(b),
@@ -319,6 +320,13 @@ async function sendSummary() {
             <p v-if="!cards.keys.length" class="muted st-none">ยังไม่มีใครเปลี่ยนคีย์</p>
             <div v-for="r in cards.keys" :key="r.id" class="st-li st-li-2">
               <router-link :to="'/song/' + r.id" class="st-li-t">{{ songLabel(r.song) }} <span class="muted">ตั้งไว้ {{ r.setKey || '?' }} ⇒ คนเปลี่ยนเป็น {{ r.topTo }} บ่อยสุด</span></router-link>
+              <b class="st-li-n">{{ r.n }} ครั้ง</b>
+            </div>
+            <!-- ใบ v3/pleng#187 -->
+            <p class="st-sub">เพลงที่คนเล่นไม่ตรงความเร็วตั้งต้น</p>
+            <p v-if="!cards.tempos.length" class="muted st-none">คนเล่นทุกเพลงที่ความเร็วตั้งต้น</p>
+            <div v-for="r in cards.tempos" :key="r.id" class="st-li st-li-2">
+              <router-link :to="'/song/' + r.id" class="st-li-t">{{ songLabel(r.song) }} <span class="muted">ตั้งไว้ {{ r.setBpm }} ⇒ คนเล่นที่ {{ r.topBpm }} บ่อยสุด {{ r.topN }} จาก {{ r.n }} ครั้ง<template v-if="r.low"> · ข้อมูลยังน้อย</template></span></router-link>
               <b class="st-li-n">{{ r.n }} ครั้ง</b>
             </div>
           </div>
