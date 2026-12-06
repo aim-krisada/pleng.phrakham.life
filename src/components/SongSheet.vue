@@ -22,6 +22,7 @@ const props = defineProps({
   playingSyl: { type: Object, default: null }, // { li, si, syk } syllable+note sounding now (B006)
   interactive: { type: Boolean, default: false }, // tap a syllable/note to jump there (reader)
   songTitle: { type: String, default: '' }, // prints as the centered heading above the song
+  songSubtitle: { type: String, default: '' }, // ใบ v3/pleng#190 — the title in the other chosen language
   // Independent layer flags (B024 "แสดงผล" menu). null = fall back to `mode` so every
   // existing caller (print · editor preview · plain viewer) keeps its behaviour untouched;
   // the sing dock passes explicit booleans to get the finer presets (เนื้อ+คอร์ด, โน้ตล้วน …).
@@ -928,7 +929,7 @@ watch(
     <!-- Title + head (key · meter · อ้างอิง) — SongHead, the ONE head shared with ฝึกร้อง (ใบ#144). The title
          prints centered above the song (ใบ#123 · #128); `screen-title` shows it on screen too. Owned here so it
          prints from ANY mode that renders the sheet (ดู or แผ่น). -->
-    <SongHead :title="songTitle" :info="head" :head="songHead" :screen-title="screenTitle" />
+    <SongHead :title="songTitle" :subtitle="songSubtitle" :info="head" :head="songHead" :screen-title="screenTitle" />
     <div v-for="(grp, gi) in renderGroups" :key="gi" class="song-section">
     <div v-for="row in grp.lines" :key="row.li" v-show="!isEmptyLyricLine(row)" :data-li="row.li" class="song-line" :class="{ 'song-line-lyrics': lineLyricsOnly(row.first), 'song-line-join': lyricJoin && lineLyricsOnly(row.first), 'song-line-stacked': stacksUnder(row.li).length }" :style="stacksUnder(row.li).length ? { '--stack-rows': stacksUnder(row.li).length } : null">
       <!-- B069: cross-bar ties as ONE continuous arc, drawn in this line's own overlay so

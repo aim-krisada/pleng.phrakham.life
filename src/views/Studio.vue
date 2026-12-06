@@ -248,6 +248,7 @@ const viewerSong = computed(() =>
     ? {
         number: liveSong.value.number,
         title_th: liveSong.value.title_th,
+        title_en: liveSong.value.title_en ?? loadedSong.value?.title_en, // ใบ v3/pleng#190
         // ใบ v1#158 — the public sees only the languages that are ตรวจแล้ว (the team sees all)
         content: readerContent(liveSong.value.content, canStore.value),
         category: liveSong.value.category ?? loadedSong.value?.category, // ใบ#105 — which printed book this is

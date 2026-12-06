@@ -293,6 +293,17 @@ const printTitle = computed(() => {
   const set = lyricSets.value ? lyricSetLabels.value[activeSet.value] : ''
   return set ? base + ' — ' + set : base
 })
+// ใบ v3/pleng#190 — the title follows the language buttons: English only ⇒ the English title; Thai and
+// English ⇒ the Thai title with the English one under it. No English title stored ⇒ the Thai one, as before.
+const titleEn = computed(() => (props.song?.title_en || '').trim())
+const showsEn = computed(() => !!titleEn.value && sheetLangs.value.includes('en'))
+const showsTh = computed(() => sheetLangs.value.includes('th'))
+const headTitle = computed(() => {
+  if (!showsEn.value || showsTh.value) return printTitle.value
+  const s = props.song
+  return (s?.number != null ? s.number + '. ' : '') + titleEn.value
+})
+const headSubtitle = computed(() => (showsEn.value && showsTh.value ? titleEn.value : ''))
 // ใบ v3/pleng#144 — the page opens with the song's full title and its head (คีย์ · จังหวะ · อ้างอิง), the
 // SAME head แผ่นเพลง shows (SongHead + lib/songHead.js), so the top bar no longer has to carry the name.
 // The key follows the key chosen on the bar (displayKey). อ้างอิง replaced B053's "แหล่งเพลง:" caption —
@@ -848,7 +859,7 @@ function onSeek({ li, si, syk }) {
     <header class="sv-head no-print" :style="{ fontSize: readingFontScale + 'rem' }" :class="{ 'has-fav': favId }">
       <!-- ★ top-right of the title, like a bookmark on the page (ใบ v3/pleng#152) -->
       <FavStar v-if="favId" class="sv-fav" :id="favId" :title="song.title_th || ''" />
-      <SongHead :title="printTitle" :info="headInfo" :book="headBook" screen-title />
+      <SongHead :title="headTitle" :subtitle="headSubtitle" :info="headInfo" :book="headBook" screen-title />
       <div v-if="song.scripture" class="song-refs">
         <div class="scripture-tag muted">📖 {{ song.scripture }}</div>
       </div>
@@ -930,7 +941,8 @@ function onSeek({ li, si, syk }) {
         :playing-syl="playingSyl"
         :langs="sheetLangs"
         interactive
-        :song-title="printTitle"
+        :song-title="headTitle"
+        :song-subtitle="headSubtitle"
         @seek="onSeek"
       />
     </div>

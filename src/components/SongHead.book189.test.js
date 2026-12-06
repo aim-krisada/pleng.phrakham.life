@@ -16,3 +16,14 @@ describe('SongHead book pill (ใบ 189)', () => {
     expect(w.find('[data-test="head-book"]').exists()).toBe(false)
   })
 })
+
+describe('SongHead second-language title (ใบ 190)', () => {
+  it('shows the subtitle under the title', () => {
+    const w = mount(SongHead, { props: { title: '339. พระองค์ได้ข้าชั่วชีวิต', subtitle: 'Take My Life, and Let It Be', screenTitle: true, info: { key: 'C', meter: '', refs: '' } } })
+    expect(w.find('[data-test="title-alt"]').text()).toBe('Take My Life, and Let It Be')
+  })
+  it('no subtitle, no line', () => {
+    const w = mount(SongHead, { props: { title: 'x', info: { key: 'C', meter: '', refs: '' } } })
+    expect(w.find('[data-test="title-alt"]').exists()).toBe(false)
+  })
+})

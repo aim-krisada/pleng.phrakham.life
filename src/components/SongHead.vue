@@ -15,12 +15,15 @@ const props = defineProps({
   screenTitle: { type: Boolean, default: false },
   // ใบ v3/pleng#189 — which เล่ม the song is from; on screen only (print keeps its fixed one-line head)
   book: { type: String, default: '' },
+  // ใบ v3/pleng#190 — the title in the other chosen language (e.g. English under the Thai)
+  subtitle: { type: String, default: '' },
 })
 const hasHead = computed(() => props.head && !!(props.info.key || props.info.meter || props.info.refs || props.book))
 </script>
 
 <template>
-  <h1 v-if="title" class="sheet-print-title" :class="{ 'has-head': hasHead, 'on-screen': screenTitle }">{{ title }}</h1>
+  <h1 v-if="title" class="sheet-print-title" :class="{ 'has-head': hasHead && !subtitle, 'on-screen': screenTitle }">{{ title }}</h1>
+  <p v-if="title && subtitle" class="sheet-print-title sheet-subtitle" :class="{ 'has-head': hasHead, 'on-screen': screenTitle }" data-test="title-alt">{{ subtitle }}</p>
   <!-- ใบ v3/pleng#123 — the song's key and meter, once, at the top left above the first line of music
        (where a printed score and a โน้ตตัวเลข book put them). On screen and on paper. -->
   <p v-if="hasHead" class="sheet-head">
@@ -92,6 +95,10 @@ const hasHead = computed(() => props.head && !!(props.info.key || props.info.met
   /* ใบ#123 — the key + meter head sits in this gap (see .sheet-head): 0.5mm here + 4mm + 1.5mm = 6mm */
   .sheet-print-title.has-head { margin-bottom: 0.5mm; }
 }
+/* ใบ v3/pleng#190 — the second-language title: under the main one, smaller and not bold */
+.sheet-print-title.sheet-subtitle { font-weight: 400; }
+@media screen { .sheet-print-title.sheet-subtitle.on-screen { font-size: 1.05em; margin-top: -0.2em; color: var(--ink); } }
+@media print { .sheet-print-title.sheet-subtitle { font-size: 12pt; margin-top: -5mm; } }
 /* ใบ#144 — the on-screen title: full name, wraps instead of being cut, sized in em so it follows Aa */
 @media screen {
   .sheet-print-title.on-screen {
