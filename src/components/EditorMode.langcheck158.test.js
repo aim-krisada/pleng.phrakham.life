@@ -133,11 +133,12 @@ describe('"ยังไม่ได้ตรวจ" on the language button', () 
     expect(w.find('[data-mark-lang="en"]').exists()).toBe(false)
     w.unmount()
   })
-  // พี่เอม 17 พ.ย. 2569 (ใบ v3/pleng#177) — everyone sees unchecked languages, so everyone sees the mark
-  it('the editor: the mark shows when not logged in too', async () => {
+  // พี่เอม 7 ธ.ค. 2569 (ใบ v3/pleng#190) — only approvers see the mark; the language itself still shows
+  it('not logged in: no mark, the English button is still there', async () => {
     const w = mountEd(song(false), 'anon')
     await nextTick()
-    expect(w.find('[data-mark-lang="en"]').text()).toBe('ยังไม่ได้ตรวจ')
+    expect(w.find('[data-mark-lang="en"]').exists()).toBe(false)
+    expect(w.find('.lang-btn[data-lang="en"]').exists()).toBe(true)
     w.unmount()
   })
 })

@@ -19,7 +19,7 @@ import { resolveContent, resolvePlayOrder, lyricSetName, inLyricSet, songLangs, 
 import { downloadSong } from '../lib/jsonIO.js'
 import { currentSong, readingFontScale, soundMode, setSoundMode, playStyle, setPlayStyle, styleAuto,
   sparkleLevel, setSparkleLevel, arrangeOverrides, setArrangeOverride, resetArrangeOverrides,
-  ensembleMode, setEnsembleMode, leadInstrument, setLeadInstrument, sheetDisplay, lyricJoin, LYRIC_JOIN_DEFAULT, songLangChoice, canStore } from '../store.js'
+  ensembleMode, setEnsembleMode, leadInstrument, setLeadInstrument, sheetDisplay, lyricJoin, LYRIC_JOIN_DEFAULT, songLangChoice, canStore, canApprove } from '../store.js'
 import { presetCfg, recommendRecipe, songFeatures } from '../lib/arranger/presets.js'
 import { buildArrangeCfg, readTechniques } from '../lib/arranger/techniques.js'
 import { SOUND_OPTS, ENSEMBLE_OPTS, INSTRUMENT_OPTS, STYLE_OPTS } from '../lib/soundOptions.js'
@@ -269,8 +269,8 @@ const setContent = computed(() => {
 // ใบ v1#158 — the languages this song has, and which of them to draw (the one shared choice)
 const songLangList = computed(() => songLangs(setContent.value))
 const sheetLangs = computed(() => shownLangs(songLangChoice.value, songLangList.value).shown)
-// the team's mark on a language button: "ยังไม่ได้ตรวจ" (the public never gets a hidden language here at all)
-const songLangMarks = computed(() => langMarks(setContent.value, canStore.value))
+// the approvers' mark on a language button: "ยังไม่ได้ตรวจ" (พี่เอม 7 ธ.ค. 2569 — approvers only)
+const songLangMarks = computed(() => langMarks(setContent.value, canApprove.value))
 const resolved = computed(() => {
   const content = setContent.value
   if (!content) return null
