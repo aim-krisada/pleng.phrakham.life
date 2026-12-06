@@ -108,6 +108,14 @@ describe('search scope follows the open เล่ม', () => {
     w.unmount()
   })
 
+  it('ใบ 189: the results heading names the open เล่ม (cards carry no book chip there)', async () => {
+    const w = await mountList()
+    await openBook(w, 0) // เล่มใหญ่
+    await search(w, 'พระเจ้า')
+    expect(w.find('.level-head h2').text()).toBe('ผลการค้นหา · เล่มใหญ่')
+    w.unmount()
+  })
+
   it('the search box placeholder names the open เล่ม', async () => {
     const w = await mountList()
     expect(w.find('input.song-search').attributes('placeholder')).not.toContain('ค้นในเล่ม')

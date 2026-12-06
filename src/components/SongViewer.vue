@@ -29,6 +29,7 @@ import { ownsSpaceKey } from '../lib/focusClear.js'
 import { loadBookPhrases, bookPhraseMap, bookPhraseNotice } from '../lib/bookPhrases.js'
 import SongSheet from './SongSheet.vue'
 import SongHead from './SongHead.vue'
+import { songBookName } from '../lib/bookshelf.js'
 import FavStar from './FavStar.vue'
 import SingTransport from './SingTransport.vue'
 import LangToggle from './LangToggle.vue'
@@ -296,6 +297,8 @@ const printTitle = computed(() => {
 // SAME head แผ่นเพลง shows (SongHead + lib/songHead.js), so the top bar no longer has to carry the name.
 // The key follows the key chosen on the bar (displayKey). อ้างอิง replaced B053's "แหล่งเพลง:" caption —
 // same data (lib/bookCodes songBookRefs), and one line saying it twice was noise.
+// ใบ v3/pleng#189 — the เล่ม beside คีย์ · จังหวะ (a song not yet in a เล่ม shows none)
+const headBook = computed(() => (props.song?.category ? songBookName(props.song) : ''))
 const headInfo = computed(() => songHeadInfo(resolved.value, displayKey.value, songBookRefs(props.song)))
 // section OCCURRENCES (one per {type:'section'} marker) → the timeline markers
 const sections = computed(() => {
@@ -845,7 +848,7 @@ function onSeek({ li, si, syk }) {
     <header class="sv-head no-print" :style="{ fontSize: readingFontScale + 'rem' }" :class="{ 'has-fav': favId }">
       <!-- ★ top-right of the title, like a bookmark on the page (ใบ v3/pleng#152) -->
       <FavStar v-if="favId" class="sv-fav" :id="favId" :title="song.title_th || ''" />
-      <SongHead :title="printTitle" :info="headInfo" screen-title />
+      <SongHead :title="printTitle" :info="headInfo" :book="headBook" screen-title />
       <div v-if="song.scripture" class="song-refs">
         <div class="scripture-tag muted">📖 {{ song.scripture }}</div>
       </div>
