@@ -781,6 +781,12 @@ function cellFlex(it) { return it?.flex || '0 0 auto' }
    the play page's buttons came out ~50px too wide for one row and split in two. Here they step down to
    44px (Apple HIG's touch minimum) with 4px between them, so they fit one row under the seek bar; the
    one-row test in refit() still decides, so a bar that still doesn't fit splits as before. */
+/* ใบ v3/pleng#188 — a phone under 400px (พี่เอม's ~370px phone, song 339): the first row [ฝึกร้อง|แผ่นเพลง · ⏮ ▶ ⏭ ·
+   ดาวน์โหลด] needed 352px of a ~354px column and ดาวน์โหลด fell to a row of its own (3 rows). 4px between
+   buttons (as on the Fold below) gives it 336px; every button keeps its full 48px. */
+@media (max-width: 399px) {
+  .dk-bar .dk-btnrow { column-gap: 4px; }
+}
 @media (min-width: 600px) and (max-width: 767px) {
   .dk-bar .dk-dock { --touch-min: 44px; }
   .dk-bar .dk-play { width: 44px; height: 44px; }

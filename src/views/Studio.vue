@@ -21,6 +21,7 @@ import { trackPage, songPageTitle, trackFeature, trackDeadEnd, songParts } from 
 import { songBookRefs } from '../lib/bookCodes.js'
 import Icon from '../components/Icon.vue'
 import SongViewer from '../components/SongViewer.vue'
+import NumberEntry from '../components/NumberEntry.vue'
 import SongSheet from '../components/SongSheet.vue'
 import LangToggle from '../components/LangToggle.vue'
 import EditorMode from '../components/EditorMode.vue'
@@ -694,7 +695,7 @@ function printSheet() {
         </button>
         <div class="pv-zoom" role="group" aria-label="ซูมแผ่นเพลง">
           <button type="button" class="pv-zbtn" aria-label="ย่อ" :disabled="!canZoomOut" @click="zoomOut"><Icon name="minus" :size="18" /></button>
-          <span class="pv-zval" aria-live="polite">{{ Math.round(scale * 100) }}%</span>
+          <span class="pv-zval" aria-live="polite"><NumberEntry :value="Math.round(scale * 100)" :min="25" :max="200" suffix="%" label="ซูมแผ่นเพลง" @set="(v) => (zoom = v / 100)" /></span>
           <button type="button" class="pv-zbtn" aria-label="ขยาย" :disabled="!canZoomIn" @click="zoomIn"><Icon name="plus" :size="18" /></button>
           <button type="button" class="pv-zfit" :aria-pressed="zoom === null ? 'true' : 'false'" @click="zoom = null">เต็มแผ่น</button>
         </div>

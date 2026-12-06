@@ -100,7 +100,7 @@ describe('ใบ#142 — the top-bar Aa', () => {
   it('AC4 — ไม่มีหัว / มีหัว sit in the same popup with ก ข ค samples; the pick applies at once and is remembered', async () => {
     mountT()
     await openPop()
-    const opts = w.findAll('.sb-font-opts button')
+    const opts = w.findAll('.sb-font-opts')[0].findAll('button')
     expect(opts).toHaveLength(2)
     expect(w.find('.sb-font-opts').attributes('role')).toBe('radiogroup')
     expect(opts[0].text()).toContain('ไม่มีหัว')
@@ -126,5 +126,20 @@ describe('ใบ#142 — the top-bar Aa', () => {
     shellMenu.value = 'guide'
     await nextTick()
     expect(w.find('.ft-menu').exists()).toBe(false)
+  })
+  // ใบ v3/pleng#188 — ปกติ / หนา, default ปกติ, remembered, set on <html>
+  it('ความหนา — default ปกติ; หนา applies at once and is remembered', async () => {
+    mountT()
+    await openPop()
+    const g = w.findAll('.sb-font-opts')[1]
+    expect(g.attributes('aria-label')).toBe('ความหนาของเนื้อเพลง')
+    const [normal, bold] = g.findAll('button')
+    expect(normal.attributes('aria-checked')).toBe('true')
+    await bold.trigger('click')
+    expect(localStorage.getItem('pleng.fontBold')).toBe('1')
+    expect(document.documentElement.getAttribute('data-bold')).toBe('1')
+    await normal.trigger('click')
+    expect(localStorage.getItem('pleng.fontBold')).toBe('0')
+    expect(document.documentElement.hasAttribute('data-bold')).toBe(false)
   })
 })

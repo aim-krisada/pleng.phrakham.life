@@ -9,7 +9,8 @@
 // it on an outside click and opening another menu closes it. The popup is clamped to stay on-screen.
 import { computed, nextTick, ref, watch } from 'vue'
 import { trackFeature } from '../lib/analytics.js'
-import { readingFontScale, bumpFontScale, resetFontScale, siteFont, setSiteFont, shellMenu } from '../store.js'
+import { readingFontScale, bumpFontScale, resetFontScale, setFontPct, siteFont, setSiteFont, fontBold, shellMenu } from '../store.js'
+import NumberEntry from './NumberEntry.vue'
 import { fontStepLabels } from '../lib/fontStepLabels.js'
 
 const open = computed(() => shellMenu.value === 'aa')
@@ -24,6 +25,7 @@ function bump(d) {
   trackFeature(d > 0 ? 'font_up' : 'font_down')
   bumpFontScale(d)
 }
+function setBold(v) { fontBold.value = v }
 function toggle() { shellMenu.value = open.value ? null : 'aa' }
 function close(returnFocus) {
   if (open.value) shellMenu.value = null
@@ -66,7 +68,7 @@ watch(open, async (v) => {
         <button class="ft-step" aria-label="ตัวเล็กลง" :disabled="pct <= 80" @click="bump(-0.1)">
           <span class="ft-step-txt" aria-hidden="true">{{ step.smaller }}</span>
         </button>
-        <b class="ft-pct" aria-live="polite">{{ pct }}%</b>
+        <b class="ft-pct" aria-live="polite"><NumberEntry :value="pct" :min="80" :max="220" suffix="%" label="ขนาดตัวอักษร" @set="setFontPct" /></b>
         <button class="ft-step" aria-label="ตัวใหญ่ขึ้น" :disabled="pct >= 220" @click="bump(0.1)">
           <span class="ft-step-txt" aria-hidden="true">{{ step.bigger }}</span>
         </button>
@@ -83,6 +85,20 @@ watch(open, async (v) => {
           <button type="button" role="radio" :aria-checked="siteFont === 'looped'" :class="{ on: siteFont === 'looped' }" @click="setSiteFont('looped')">
             <span class="sb-font-eg looped">ก&nbsp;ข&nbsp;ค</span>
             มีหัว
+          </button>
+        </div>
+      </div>
+      <!-- ใบ v3/pleng#188 — ปกติ / หนา for the song's words, default ปกติ -->
+      <div class="sb-font ft-bold">
+        <div class="sb-font-lbl">ความหนาของเนื้อเพลง</div>
+        <div class="sb-font-opts" role="radiogroup" aria-label="ความหนาของเนื้อเพลง">
+          <button type="button" role="radio" :aria-checked="!fontBold" :class="{ on: !fontBold }" @click="setBold(false)">
+            <span class="sb-font-eg" :class="{ looped: siteFont === 'looped' }" style="font-weight: 400">ก&nbsp;ข&nbsp;ค</span>
+            ปกติ
+          </button>
+          <button type="button" role="radio" :aria-checked="fontBold" :class="{ on: fontBold }" @click="setBold(true)">
+            <span class="sb-font-eg" :class="{ looped: siteFont === 'looped' }" style="font-weight: 700">ก&nbsp;ข&nbsp;ค</span>
+            หนา
           </button>
         </div>
       </div>
@@ -117,6 +133,7 @@ watch(open, async (v) => {
 .ft-step-txt { font-weight: 700; font-size: var(--fs-md); line-height: 1; white-space: nowrap; }
 .ft-step:disabled { opacity: 0.4; cursor: default; }
 @media (hover: hover) { .ft-step:not(:disabled):hover { border-color: var(--brand); color: var(--brand); } }
+.ft-bold { margin-top: var(--sp-3); }
 .ft-pct { font-size: var(--fs-sm); font-variant-numeric: tabular-nums; min-width: 46px; text-align: center; }
 .ft-reset {
   width: 100%; margin-top: var(--sp-2); border: 0; background: transparent; color: var(--brand);

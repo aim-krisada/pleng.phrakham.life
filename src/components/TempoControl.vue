@@ -20,6 +20,7 @@
 // Presentational: the page owns `tempo` and passes value + onSet, exactly like the other dock cells.
 import { ref, computed, watch, onBeforeUnmount } from 'vue'
 import Icon from './Icon.vue'
+import NumberEntry from './NumberEntry.vue'
 import { TEMPO_MARKS, TEMPO_MIN, TEMPO_MAX, TEMPO_STEP, clampTempo } from '../lib/midi.js'
 import { createTapper, TAP_MIN } from '../lib/tapTempo.js'
 
@@ -164,7 +165,7 @@ const tapBad = computed(() => !tapState.value.ok && (tapState.value.reason === '
         @click="onStepClick(-1)" @contextmenu.prevent
       ><Icon name="minus" :size="22" /></button>
       <div class="tc-read" aria-live="polite">
-        <b class="tc-big">{{ bpm }}</b>
+        <b class="tc-big"><NumberEntry :value="bpm" :min="TEMPO_MIN" :max="TEMPO_MAX" label="ความเร็ว" @set="set" /></b>
         <span class="tc-unit">ครั้ง/นาที</span>
       </div>
       <button
