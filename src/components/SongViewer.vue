@@ -7,7 +7,7 @@
 // the 2-row dock (ไทม์ไลน์ · คีย์ · เลือกท่อน · transport · Aa · ⚙ + pin). Mounted directly
 // here; แผ่นเพลง and แก้ไข mount their own DockKey the same way.
 import { ref, computed, onMounted, onUnmounted, watch, watchEffect, nextTick } from 'vue'
-import { trackFeature, trackKeyChange } from '../lib/analytics.js'
+import { trackFeature, trackKeyChange, trackPlayTempo } from '../lib/analytics.js'
 import { KEYS } from '../lib/chords.js'
 import {
   playSong, playEnsemble, stopPlayback, setTranspose, keyTranspose, songToNotes, TEMPO_MARKS,
@@ -558,6 +558,7 @@ function togglePlay() {
     stopPlay()
   } else {
     trackFeature('play') // ใบ v3/pleng#171 (หน้าสถิติ)
+    trackPlayTempo(tempo.value) // ใบ v3/pleng#187 — the speed it is played at
     startPlay(pausedIndex.value) // resume from where we stopped (0 = fresh)
   }
 }
@@ -643,7 +644,7 @@ watch(tempo, () => {
   tempoSrc = 'ui' // one-shot: the next change says for itself where it came from
   tempoSettleTimer = setTimeout(() => {
     tempoSettleTimer = null
-    if (playing.value) startPlay(playedIndex.value)
+    if (playing.value) { trackPlayTempo(tempo.value); startPlay(playedIndex.value) } // ใบ v3/pleng#187
   }, wait)
 })
 // B105 — live sound-mode change (ทำนอง / คอร์ด / รวม): takes effect immediately, no manual

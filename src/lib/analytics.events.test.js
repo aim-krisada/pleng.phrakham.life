@@ -4,7 +4,7 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import {
   GA_ID, LIVE_HOST, analyticsOn, setConsent, trackPage, noteOpenFrom, trackFeature, trackDeadEnd,
-  trackKeyChange, trackSearch, trackSearchSelect, searchTerm, songParts, displayMode, _resetForTest,
+  trackKeyChange, trackPlayTempo, trackSearch, trackSearchSelect, searchTerm, songParts, displayMode, _resetForTest,
 } from './analytics.js'
 
 const ID = 'G-TEST000'
@@ -145,5 +145,26 @@ describe('the song parts behind a dead end', () => {
     expect(songParts({ stanzas: [{ lines: [[{ type: 'segment', chord: '', note: '1 2 3' }]] }] })).toEqual({ notes: true, chords: false })
     expect(songParts({ lines: [{ type: 'segment', chord: 'G', note: '' }] })).toEqual({ notes: false, chords: true })
     expect(songParts(null)).toEqual({ notes: false, chords: false })
+  })
+})
+
+// ใบ v3/pleng#187 — the speed a song is played at
+describe('play speed — once per speed per song open', () => {
+  beforeEach(() => fresh())
+  it('sends bpm_<n> with the song, once per speed', () => {
+    trackPage('/song/a1', 'ก')
+    trackPlayTempo(92)
+    trackPlayTempo(92)
+    trackPlayTempo(80.4)
+    trackPlayTempo(0)
+    expect(named('feature_use')).toMatchObject([
+      { feature: 'bpm_92', song_id: 'a1' },
+      { feature: 'bpm_80', song_id: 'a1' },
+    ])
+  })
+  it('sends nothing before ยอมรับ', () => {
+    fresh({ consent: 'denied' })
+    trackPage('/song/a1', 'ก')
+    expect(trackPlayTempo(92)).toBe(false)
   })
 })
