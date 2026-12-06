@@ -807,8 +807,15 @@ function cellFlex(it) { return it?.flex || '0 0 auto' }
 /* ใบ v3/pleng#188 — a phone under 400px (พี่เอม's ~370px phone, song 339): the first row [ฝึกร้อง|แผ่นเพลง · ⏮ ▶ ⏭ ·
    ดาวน์โหลด] needed 352px of a ~354px column and ดาวน์โหลด fell to a row of its own (3 rows). 4px between
    buttons (as on the Fold below) gives it 336px; every button keeps its full 48px. */
+/* ใบ v3/pleng#189 — Galaxy Z Fold 6 cover screen (~370px, Samsung Internet): with one button pinned from ⚙ (วนซ้ำ)
+   the second row [คีย์ · ความเร็ว · แสดงผล · เนื้อร้อง · ✎ · วนซ้ำ · ⚙] needed ~374px and ⚙ fell to a third row.
+   Under 400px the buttons step down to 44px (Apple HIG's touch minimum), as on the opened Fold below. */
 @media (max-width: 399px) {
+  .dk-bar .dk-dock { --touch-min: 44px; }
+  .dk-bar .dk-play { width: 44px; height: 44px; }
   .dk-bar .dk-btnrow { column-gap: 4px; }
+  .dk-bar .dk-pbtn { padding: 0 6px; }
+  .dk-bar .dk-btnrow > .dk-cell > :deep(.tc-trig) { padding: 0 4px; }
 }
 @media (min-width: 600px) and (max-width: 767px) {
   .dk-bar .dk-dock { --touch-min: 44px; }

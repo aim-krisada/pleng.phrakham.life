@@ -186,8 +186,14 @@ describe('ใบ#109 ข้อ 1–2 — 48px targets, same 8px spacing at every
     // a phone under 400px tightens the gap to 4px (ใบ v3/pleng#188) — both only ever narrower, never wider
     expect(block
       .replace(/@media \(min-width: 600px\) and \(max-width: 767px\) \{[^}]*\}[^}]*\}[^}]*\}\s*\}/, '')
-      .replace(/@media \(max-width: 399px\) \{\s*\.dk-bar \.dk-btnrow \{ column-gap: 4px; \}\s*\}/, '')).not.toMatch(/@media/)
+      .replace(/@media \(max-width: 399px\) \{[^}]*\}[^}]*\}[^}]*\}\s*\}/, '')).not.toMatch(/@media/)
     expect(block).not.toMatch(/space-(between|around|evenly)/)
+  })
+  it('ใบ#189 — a phone under 400px (Fold 6 cover): 44px targets 4px apart', () => {
+    const narrow = block.slice(block.indexOf('@media (max-width: 399px)'))
+    expect(narrow).toMatch(/--touch-min: 44px/)
+    expect(narrow).toMatch(/\.dk-bar \.dk-play \{ width: 44px; height: 44px; \}/)
+    expect(narrow).toMatch(/\.dk-bar \.dk-btnrow \{ column-gap: 4px; \}/)
   })
   it('a Fold opened flat (600–767px): 44px targets 4px apart — narrower, never wider', () => {
     const fold = block.slice(block.indexOf('@media (min-width: 600px) and (max-width: 767px)'))
