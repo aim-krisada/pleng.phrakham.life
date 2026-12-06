@@ -54,10 +54,10 @@ describe('SongSheet — lines in more than one language', () => {
     expect(w.emitted('seek')[0][0]).toEqual({ li: 0, si: 0, syk: 3 })
   })
 
-  it('words only (เนื้อล้วน): each other language is its own line of words', () => {
+  it('words only (เนื้อล้วน): each other language is its own paragraph of plain words (ใบ v3/pleng#190)', () => {
     const w = mount(SongSheet, { props: { content: content(EN), langs: ['th', 'en'], mode: 'lyrics' } })
-    const line = w.find('.lyric-alt-line[data-lang="en"]')
+    const line = w.find('.alt-para[data-lang="en"]')
     expect(line.exists()).toBe(true)
-    expect(line.text().replace(/\s+/g, ' ').trim()).toBe('trea-sure for you')
+    expect(line.text().replace(/\s+/g, ' ').trim()).toBe('treasure for you')
   })
 })

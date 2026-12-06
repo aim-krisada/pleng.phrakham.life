@@ -178,8 +178,24 @@ export function displayLangTokens(tokens) {
     let w = t.startsWith('-') ? t.slice(1) : t
     let j = i + 1
     while (j < arr.length && !arr[j]) j++
-    if (j < arr.length && arr[j].startsWith('-')) w += '-'
+    // a word written with its own hyphen ("self-" + "-existing") keeps one hyphen, not "self--"
+    if (j < arr.length && arr[j].startsWith('-') && !w.endsWith('-')) w += '-'
     return w
+  })
+}
+
+// ใบ v3/pleng#190 — the same line as plain words, for a line drawn WITHOUT notes: no syllable hyphens and
+// no "‿" (two syllables on one note), so it reads like a sentence. Per slot: { w, join } — `join` = the next
+// word-bearing slot continues this word, so no space goes between ("trea" + "sure" = "treasure";
+// "self-" + "existing" = "self-existing"). Blanks stay { w: '', join: false }.
+export function plainLangTokens(tokens) {
+  const arr = (tokens || []).map((t) => String(t ?? '').trim())
+  return arr.map((t, i) => {
+    if (!t) return { w: '', join: false }
+    const w = (t.startsWith('-') ? t.slice(1) : t).replace(/\s*\u203f\s*/g, ' ')
+    let j = i + 1
+    while (j < arr.length && !arr[j]) j++
+    return { w, join: j < arr.length && arr[j].startsWith('-') }
   })
 }
 
@@ -375,7 +391,11 @@ export function resolveContent(content) {
     const syls = entry.syllables || []
     // ใบ v1#158 — the other languages of this ท่อน, slot for slot with the Thai (display form)
     const alt = {}
-    for (const l of altLangs) alt[l] = displayLangTokens(rowLyrics(entry, l))
+    const plain = {}
+    for (const l of altLangs) {
+      alt[l] = displayLangTokens(rowLyrics(entry, l))
+      plain[l] = plainLangTokens(rowLyrics(entry, l))
+    }
     let si = 0
     let prevSig = null // previous line's melody signature, within this entry only
     // ใบ#159 — the meter of every line of this melody (a mark part-way switches it from that line on)
@@ -429,10 +449,14 @@ export function resolveContent(content) {
           const seg = { ...item, lyric: joinSyllables(slots), syllables: slots }
           if (altLangs.length) {
             seg.lyrics = {}
+            seg.lyricsPlain = {} // ใบ#190 — the same slots as plain words, for a line drawn without notes
             for (const l of altLangs) {
               const a = alt[l].slice(si, si + n)
               while (a.length < n) a.push('')
               seg.lyrics[l] = a
+              const pl = plain[l].slice(si, si + n)
+              while (pl.length < n) pl.push({ w: '', join: false })
+              seg.lyricsPlain[l] = pl
             }
           }
           outLine.push(seg)

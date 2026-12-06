@@ -78,17 +78,20 @@ const lyricsOnly = computed(() => sl.value && !sn.value && !sc.value)
 // ใบ v1#158 — Thai on/off and the other languages drawn under it
 const showTh = computed(() => !props.langs || props.langs.includes('th'))
 const altLangs = computed(() => (props.langs || []).filter((l) => l !== 'th'))
-// With another language on, every line keeps its own notes (no songbook folding or stacking), so each
-// language's words always sit under the notes they are sung to.
-const songbookOn = computed(() => props.songbook && !altLangs.value.length)
+// ใบ v3/pleng#190 — with another language on, the songbook still prints each melody once (พี่เอม 6 ธ.ค. 2569:
+// "เลือกทำนองครั้งเดียว แต่แสดงทั้งเพลง"). The ท่อน that prints the notes carries every language under them;
+// a ท่อน sung again to it prints its words as paragraphs, one per language (grpParagraph). No stacking under
+// the notes (ใบ#131/#139): three or more rows of words in two scripts under one note no longer read.
+const songbookOn = computed(() => props.songbook)
 function noteOn(first) { return sn.value && (!songbookOn.value || first) }
 function chordOn(first) { return sc.value && (!songbookOn.value || first) }
 // the words of one language on one sheet line, slot by slot, for a line drawn without notes
+// ใบ#190 — plain words (lib/songModel plainLangTokens): no hyphens and no "‿", like a sentence
 function altLineItems(row, l) {
   const out = []
   for (const p of row.parts) for (const seg of p.segments || []) {
-    const ws = (seg.lyrics && seg.lyrics[l]) || []
-    ws.forEach((w, k) => { if (w) out.push({ si: seg.si, k, w: w.endsWith('-') ? w.slice(0, -1) : w, join: w.endsWith('-') }) })
+    const ws = (seg.lyricsPlain && seg.lyricsPlain[l]) || []
+    ws.forEach((it, k) => { if (it && it.w) out.push({ si: seg.si, k, w: it.w, join: it.join }) })
   }
   return out
 }
@@ -214,6 +217,12 @@ function onCopy(e) {
 }
 // A reused verse's melody-only line (no words) prints as an empty gap — hide it, unless it
 // carries a section heading. Only ever hides lines that are lyrics-only to begin with.
+// ใบ#190 — a ท่อน drawn as words only, with another language on: its Thai lines first, then each other
+// language as its own paragraph below (the way a two-language hymn book prints verse 2 onwards), instead
+// of the languages taking turns line by line.
+function grpParagraph(grp) {
+  return altLangs.value.length > 0 && grp.lines.length > 0 && grp.lines.every((row) => lineLyricsOnly(row.first))
+}
 function isEmptyLyricLine(row) {
   return lineLyricsOnly(row.first) && !row.hasText && !(row.parts[0] && row.parts[0].type === 'section')
 }
@@ -252,7 +261,9 @@ const renderLines = computed(() =>
     // `_melodyFirst` is set by resolveContent (v2): false = this line repeats a melody (a
     // reused stanza, or the line just above it), so the songbook shows its words only. v1 /
     // undefined = treat as first so notes always show — only genuine repeats are collapsed.
-    const first = line._melodyFirst !== false
+    // ใบ#190 — with another language on, a line sung to the same tune as the line above keeps its notes:
+    // its words cannot stack under that line (see songbookOn), and a paragraph mid-ท่อน would break it up
+    const first = line._melodyFirst !== false || (altLangs.value.length > 0 && !!line._sameTuneAbove)
     const parts = []
     let si = -1
     let bar = null
@@ -362,7 +373,7 @@ const stacks = computed(() => {
   const stacked = new Set()
   const hostLabel = {}
   const heads = new Set()
-  if (!songbookOn.value || !sn.value || !sl.value) return { under, stacked, hostLabel, heads }
+  if (!songbookOn.value || !sn.value || !sl.value || altLangs.value.length) return { under, stacked, hostLabel, heads }
   const lines = props.content.lines || []
   const rows = renderLines.value
   // A ท่อน heading, a closing bar or a repeat sign on the stacked line belongs to the melody the host already
@@ -1070,16 +1081,28 @@ watch(
         </span>
       </template>
       <!-- ใบ v1#158 — a line drawn as words only: each other language is its own line of words below the Thai -->
-      <template v-if="sl && lineLyricsOnly(row.first)">
+      <template v-if="sl && lineLyricsOnly(row.first) && !grpParagraph(grp)">
         <span v-for="l in altLangs" :key="'altline-' + l" class="lyric lyric-alt-line" :class="'lyric-alt-' + l" :lang="l" :data-lang="l"><template
           v-for="it in altLineItems(row, l)" :key="it.si + '-' + it.k"><span
           class="syl"
           :class="{ 'syl-playing': isSyl(row.li, it.si, it.k) }"
           :data-alt-syl="`${row.li}-${it.si}-${it.k}`"
           @click.stop="seek(row.li, it.si, it.k)"
-        >{{ it.w }}</span>{{ it.join ? '-' : ' ' }}</template></span>
+        >{{ it.w }}</span>{{ it.join ? '' : ' ' }}</template></span>
       </template>
     </div>
+    <!-- ใบ#190 — the other languages of a words-only ท่อน, each as a paragraph under the Thai -->
+    <template v-if="sl && grpParagraph(grp)">
+      <div v-for="l in altLangs" :key="'altpara-' + l" class="song-line song-line-lyrics alt-para" :class="'alt-para-' + l" :lang="l" :data-lang="l" data-test="alt-para">
+        <span v-for="row in grp.lines" v-show="altLineItems(row, l).length" :key="'altpara-' + l + '-' + row.li" class="lyric lyric-alt-line" :class="'lyric-alt-' + l"><template
+          v-for="it in altLineItems(row, l)" :key="it.si + '-' + it.k"><span
+          class="syl"
+          :class="{ 'syl-playing': isSyl(row.li, it.si, it.k) }"
+          :data-alt-syl="`${row.li}-${it.si}-${it.k}`"
+          @click.stop="seek(row.li, it.si, it.k)"
+        >{{ it.w }}</span>{{ it.join ? '' : ' ' }}</template></span>
+      </div>
+    </template>
     </div>
     <!-- หมายเหตุท้ายเพลง (content.footnote) — free text under the song, small and muted like a book's
          footnote, line breaks kept. Prints with the sheet. P'Aim 18 พ.ย. 2569 (relaying พี่เปา). -->
@@ -1215,6 +1238,8 @@ watch(
   color: #3d5a80;
 }
 .lyric-alt-line .syl { white-space: normal; padding: 0; }
+/* ใบ#190 — a words-only ท่อน's other language, as one paragraph under its Thai lines */
+.alt-para { margin-top: 0.25em; }
 .lyric-alt .syl-playing,
 .lyric-alt-line .syl-playing { color: #fff; }
 /* ใบ v3/pleng#131 — a line with words of later lines stacked under its own: each stacked row is one more
