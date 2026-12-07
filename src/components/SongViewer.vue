@@ -39,6 +39,8 @@ import LangToggle from './LangToggle.vue'
 // no save/edit affordances here regardless of tier (US-A01 AC3).
 const props = defineProps({
   song: { type: Object, required: true },
+  // ใบ v3/pleng#190 — the song's Chinese is traditional ⇒ the language row offers 繁/简 (Studio works it out)
+  zhTrad: { type: Boolean, default: false },
   // ใบ v3/pleng#160 — แผ่นเพลง is showing: this page hides everything but its bottom bar, which stays
   // with the sheet (the switch, เล่น, คีย์ …)
   sheet: { type: Boolean, default: false },
@@ -913,7 +915,7 @@ function onSeek({ li, si, syk }) {
     </div>
 
     <!-- ใบ v1#158 — ไทย · English · 中文: only for a song with words in more than one language -->
-    <LangToggle :has="songLangList" :marks="songLangMarks" />
+    <LangToggle :has="songLangList" :marks="songLangMarks" :zh-trad="zhTrad" />
 
     <div
       ref="sheetWrap"

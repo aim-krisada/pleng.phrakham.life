@@ -17,7 +17,8 @@ import { stopPlayback } from '../lib/midi.js'
 import { singTarget, keepInBox, SING_HANDS_OFF_MS } from '../lib/singFollow.js'
 import { KEYS } from '../lib/chords.js'
 import { noteBook } from '../lib/currentBook.js'
-import { tier, canStore, canApprove, initAuth, shellMenu, currentSong, sheetLyricJoin, newSongRequest, songLangChoice } from '../store.js'
+import { tier, canStore, canApprove, initAuth, shellMenu, currentSong, sheetLyricJoin, newSongRequest, songLangChoice, zhScript } from '../store.js'
+import { loadT2S, t2sReady, isTrad, zhTextOf, simpContent } from '../lib/zhScript.js'
 import { trackPage, songPageTitle, trackFeature, trackDeadEnd, songParts } from '../lib/analytics.js'
 import { songBookRefs } from '../lib/bookCodes.js'
 import Icon from '../components/Icon.vue'
@@ -239,6 +240,16 @@ function onChange(song) {
 // this is the contract's observability hook, kept so the shell can react later if needed
 function onSave() {}
 
+// ใบ v3/pleng#190 — จีนเต็ม/จีนย่อ: traditional Chinese shown in simplified when the reader picked 简.
+// The table loads once the song has Chinese words; until then the words show as stored.
+const songZhText = computed(() => zhTextOf(liveSong.value?.content))
+watch(songZhText, (t) => { if (t) loadT2S() }, { immediate: true })
+const zhTrad = computed(() => (void t2sReady.value, isTrad(songZhText.value)))
+function zhView(c) {
+  void t2sReady.value // re-run once the table has loaded
+  return zhScript.value === 'simp' ? simpContent(c) : c
+}
+
 // each reading surface wants the song in a slightly different shape
 // B053 — carry the song's source books (book_refs) + scripture reference through to the
 // reading view so ฝึกร้อง shows the same "แหล่งเพลง"/📖 captions as the catalog card. These
@@ -250,7 +261,7 @@ const viewerSong = computed(() =>
         title_th: liveSong.value.title_th,
         title_en: liveSong.value.title_en ?? loadedSong.value?.title_en, // ใบ v3/pleng#190
         // ใบ v1#158 — the public sees only the languages that are ตรวจแล้ว (the team sees all)
-        content: readerContent(liveSong.value.content, canStore.value),
+        content: zhView(readerContent(liveSong.value.content, canStore.value)), // ใบ #190 — 繁/简
         category: liveSong.value.category ?? loadedSong.value?.category, // ใบ#105 — which printed book this is
         book_refs: loadedSong.value?.book_refs,
         scripture: loadedSong.value?.scripture,
@@ -261,7 +272,7 @@ const viewerSong = computed(() =>
 // ดู (viewSet · the first set until they pick one). Printing the raw song instead ran the sets
 // together as ข้อ 1..13 — one sheet of words nobody sings in that order.
 const sheetSetContent = computed(() => {
-  const c = readerContent(liveSong.value?.content, canStore.value) // ใบ v1#158 — hidden languages are not on the paper
+  const c = zhView(readerContent(liveSong.value?.content, canStore.value)) // ใบ v1#158 — hidden languages are not on the paper · ใบ #190 — 繁/简
   if (!c) return null
   const sets = Array.isArray(c.lyricSets) && c.lyricSets.length > 1
   if (!sets || !Array.isArray(c.arrangement)) return c
@@ -294,7 +305,7 @@ const titleText = computed(() => {
 const sheetHeads = computed(() => {
   const s = liveSong.value
   if (!s) return { main: '', sub: '' }
-  const song = { title_en: s.title_en ?? loadedSong.value?.title_en, content: s.content }
+  const song = { title_en: s.title_en ?? loadedSong.value?.title_en, content: zhView(s.content) }
   return headTitles(song, sheetLangs.value)
 })
 const sheetPrintTitle = computed(() => {
@@ -693,6 +704,7 @@ function printSheet() {
       <SongViewer
         v-if="viewerSong"
         :song="viewerSong"
+        :zh-trad="zhTrad"
         :fav-id="route.params.id || ''"
         :sheet="mode === 'sheet'"
         @dock="viewDock = $event"
@@ -721,7 +733,7 @@ function printSheet() {
         </div>
       </div>
       <!-- ใบ v1#158 — ไทย · English · 中文 (only for a song with words in more than one language) -->
-      <LangToggle :has="sheetLangList" :marks="sheetLangMarks" />
+      <LangToggle :has="sheetLangList" :marks="sheetLangMarks" :zh-trad="zhTrad" />
       <div class="pv-body">
         <!-- the paper: A4 to scale on screen; on paper the same rules as ever (print pins the sheet to 1rem) -->
         <div ref="frameEl" class="pv-frame">

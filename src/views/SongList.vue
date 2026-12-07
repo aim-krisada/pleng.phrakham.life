@@ -6,6 +6,8 @@ import { fetchCatalog, peekCatalog } from '../lib/catalogSource.js'
 import { SAMPLE_SONGS } from '../data/sample-songs.js'
 import { filterSongs, searchSnippet, normalize } from '../lib/songSearch.js'
 import { lyricSetName, altTitles } from '../lib/songModel.js'
+import { hasHan, loadT2S, t2sReady, toSimp } from '../lib/zhScript.js'
+import { zhScript } from '../store.js'
 import { songRefLabels } from '../lib/bookCodes.js'
 import {
   orderedBooks,
@@ -422,7 +424,13 @@ const booksEmptyMsg = computed(() =>
 // catalog, so an un-drilled search is unchanged; leaving a book (backToBooks nulls activeBook)
 // restores the full-catalog scope automatically. `inBook` is already songsInBook(shown, active).
 const searchBase = computed(() => (activeBook.value ? inBook.value : shownSongs.value))
+// ใบ v3/pleng#190 — Chinese typed: fetch the traditional/simplified table, then search again (t2sReady)
+watch(query, (q) => { if (hasHan(q)) loadT2S() }, { immediate: true })
+// the Chinese title under a song follows 繁/简 too
+watch(zhScript, (v) => { if (v === 'simp') loadT2S() }, { immediate: true })
+function zhShow(t) { void t2sReady.value; return zhScript.value === 'simp' ? toSimp(t) : t }
 const results = computed(() => {
+  void t2sReady.value // re-run once the Chinese table has loaded
   // ใบ v3/pleng#189 — across every book, the เล่ม the reader is singing from comes first
   const pb = typeof route.query?.pb === 'string' && route.query.pb ? route.query.pb : currentBook.value
   let list = filterSongs(searchBase.value, query.value, { preferBook: activeBook.value ? null : pb })
@@ -745,7 +753,7 @@ onMounted(async () => {
             </span>
           </div>
           <!-- ใบ v3/pleng#190 — the English and Chinese titles under the Thai one -->
-          <div v-for="t in altTitles(s)" :key="t.lang" class="muted" :lang="t.lang === 'zh' ? 'zh-Hant' : t.lang">{{ t.title }}</div>
+          <div v-for="t in altTitles(s)" :key="t.lang" class="muted" :lang="t.lang === 'zh' ? 'zh' : t.lang">{{ t.lang === 'zh' ? zhShow(t.title) : t.title }}</div>
           <!-- 717 — the plain "this song has N sets" line, and the sharper "your words are in
                set N" label. Only one of them ever shows: the label already implies the song has
                more than one set, so printing the count beside it is noise. -->
