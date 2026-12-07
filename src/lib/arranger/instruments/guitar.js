@@ -178,6 +178,46 @@ function hymnStrum(chordEvent, up, bpb, rng, cfg) {
   return out
 }
 
+// hymnDrive — ท่อนรับ (พี่เปา 7 ธ.ค. 2569 ผ่านพี่เอม: "ท่อนรับต้องแก้ ให้เป็นจังหวะ · เล่นถี่กว่านี้ หรือ 4 ห้องเปลี่ยน"):
+// eighth notes that keep the pulse — the thumb on 1 and 3 (root, then the 5th), two strings together on the
+// back-beats 2 and 4 (a little stronger: that is what makes it feel like a beat), single strings in between.
+// Every 4th bar the hand opens up instead: one slow finger roll (กรีด) left to ring — the phrase breathes,
+// and the next 4 bars start fresh. Twice the notes of the verse, still soft (it sits under the singing).
+function hymnDrive(chordEvent, up, bpb, rng, cfg, pulse) {
+  if (chordEvent.bass == null || pulse || (bpb !== 3 && bpb !== 4)) return hymnPick(chordEvent, up, bpb, rng, cfg, pulse)
+  const g = CHORD_G(cfg)
+  const s1 = up[up.length - 1]
+  const s2 = up[up.length - 2] ?? s1
+  const s3 = up[up.length - 3] ?? s2
+  const alt = altBass(chordEvent, up)
+  const full = [chordEvent.bass, ...up].filter((m) => m != null)
+  const out = []
+  const end = chordEvent.startBeat + chordEvent.beats
+  const one = (m, b, d, gain, role = 'inner', shift = 0) => out.push(gev(role, m, b, d, gain, 0.006, shift))
+  // 4/4: B s3 [s2 s1] s3 | A s3 [s2 s1] s2 · 3/4: B s3 [s2 s1] s3 [s2 s1] s2
+  const PAT = bpb === 4
+    ? [['B'], ['3'], ['2', '1'], ['3'], ['A'], ['3'], ['2', '1'], ['2']]
+    : [['B'], ['3'], ['2', '1'], ['3'], ['2', '1'], ['2']]
+  const note = { B: chordEvent.bass, A: alt, 3: s3, 2: s2, 1: s1 }
+  for (let b = chordEvent.startBeat; b < end - 1e-6; b += 0.5) {
+    const inBar = ((b % bpb) + bpb) % bpb
+    const barNo = Math.floor((b + 1e-6) / bpb)
+    if (barNo % 4 === 3) {
+      // the 4th bar: one roll on its downbeat, ringing to the bar line
+      if (Math.abs(inBar) < 1e-6 || b === chordEvent.startBeat) rake(full, b, 0.06, g * 1.1, +1, out)
+      continue
+    }
+    const step = PAT[Math.round(inBar * 2)]
+    if (!step) continue
+    const backbeat = step.length === 2
+    step.forEach((k, j) => {
+      const isThumb = k === 'B' || k === 'A'
+      one(note[k], b, isThumb ? 1.5 : 1, g * (isThumb ? 1.3 : backbeat ? 0.95 : 0.62), isThumb ? 'bass' : 'inner', j * 0.014)
+    })
+  }
+  return out
+}
+
 // sustained — a plain held block INCLUDING the bass, for "ตรงโน้ต" (note-check): every printed
 // chord tone rings at once, no strum idiom. (The core forces this pattern when the arranger is off.)
 function guitarBlock(chordEvent, up, bpb, rng, cfg) {
@@ -245,7 +285,7 @@ export const guitar = {
     }
     return events
   },
-  patterns: { strum, travis, rasgueado, hymnPick, hymnStrum, sustained: guitarBlock },
+  patterns: { strum, travis, rasgueado, hymnPick, hymnStrum, hymnDrive, sustained: guitarBlock },
   defaultPattern: 'hymnPick',
   // Every bass mode → empty: the guitar's patterns pluck their own bass string, so the core must
   // NOT add a separate bass (which a piano preset's bass:'root'/'pedal' would otherwise do).

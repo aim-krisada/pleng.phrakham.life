@@ -66,7 +66,7 @@ export const PRESETS = {
 // is opt-in and remembered separately). Becomes an ensemble preset once band samples land.
 // กีตาร์เสียงทอง (พี่เปาขอ · พี่เอม 7 ธ.ค. 2569 "ปรับให้คล้ายเปียโนเสียงทองเลย") — the guitar gets the SAME two
 // recipes as the golden piano (same วาทยกร, dynamics, ลูกรับส่ง, ปรับละเอียด), with the guitar's own hand:
-// บรรเลง = เกาช้า จังหวะละสาย + ท่อนรับกรีดนิ้ว (the clip พี่เปา liked: "ชอบ 7"; the strum "ไม่เพราะ") ·
+// บรรเลง = เกาช้า จังหวะละสาย + ท่อนรับเป็นจังหวะ ถี่ขึ้น เปลี่ยนทุก 4 ห้อง (พี่เปาชอบคลิปเกาช้า · ขอท่อนรับเป็นจังหวะ) ·
 // สงบ = กรีดนิ้วอย่างเดียว ปล่อยก้อง. Everything else is copied from the piano recipe, so a change to the
 // golden piano's rules reaches the guitar too.
 PRESETS['guitar-arrangement'] = {
@@ -74,7 +74,7 @@ PRESETS['guitar-arrangement'] = {
   id: 'guitar-arrangement',
   label: 'กีตาร์บรรเลง',
   inst: 'nylon',
-  cfg: { ...PRESETS['piano-arrangement'].cfg, pattern: 'hymnPick', refrainPattern: 'hymnStrum' },
+  cfg: { ...PRESETS['piano-arrangement'].cfg, pattern: 'hymnPick', refrainPattern: 'hymnDrive' },
 }
 PRESETS['guitar-calm'] = {
   ...PRESETS['piano-calm'],
