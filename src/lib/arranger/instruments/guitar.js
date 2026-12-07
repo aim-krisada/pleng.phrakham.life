@@ -186,6 +186,19 @@ export const guitar = {
   // a string rings until it is plucked again; a fretted note also stops when the hand leaves the shape
   // (the chord changes) — an open string keeps ringing through the change, as on a real guitar.
   finalize(events, st) {
+    // เปียโนเสียงทอง rule ② for a guitar (พี่เอม 7 ธ.ค. 2569: "คอร์ดมันตีกับเมโลดี้" · "ทำน้อยแต่ได้มากดีกว่า"):
+    // a pianist moves the left hand down an octave; a guitarist simply doesn't pick the string that would
+    // reach the tune. Any accompaniment note at, above, or a step under the tune sounding at that moment
+    // is left out — fewer strings, a clear melody.
+    const mel = events.filter((e) => e.role === 'melody' && e.midi != null)
+    if (mel.length) {
+      const melAt = (b) => mel.find((m) => m.startBeat - 1e-6 <= b && b < m.startBeat + m.beats - 1e-6)
+      events = events.filter((e) => {
+        if (e.role !== 'bass' && e.role !== 'inner') return true
+        const m = melAt(e.startBeat)
+        return !m || e.midi < m.midi - 2
+      })
+    }
     if (!st || !st.spans.length) return events
     const spanAt = (b) => st.spans.find((s) => s.start - 1e-6 <= b && b < s.end - 1e-6)
     const byString = new Map()

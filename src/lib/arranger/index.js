@@ -288,7 +288,7 @@ export function arrange(notes, chordEvents = [], cfg = {}, meta = {}) {
     if (!mod.ownShape) legatoBass(events, cfg)
   }
   // กีตาร์เสียงทอง — strings: a new note on a string stops the old one; a fretted note stops when the hand moves
-  if (on && mod.finalize) mod.finalize(events, modState)
+  if (on && mod.finalize) events = mod.finalize(events, modState) || events
 
   return events
 }
