@@ -32,6 +32,8 @@ on:
   #   file on the DEFAULT branch, which is the copy we can actually see and review.
   repository_dispatch:
     types: [v3-delivered]
+  # Also how Supabase starts a build the moment a song is published (db/027-publish-pings-github.sql),
+  # so readers see it in 1–3 minutes instead of waiting for the 10-minute check.
   workflow_dispatch:
   # The song catalog file (catalog.json, written by `npm run build`) is the ONLY place readers get songs
   # from — they never ask Supabase (src/lib/catalogSource.js, พี่เอม 7 ธ.ค. 2569). So a published song
