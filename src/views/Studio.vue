@@ -9,7 +9,7 @@ import { pageBreaks } from '../lib/printPages.js'
 import { useRoute, useRouter } from 'vue-router'
 import { supabase } from '../supabase.js'
 import { fetchCatalog } from '../lib/catalogSource.js'
-import { migrateToV2, resolveContent, lyricSetName, inLyricSet, songLangs, shownLangs, readerContent, langMarks } from '../lib/songModel.js'
+import { migrateToV2, resolveContent, lyricSetName, inLyricSet, songLangs, shownLangs, readerContent, langMarks, headTitles } from '../lib/songModel.js'
 import { readCatalog, readSong, saveCatalog, isNetworkFailure } from '../lib/offlineSongs.js'
 import { songBasename } from '../lib/songName.js'
 import { loadBookPhrases, bookPhraseMap, bookPhraseNotice } from '../lib/bookPhrases.js'
@@ -290,21 +290,22 @@ const titleText = computed(() => {
 })
 // ใบ v3/pleng#190 — the paper's title follows the language buttons, the same rule as ฝึกร้อง (SongViewer):
 // English only ⇒ the English title · Thai and English ⇒ the Thai title with the English one under it.
-const sheetTitleEn = computed(() => {
+// ใบ v3/pleng#190 — Chinese too (content.titles.zh): the same rule for every language (songModel.headTitles)
+const sheetHeads = computed(() => {
   const s = liveSong.value
-  return String((s && (s.title_en ?? loadedSong.value?.title_en)) || '').trim()
+  if (!s) return { main: '', sub: '' }
+  const song = { title_en: s.title_en ?? loadedSong.value?.title_en, content: s.content }
+  return headTitles(song, sheetLangs.value)
 })
-const sheetShowsEn = computed(() => !!sheetTitleEn.value && sheetLangs.value.includes('en'))
-const sheetShowsTh = computed(() => sheetLangs.value.includes('th'))
 const sheetPrintTitle = computed(() => {
   let t = titleText.value
-  if (sheetShowsEn.value && !sheetShowsTh.value) {
+  if (sheetHeads.value.main) {
     const s = liveSong.value
-    t = (s && s.number != null ? s.number + '. ' : '') + sheetTitleEn.value
+    t = (s && s.number != null ? s.number + '. ' : '') + sheetHeads.value.main
   }
   return sheetSetName.value ? t + ' — ' + sheetSetName.value : t
 })
-const sheetPrintSubtitle = computed(() => (sheetShowsEn.value && sheetShowsTh.value ? sheetTitleEn.value : ''))
+const sheetPrintSubtitle = computed(() => sheetHeads.value.sub)
 
 // ---------- ก่อนพิมพ์ — the sheet's settings (ใบ v3/pleng#146; were the แผ่นเพลง dock, DS dockkey-print-edit §1) ----------
 // The sheet used to be locked to ครบ · สมุดเพลง · ตัวอักษร · คีย์เดิม. These controls let the
