@@ -474,12 +474,16 @@ describe('instrument modules (§4B) — bowed / guitar / keyboard resolver', () 
     for (const p of ['strum', 'travis', 'rasgueado', 'hymnStrum']) expect(guitar.patterns).toHaveProperty(p)
   })
 
-  it('hymnPick plays one string per beat; hymnStrum opens each chord with a slow finger roll (กรีด)', () => {
+  it('hymnPick: the thumb walks root → 5th (beats 1, 3), the fingers pinch two strings between; hymnStrum rolls (กรีด)', () => {
     const ev = { startBeat: 0, beats: 4, bass: 43 }
     const up = [47, 50, 55, 59, 67] // G 320003
     const pick = guitar.patterns.hymnPick(ev, up, 4, () => 0.5, {})
-    expect(pick.map((e) => e.startBeat)).toEqual([0, 1, 2, 3])
-    expect(pick.map((e) => e.midi)).toEqual([43, 55, 59, 67])
+    const thumb = pick.filter((e) => e.role === 'bass')
+    expect(thumb.map((e) => [e.startBeat, e.midi])).toEqual([[0, 43], [2, 50]]) // G … D (พี่เอม: "มีจังหวะขึ้นลง")
+    expect(pick.filter((e) => e.role === 'inner').map((e) => [e.startBeat, e.midi])).toEqual([[1, 55], [1, 59], [3, 59], [3, 67]])
+    // C x32010: the thumb goes DOWN a string to low G, the way a guitarist alternates
+    expect(guitar.patterns.hymnPick({ startBeat: 0, beats: 4, bass: 48 }, [52, 55, 60, 64], 4, () => 0.5, {})
+      .filter((e) => e.role === 'bass').map((e) => e.midi)).toEqual([48, 43])
     const strumEv = guitar.patterns.hymnStrum(ev, up, 4, () => 0.5, {})
     const first = strumEv.filter((e) => e.startBeat === 0).map((e) => e.timeShift)
     expect(first.length).toBe(6)
