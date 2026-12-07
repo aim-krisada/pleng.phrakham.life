@@ -248,7 +248,18 @@ export function bookRefsText(book_refs) {
   return out.join(' ')
 }
 
+// Built once per song object and kept (พี่เปา 7 ธ.ค. 2569 "เว็บช้า"): every letter typed in ค้นหา used to
+// rebuild the text of all ~1,000 songs. A changed song arrives as a new object, so it is never stale.
+const hayCache = new WeakMap()
 export function songHaystack(song) {
+  if (song && typeof song === 'object') {
+    let h = hayCache.get(song)
+    if (h === undefined) { h = buildHaystack(song); hayCache.set(song, h) }
+    return h
+  }
+  return buildHaystack(song)
+}
+function buildHaystack(song) {
   return normalize(
     [
       String(song.number ?? ''),

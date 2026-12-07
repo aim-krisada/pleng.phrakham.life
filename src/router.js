@@ -1,14 +1,17 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
 import { waitForHeight } from './lib/scrollRestore.js'
 import SongList from './views/SongList.vue'
-import Studio from './views/Studio.vue'
-import Guide from './views/Guide.vue'
-import NotationStandard from './views/NotationStandard.vue'
-import About from './views/About.vue'
-import Stats from './views/Stats.vue'
-import Changes from './views/Changes.vue'
-import BookNumbers from './views/BookNumbers.vue'
-import BookManage from './views/BookManage.vue'
+// พี่เปา 7 ธ.ค. 2569 "เว็บช้า" — only the home page comes in the first download; every other page is
+// its own file, fetched when first opened (the service worker still keeps them all for offline).
+// The song page is fetched in the background once the home page is up, so the first song opens fast.
+const Studio = () => import('./views/Studio.vue')
+const Guide = () => import('./views/Guide.vue')
+const NotationStandard = () => import('./views/NotationStandard.vue')
+const About = () => import('./views/About.vue')
+const Stats = () => import('./views/Stats.vue')
+const Changes = () => import('./views/Changes.vue')
+const BookNumbers = () => import('./views/BookNumbers.vue')
+const BookManage = () => import('./views/BookManage.vue')
 import { SITE_NAME } from './lib/songName.js'
 
 // Hash history: works on GitHub Pages with zero server config (no 404 fallback needed)
@@ -46,6 +49,13 @@ export function pageTitle(route) {
 router.afterEach((to) => {
   if (to.path === '/studio' || to.path.startsWith('/song/')) return
   document.title = pageTitle(to)
+})
+
+// Warm the song page's file while the reader looks at the list (idle time, after the first page).
+router.isReady().then(() => {
+  const warm = () => Studio().catch(() => {})
+  if (typeof window !== 'undefined' && 'requestIdleCallback' in window) window.requestIdleCallback(warm, { timeout: 4000 })
+  else setTimeout(warm, 2000)
 })
 
 export default router

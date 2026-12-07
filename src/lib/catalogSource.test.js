@@ -10,6 +10,7 @@ function builder(kind) {
     select(cols, opts) { this.cols = cols; this.opts = opts; if (opts?.head) this.kind = 'count'; else if (cols === 'id') this.kind = 'ids'; return this },
     is() { return this }, order() { return this }, limit() { return this },
     gt(col, v) { this.kind = 'changed'; this.since = v; return this },
+    not(col, op, v) { this.kind = 'unchecked'; this.not = [col, op, v]; return this },
     range() { return this },
     then(res, rej) { calls.push(this.kind); return Promise.resolve(answers[this.kind]).then(res, rej) },
   }
@@ -17,7 +18,7 @@ function builder(kind) {
 }
 vi.mock('../supabase.js', () => ({ supabase: { from: () => builder('full') } }))
 
-const { fetchCatalog, mergeCatalog, catalogOrder, _forgetCatalogFile } = await import('./catalogSource.js')
+const { fetchCatalog, mergeCatalog, catalogOrder, _forgetCatalogFile, peekCatalog } = await import('./catalogSource.js')
 
 const song = (id, number, extra = {}) => ({ id, number, title_th: 't' + id, verified: true, ...extra })
 const file = { v: 1, at: '2026-11-22T00:00:00Z', count: 3, rows: [song('a', 1), song('b', 2), song('c', null)] }
@@ -75,10 +76,43 @@ describe('fetchCatalog', () => {
     expect(calls).toEqual(['full'])
     expect(data).toHaveLength(1)
   })
-  it('the team (signed in) reads the full list — they must see unchecked songs', async () => {
-    answers = { full: { data: [song('a', 1)], error: null } }
-    await fetchCatalog({ signedIn: true })
-    expect(calls).toEqual(['full'])
-    expect(globalThis.fetch).not.toHaveBeenCalled()
+  // พี่เปา 7 ธ.ค. 2569 "เว็บช้า" — the team no longer pulls the whole list from the database at every visit
+  it('the team (signed in): the file + changed songs + the unchecked ones, no full read', async () => {
+    answers = {
+      changed: { data: [], error: null },
+      count: { count: 4, error: null },
+      unchecked: { data: [song('u', 9, { verified: false, updated_at: 'y' })], error: null },
+    }
+    const { data } = await fetchCatalog({ signedIn: true })
+    expect(calls.sort()).toEqual(['changed', 'count', 'unchecked'])
+    expect(data.map((r) => r.id)).toEqual(['a', 'b', 'u', 'c'])
+    expect(data.find((r) => r.id === 'u').updated_at).toBeUndefined()
+  })
+  it('a reader never asks for unchecked songs', async () => {
+    answers = { changed: { data: [], error: null }, count: { count: 3, error: null } }
+    await fetchCatalog()
+    expect(calls).not.toContain('unchecked')
+  })
+  it('the file is read once and reused (not again at every page)', async () => {
+    answers = { changed: { data: [], error: null }, count: { count: 3, error: null } }
+    await fetchCatalog()
+    await fetchCatalog()
+    expect(globalThis.fetch).toHaveBeenCalledTimes(1)
+  })
+  it('nothing changed ⇒ the same array as last time, and peekCatalog hands it back', async () => {
+    answers = { changed: { data: [], error: null }, count: { count: 3, error: null } }
+    const a = (await fetchCatalog()).data
+    const b = (await fetchCatalog()).data
+    expect(b).toBe(a)
+    expect(peekCatalog(false)).toBe(a)
+    expect(peekCatalog(true)).toBeNull()
+  })
+  it('a song changed ⇒ a new array', async () => {
+    answers = { changed: { data: [], error: null }, count: { count: 3, error: null } }
+    const a = (await fetchCatalog()).data
+    answers.changed = { data: [song('b', 2, { title_th: 'ใหม่', updated_at: 'z' })], error: null }
+    const b = (await fetchCatalog()).data
+    expect(b).not.toBe(a)
+    expect(b.find((r) => r.id === 'b').title_th).toBe('ใหม่')
   })
 })

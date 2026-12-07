@@ -2,7 +2,7 @@
 import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { supabase } from '../supabase.js'
-import { fetchCatalog } from '../lib/catalogSource.js'
+import { fetchCatalog, peekCatalog } from '../lib/catalogSource.js'
 import { SAMPLE_SONGS } from '../data/sample-songs.js'
 import { filterSongs, searchSnippet, normalize } from '../lib/songSearch.js'
 import { lyricSetName } from '../lib/songModel.js'
@@ -536,6 +536,12 @@ async function loadSongs() {
   // Offline (installed app in a church with no signal): the songs saved on this device the last
   // time the library loaded (lib/offlineSongs.js). Shown AT ONCE when there is a copy, so the
   // page never waits on the network; the live list then replaces it if the database answers.
+  // Back from a song (พี่เปา 7 ธ.ค. 2569 "เว็บช้า"): the list this visit already has, at once.
+  const seen = peekCatalog(loggedIn.value)
+  if (seen && !songs.value.length) {
+    songs.value = seen
+    loading.value = false
+  }
   const cached = await readCatalog()
   if (cached && !songs.value.length) {
     songs.value = cached.rows
@@ -551,8 +557,8 @@ async function loadSongs() {
   if (!error && data && data.length) {
     dbError.value = false
     offlineSince.value = 0
-    songs.value = data
-    saveCatalog(data)
+    if (songs.value !== data) songs.value = data // the same list ⇒ no redraw
+    saveCatalog(data) // skips the write when this list was saved already
   } else if (error && cached) {
     dbError.value = false
     offlineSince.value = cached.at

@@ -5,7 +5,7 @@
 // P'Aim's three rules (27 ก.ค.): same name + same เล่ม = refused (approver may force past with
 // an explicit confirm) · similar name = warn, passes · same name in another เล่ม = passes quietly.
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { mount, flushPromises } from '@vue/test-utils'
 import { nextTick } from 'vue'
 
 const calls = vi.hoisted(() => [])
@@ -59,6 +59,8 @@ beforeEach(() => {
   calls.length = 0
   localStorage.clear()
   vi.restoreAllMocks()
+  // no catalog file in a test: the list comes from the (mocked) database, never the network
+  globalThis.fetch = vi.fn(async () => ({ ok: false }))
 })
 
 const mountEditor = (props = {}) =>
@@ -78,7 +80,8 @@ async function newSongNamed(title, category = 'anuchon', props = {}) {
 }
 
 // let the on-mount loads (song list, drafts) settle before touching the editor
-const flush = async () => { await nextTick(); await Promise.resolve(); await nextTick() }
+// the song list now first tries the catalog file (one more wait) — let every on-mount load finish
+const flush = async () => { for (let i = 0; i < 3; i++) await flushPromises(); await nextTick() }
 
 const wroteToSongs = () => calls.filter((c) => c.table === 'songs' && (c.verb === 'insert' || c.verb === 'update'))
 
