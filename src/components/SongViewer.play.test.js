@@ -1,7 +1,7 @@
 // The ดู surface plays in the SELECTED key, re-tunes live on key/tempo change, and drives
 // every control through the bottom "music player". The dock is now the DockKey core engine,
 // fed by <SingTransport> (ITEMS_SING): row 2 = ไทม์ไลน์ · คีย์ · เลือกท่อน, row 1 = transport,
-// and the ⚙ Setting page holds คอร์ด/ความเร็ว/แสดงผล/วนซ้ำ. SongViewer mounts it directly.
+// and the ⚙ Setting page holds คอร์ด/ความเร็ว/แสดงผล (วนซ้ำ is on the bar). SongViewer mounts it directly.
 // This suite mocks the audio engine and asserts what reaches playSong / setTranspose.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
@@ -125,10 +125,9 @@ const sheet = (w) => w.findComponent({ name: 'SongSheet' })
 async function openSettings(w) {
   if (!w.find('.dk-panel').exists()) { await gear(w).trigger('click'); await nextTick() }
 }
-// วนซ้ำ lives in the ⚙ Setting page now (not on the bar by default)
+// วนซ้ำ sits on the bar beside ⏭ (พี่เอม 7 ธ.ค. 2569)
 async function toggleLoop(w) {
-  await openSettings(w)
-  await w.find('.dk-panel [data-setting="repeat"] .dk-switch').trigger('click')
+  await w.find('.dk-btnrow [data-cell="repeat"]').trigger('click')
   await nextTick()
 }
 // the page's setting ids → the adapter's descriptor ids in the Setting page

@@ -176,10 +176,11 @@ describe('คีย์ on the bar (col 4)', () => {
 })
 
 describe('⚙ Setting page', () => {
-  it('holds ท่อน · เสียงดนตรี · วนซ้ำ · คอร์ด (not คีย์/ความเร็ว/แสดงผล — those live on the bar · ใบ#111 · ใบ#189)', async () => {
+  it('holds ท่อน · เสียงดนตรี · คอร์ด (not คีย์/ความเร็ว/แสดงผล/วนซ้ำ — those live on the bar · ใบ#111 · ใบ#189 · 7 ธ.ค. 2569)', async () => {
     const w = mountT()
     await openSetting(w)
-    for (const id of ['tuan', 'repeat', 'chord']) expect(panel(w, id).exists()).toBe(true)
+    for (const id of ['tuan', 'chord']) expect(panel(w, id).exists()).toBe(true)
+    expect(panel(w, 'repeat').exists()).toBe(false)
     // ใบ v3/pleng#189 — แสดงผล moved onto the bar
     expect(panel(w, 'layer').exists()).toBe(false)
     expect(w.find('.dk-row [data-cell="layer"]').exists()).toBe(true)
@@ -190,10 +191,10 @@ describe('⚙ Setting page', () => {
     expect(panel(w, 'speed').exists()).toBe(false)
   })
 
-  it('the วนซ้ำ toggle emits toggle-loop', async () => {
+  it('the วนซ้ำ toggle (on the bar, beside ⏭) emits toggle-loop', async () => {
     const w = mountT()
-    await openSetting(w)
-    await panel(w, 'repeat').find('.dk-switch').trigger('click')
+    await nextTick()
+    await w.find('.dk-btnrow [data-cell="repeat"]').trigger('click')
     expect(w.emitted('toggle-loop')).toHaveLength(1)
   })
 
@@ -300,30 +301,24 @@ describe('ใบ#145 — ✎ on the ฝึกร้อง bar', () => {
     const ids = w.findAll('.dk-btnrow [data-cell]').map((c) => c.attributes('data-cell'))
     expect(ids).toContain('edit')
     // ใบ#160 — now on the second row, right before ⚙, so ฝึกร้อง | แผ่นเพลง fits beside เล่น on a phone
-    // (only pinned tools — วนซ้ำ starts pinned, 7 ธ.ค. 2569 — sit between ✎ and ⚙)
-    expect(ids.slice(ids.indexOf('edit') + 1, ids.indexOf('setting'))).toEqual(['repeat'])
+    expect(ids.indexOf('edit')).toBe(ids.indexOf('setting') - 1)
   })
 })
 
-// พี่เอม 7 ธ.ค. 2569 "เอาปุ่มวนซ้ำมาอยู่ toolbar · ใช้บ่อย"
-describe('วนซ้ำ starts on the bar, once per device', () => {
+// พี่เอม 7 ธ.ค. 2569 "เอาปุ่มวนซ้ำมาอยู่ toolbar · ใช้บ่อย" · "อยู่แถวเดียวกับ play · เรื่องเดียวกัน เรื่องของการเล่น"
+describe('วนซ้ำ sits with the play buttons', () => {
   const barIds = (w) => w.findAll('.dk-btnrow [data-cell]').map((c) => c.attributes('data-cell'))
-  it('a first visit: วนซ้ำ is on the bar', async () => {
+  it('right after ⏭, on every device, and ดาวน์โหลด is no longer between them', async () => {
     const w = mountT()
     await nextTick()
-    expect(barIds(w)).toContain('repeat')
+    const ids = barIds(w)
+    expect(ids.indexOf('repeat')).toBe(ids.indexOf('forward') + 1)
+    expect(ids.indexOf('export')).toBeGreaterThan(ids.indexOf('key'))
   })
-  it('someone who already had pins gets it added too', async () => {
-    localStorage.setItem('pleng.dockkey.sing.pins', JSON.stringify(['chord']))
+  it('an old pin of วนซ้ำ does not draw it twice', async () => {
+    localStorage.setItem('pleng.dockkey.sing.pins', JSON.stringify(['repeat']))
     const w = mountT()
     await nextTick()
-    expect(barIds(w)).toEqual(expect.arrayContaining(['chord', 'repeat']))
-  })
-  it('taken off the bar → it stays off (not pushed back at the next visit)', async () => {
-    localStorage.setItem('pleng.dockkey.sing.pins', JSON.stringify([]))
-    localStorage.setItem('pleng.dockkey.sing.defaultPinned', JSON.stringify(['repeat']))
-    const w = mountT()
-    await nextTick()
-    expect(barIds(w)).not.toContain('repeat')
+    expect(barIds(w).filter((id) => id === 'repeat')).toHaveLength(1)
   })
 })
