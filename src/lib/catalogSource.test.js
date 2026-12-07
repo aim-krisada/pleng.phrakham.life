@@ -1,5 +1,5 @@
-// Supabase quota (23 พ.ย. 2569): readers read the catalog file from GitHub and ask the database
-// only for what changed since. These pin the merge and the "when to fall back to the full list".
+// Supabase quota (23 พ.ย. 2569 · 7 ธ.ค. 2569): readers read the catalog file from GitHub and nothing
+// else; the team asks the database only for what changed since. These pin the merge and the "when to fall back to the full list".
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 const calls = []
@@ -21,6 +21,8 @@ vi.mock('../supabase.js', () => ({ supabase: { from: () => builder('full') } }))
 const { fetchCatalog, mergeCatalog, catalogOrder, _forgetCatalogFile, peekCatalog } = await import('./catalogSource.js')
 
 const song = (id, number, extra = {}) => ({ id, number, title_th: 't' + id, verified: true, ...extra })
+const T = { signedIn: true }
+const none = { data: [], error: null }
 const file = { v: 1, at: '2026-11-22T00:00:00Z', count: 3, rows: [song('a', 1), song('b', 2), song('c', null)] }
 
 beforeEach(() => {
@@ -46,26 +48,27 @@ describe('mergeCatalog', () => {
 })
 
 describe('fetchCatalog', () => {
-  it('a reader with nothing changed: the file + two tiny questions, no full read', async () => {
-    answers = { changed: { data: [], error: null }, count: { count: 3, error: null } }
+  it('a reader: the file alone — not one question to the database (พี่เอม 7 ธ.ค. 2569)', async () => {
+    answers = { changed: { data: [song('b', 2, { title_th: 'แก้แล้ว' })], error: null }, count: { count: 9, error: null } }
     const { data } = await fetchCatalog()
     expect(data.map((r) => r.id)).toEqual(['a', 'b', 'c'])
-    expect(calls.sort()).toEqual(['changed', 'count'])
+    expect(data.find((r) => r.id === 'b').title_th).toBe('tb')
+    expect(calls).toEqual([])
   })
-  it('asks only for songs changed after the file was made', async () => {
-    answers = { changed: { data: [song('b', 2, { title_th: 'แก้แล้ว' })], error: null }, count: { count: 3, error: null } }
-    const { data } = await fetchCatalog()
+  it('the team asks only for songs changed after the file was made', async () => {
+    answers = { changed: { data: [song('b', 2, { title_th: 'แก้แล้ว' })], error: null }, count: { count: 3, error: null }, unchecked: none }
+    const { data } = await fetchCatalog(T)
     expect(data.find((r) => r.id === 'b').title_th).toBe('แก้แล้ว')
   })
-  it('a song left the list: reads the ids and drops it', async () => {
-    answers = { changed: { data: [], error: null }, count: { count: 2, error: null }, ids: { data: [{ id: 'a' }, { id: 'c' }], error: null } }
-    const { data } = await fetchCatalog()
+  it('the team: a song left the list: reads the ids and drops it', async () => {
+    answers = { changed: { data: [], error: null }, count: { count: 2, error: null }, unchecked: none, ids: { data: [{ id: 'a' }, { id: 'c' }], error: null } }
+    const { data } = await fetchCatalog(T)
     expect(data.map((r) => r.id)).toEqual(['a', 'c'])
     expect(calls).not.toContain('full')
   })
-  it('the database is down: the file alone', async () => {
-    answers = { changed: { data: null, error: { message: 'x' } }, count: { count: null, error: { message: 'x' } } }
-    const { data, error } = await fetchCatalog()
+  it('the team, the database is down: the file alone', async () => {
+    answers = { changed: { data: null, error: { message: 'x' } }, count: { count: null, error: { message: 'x' } }, unchecked: none }
+    const { data, error } = await fetchCatalog(T)
     expect(error).toBeNull()
     expect(data).toHaveLength(3)
   })
@@ -107,11 +110,11 @@ describe('fetchCatalog', () => {
     expect(peekCatalog(false)).toBe(a)
     expect(peekCatalog(true)).toBeNull()
   })
-  it('a song changed ⇒ a new array', async () => {
-    answers = { changed: { data: [], error: null }, count: { count: 3, error: null } }
-    const a = (await fetchCatalog()).data
+  it('a song changed ⇒ a new array (the team)', async () => {
+    answers = { changed: { data: [], error: null }, count: { count: 3, error: null }, unchecked: none }
+    const a = (await fetchCatalog(T)).data
     answers.changed = { data: [song('b', 2, { title_th: 'ใหม่', updated_at: 'z' })], error: null }
-    const b = (await fetchCatalog()).data
+    const b = (await fetchCatalog(T)).data
     expect(b).not.toBe(a)
     expect(b.find((r) => r.id === 'b').title_th).toBe('ใหม่')
   })

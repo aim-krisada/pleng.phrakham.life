@@ -8,7 +8,7 @@ import { ref, computed, watch, watchEffect, onMounted, onUnmounted, nextTick } f
 import { pageBreaks } from '../lib/printPages.js'
 import { useRoute, useRouter } from 'vue-router'
 import { supabase } from '../supabase.js'
-import { fetchCatalog } from '../lib/catalogSource.js'
+import { fetchCatalog, FILE_KEEP_MS } from '../lib/catalogSource.js'
 import { migrateToV2, resolveContent, lyricSetName, inLyricSet, songLangs, shownLangs, readerContent, langMarks, headTitles } from '../lib/songModel.js'
 import { readCatalog, readSong, saveCatalog, isNetworkFailure } from '../lib/offlineSongs.js'
 import { songBasename } from '../lib/songName.js'
@@ -55,7 +55,14 @@ async function loadSong(id) {
   // hidden since the copy was saved does not come back from it.
   const saved = await readSong(id)
   let data = null
-  if (saved && navigator.onLine === false) {
+  // Local first (พี่เอม 7 ธ.ค. 2569 — Supabase quota): a reader takes the song from the song list this page
+  // already holds — catalog.json from GitHub alone, no database at all (lib/catalogSource.js) — so
+  // opening a song costs the database nothing. The team (signed in on this device; read locally, no
+  // network) still reads the full row, which the editor needs. Not in the list → the database, as before.
+  const fromList = (await signedInHere()) ? null : await listRow(id)
+  if (fromList) {
+    data = fromList
+  } else if (saved && navigator.onLine === false) {
     data = saved
   } else {
     let q = supabase.from('songs').select('*').eq('id', id)
@@ -648,12 +655,28 @@ onUnmounted(() => clearTimeout(sideSheetTimer))
 
 // The เพลง ▾ picker's song-list fetch also kept this device's offline copy of the catalog fresh
 // (ใบ#136) for someone who only ever opens songs from links. The picker is gone; the refresh stays.
-async function refreshCatalog() {
-  const cached = await readCatalog()
-  if (cached && navigator.onLine === false) return
-  // the catalog file on GitHub + only what changed since (lib/catalogSource.js — Supabase quota)
-  const { data } = await fetchCatalog({ quick: !!cached })
-  if (data && data.length) saveCatalog(data)
+// → the reader's song list (or null offline / on failure). Kept for FILE_KEEP_MS, so a song page opened
+// soon after asks nothing again; older than that, the next song asks "what changed" once more.
+let listAsk = null
+let listAt = 0
+function refreshCatalog() {
+  listAt = Date.now()
+  listAsk = (async () => {
+    const cached = await readCatalog()
+    if (cached && navigator.onLine === false) return null
+    // the catalog file on GitHub + only what changed since (lib/catalogSource.js — Supabase quota)
+    const { data } = await fetchCatalog({ quick: !!cached })
+    if (data && data.length) saveCatalog(data)
+    return data || null
+  })().catch(() => null)
+  return listAsk
+}
+async function signedInHere() {
+  try { return !!(await supabase.auth.getSession())?.data?.session } catch { return true } // unsure → the database, as before
+}
+async function listRow(id) {
+  const rows = await (listAsk && Date.now() - listAt < FILE_KEEP_MS ? listAsk : refreshCatalog())
+  return (rows || []).find((r) => r.id === id) || null
 }
 // A blank editor: remount EditorMode (nonce) so it resets cleanly, drop the loaded song, switch to แก้ไข.
 // Go to a bare /studio when the URL still names a song or a draft, so it matches "no song open" — AFTER the
