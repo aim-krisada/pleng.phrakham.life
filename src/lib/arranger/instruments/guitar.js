@@ -114,7 +114,11 @@ function altBass(chordEvent, up) {
   return up[0] != null && up[0] < 57 ? up[0] : b
 }
 
+// a long bar (8/4, 6/4) is two short ones for the hand — เล่มใหญ่ 758 is written in 8/4
+const handBar = (bpb) => (bpb === 8 ? 4 : bpb === 6 ? 3 : bpb)
+
 function hymnPick(chordEvent, up, bpb, rng, cfg, pulse) {
+  bpb = handBar(bpb)
   if (chordEvent.bass == null) return guitarBlock(chordEvent, up, bpb, rng, cfg)
   const g = CHORD_G(cfg)
   const s1 = up[up.length - 1]
@@ -184,6 +188,7 @@ function hymnStrum(chordEvent, up, bpb, rng, cfg) {
 // Every 4th bar the hand opens up instead: one slow finger roll (กรีด) left to ring — the phrase breathes,
 // and the next 4 bars start fresh. Twice the notes of the verse, still soft (it sits under the singing).
 function hymnDrive(chordEvent, up, bpb, rng, cfg, pulse) {
+  bpb = handBar(bpb)
   if (chordEvent.bass == null || pulse || (bpb !== 3 && bpb !== 4)) return hymnPick(chordEvent, up, bpb, rng, cfg, pulse)
   const g = CHORD_G(cfg)
   const s1 = up[up.length - 1]
@@ -226,6 +231,9 @@ function guitarBlock(chordEvent, up, bpb, rng, cfg) {
   return full.map((m, j) => gev(j === 0 ? 'bass' : 'inner', m, chordEvent.startBeat, chordEvent.beats, g * (j === 0 ? 1.45 : 1), 0.01, 0))
 }
 
+// at or below this tempo a song counts as slow and gets the soft ending (อนุชน 1 = 102 · อนุชน 74 = 110, fine as is)
+const SLOW_BPM = 104
+
 const NONE = () => [] // guitar owns its own bass in every pattern → the core adds none
 
 export const guitar = {
@@ -235,8 +243,9 @@ export const guitar = {
   // กีตาร์เสียงทอง ขั้น 1 (7 ธ.ค. 2569): the chord as a guitarist's hand holds it (guitarShapes.js) — six
   // strings, one note each, open strings ringing — not the keyboard voicing the core builds.
   ownShape: true,
-  prepare(list) {
-    return { capo: chooseCapo(list.map((e) => e.chord).filter(Boolean)), prev: null, spans: [] }
+  prepare(list, ctx) {
+    const bpm = ctx && ctx.meta && ctx.meta.bpm
+    return { capo: chooseCapo(list.map((e) => ({ chord: e.chord, beats: e.beats }))), prev: null, spans: [], bpm }
   },
   voicing(chordEvent, prevUp, ctx) {
     const st = ctx && ctx.state
@@ -264,6 +273,19 @@ export const guitar = {
       })
     }
     if (!st || !st.spans.length) return events
+    // a slow song ends softly (พี่เอม 7 ธ.ค. 2569: "ตอนจบให้นุ่มนวลกว่านี้ สำหรับเพลงช้า" · a fast song's ending
+    // was fine as it is): the last chord is not the running pattern but one bass note and one slow finger roll,
+    // quieter, left to ring out.
+    if (st.bpm && st.bpm <= SLOW_BPM) {
+      const last = st.spans[st.spans.length - 1]
+      const comp = events.filter((e) => (e.role === 'bass' || e.role === 'inner') && e.startBeat >= last.start - 1e-6)
+      const ref = comp.length ? comp.reduce((a, e) => a + e.gain, 0) / comp.length : 0.06
+      events = events.filter((e) => !comp.includes(e))
+      const ring = Math.max(4, last.end - last.start + 2)
+      const strings = last.midi.filter((m) => m != null)
+      events.push(gev('bass', strings[0], last.start, ring, ref * 1.1, 0.006, 0))
+      strings.slice(1).forEach((m, j) => events.push(gev('inner', m, last.start + 0.5, ring - 0.5, ref * (0.85 - j * 0.07), 0.01, j * 0.09)))
+    }
     const spanAt = (b) => st.spans.find((s) => s.start - 1e-6 <= b && b < s.end - 1e-6)
     const byString = new Map()
     for (const e of events) {

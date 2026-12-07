@@ -35,6 +35,12 @@ describe('guitar shapes = the ones guitarists play', () => {
     expect(chooseCapo(['Eb', 'Ab', 'Bb', 'Cm', 'Fm', 'Bb7'])).toBeGreaterThan(0)
     // อนุชน 18 (A): a capo low on the neck, never a thin capo 7 (it chose 7 before this rule)
     expect(chooseCapo(['A', 'Bm', 'E', 'D'])).toBeLessThanOrEqual(2)
+    // อนุชน 1 (E, full of barre chords): capo 2, as in the clips พี่เอม liked
+    expect(chooseCapo(['E', 'C#m', 'F#m', 'B', 'G#m', 'A', 'F#'])).toBe(2)
+    // เล่มใหญ่ 758 (C): a passing Gm / D9 must not drag the whole song to capo 3
+    const c758 = [['C', 40], ['F', 16], ['G', 16], ['Am', 8], ['Dm', 8], ['G7', 8], ['C7', 4], ['Cmaj7', 2], ['Gm', 2], ['D9', 2]]
+      .map(([chord, beats]) => ({ chord, beats }))
+    expect(chooseCapo(c758)).toBe(0)
   })
 
   it('with a capo the chord still SOUNDS the written pitch classes', () => {
@@ -75,5 +81,20 @@ describe('the tune stays clear (เปียโนเสียงทอง rule 
     ]
     const out = guitar.finalize(ev, null)
     expect(out.filter((e) => e.role !== 'melody').map((e) => e.midi)).toEqual([60, 48, 71])
+  })
+})
+
+describe('a slow song ends softly', () => {
+  it('the last chord becomes one bass note and one slow roll (≤ 104 bpm); a faster song keeps its ending', () => {
+    const run = (bpm) => {
+      const st = guitar.prepare([{ chord: 'G', beats: 4 }], { meta: { bpm } })
+      guitar.voicing({ chord: 'G', startBeat: 0, beats: 4, bass: 43, up: [] }, null, { state: st })
+      const ev = [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5].map((b, i) => ({ role: i % 4 ? 'inner' : 'bass', midi: i % 4 ? 59 : 43, startBeat: b, beats: 0.5, gain: 0.08, timeShift: 0 }))
+      return guitar.finalize(ev, st)
+    }
+    const slow = run(102)
+    expect(new Set(slow.map((e) => e.startBeat))).toEqual(new Set([0, 0.5])) // bass, then the roll
+    expect(slow.filter((e) => e.startBeat === 0.5).map((e) => e.timeShift)).toEqual([0, 0.09, 0.18, 0.27, 0.36])
+    expect(run(110).length).toBe(8)
   })
 })
