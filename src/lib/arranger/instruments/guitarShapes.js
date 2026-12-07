@@ -132,7 +132,8 @@ export function chooseCapo(symbols) {
   let best = 0
   let bestC = Infinity
   for (let capo = 0; capo <= 7; capo++) {
-    let c = capo * 0.35
+    // a capo high up the neck makes the guitar thin and bright — church guitarists rarely go past 5
+    let c = capo * 0.5 + capo * capo * 0.15
     for (const info of infos) {
       const s = shapesFor(info, capo)[0]
       c += s ? s.cost : 8
