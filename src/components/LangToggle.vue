@@ -5,7 +5,7 @@
 // song HAS get a button, and a song in one language shows no row at all — it looks exactly as before.
 // In the editor (`editor`) the row also offers "+ English" / "+ 中文" to start a language the song lacks.
 import { computed } from 'vue'
-import { songLangChoice, setSongLangChoice } from '../store.js'
+import { songLangChoice, setSongLangChoice, zhScript } from '../store.js'
 import { LANG_LABEL, EXTRA_LANGS, orderLangs, shownLangs, toggleLangChoice, missingLangText } from '../lib/songModel.js'
 import { trackFeature } from '../lib/analytics.js'
 
@@ -14,6 +14,8 @@ const props = defineProps({
   editor: { type: Boolean, default: false },
   // small marks under a language's name (songModel.langMarks): { en: ['ยังไม่ได้ตรวจ'] }
   marks: { type: Object, default: () => ({}) },
+  // ใบ v3/pleng#190 — the song's Chinese is traditional ⇒ offer 繁 (as printed) / 简 (simplified) while 中文 is on
+  zhTrad: { type: Boolean, default: false },
 })
 const emit = defineEmits(['add'])
 
@@ -32,6 +34,12 @@ function add(l) {
   // a new language is switched on straight away, so its boxes appear to type into
   setSongLangChoice([...songLangChoice.value, ...shown.value, l])
   emit('add', l)
+}
+const showScript = computed(() => !props.editor && props.zhTrad && shown.value.includes('zh'))
+function pickScript(v) {
+  if (zhScript.value === v) return
+  zhScript.value = v
+  trackFeature('zh_' + v)
 }
 const isLast = (l) => shown.value.length === 1 && shown.value[0] === l
 const markText = (l) => (Array.isArray(props.marks?.[l]) ? props.marks[l].join(' · ') : '')
@@ -65,11 +73,30 @@ const markText = (l) => (Array.isArray(props.marks?.[l]) ? props.marks[l].join('
         @click="add(l)"
       >+ {{ LANG_LABEL[l] }}</button>
     </div>
+    <!-- ใบ v3/pleng#190 — จีนเต็ม / จีนย่อ: only for a song whose Chinese is traditional -->
+    <div v-if="showScript" class="zh-script" role="group" aria-label="ตัวอักษรจีน">
+      <button
+        v-for="o in [{ v: 'trad', t: '繁', th: 'จีนเต็ม' }, { v: 'simp', t: '简', th: 'จีนย่อ' }]"
+        :key="o.v"
+        type="button"
+        class="zh-script-btn"
+        :class="{ on: zhScript === o.v }"
+        :data-zh-script="o.v"
+        :aria-pressed="zhScript === o.v ? 'true' : 'false'"
+        :title="o.th"
+        @click="pickScript(o.v)"
+      ><span lang="zh">{{ o.t }}</span> <small lang="th">{{ o.th }}</small></button>
+    </div>
     <p v-if="note" class="lang-note" role="status">{{ note }}</p>
   </div>
 </template>
 
 <style scoped>
+.zh-script { display: inline-flex; border: 1px solid var(--brand); border-radius: 999px; overflow: hidden; }
+.zh-script-btn { min-height: 32px; padding: 0 12px; border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 0.9rem; cursor: pointer; }
+.zh-script-btn + .zh-script-btn { border-left: 1px solid var(--line); }
+.zh-script-btn.on { background: var(--cream, #faf7f2); color: var(--brand); font-weight: 700; }
+.zh-script-btn small { font-size: 0.75rem; opacity: 0.85; }
 .lang-row { display: flex; flex-direction: column; align-items: center; gap: 4px; margin: 0 0 var(--sp-2, 8px); max-width: 100%; }
 .lang-btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
 .lang-btn {

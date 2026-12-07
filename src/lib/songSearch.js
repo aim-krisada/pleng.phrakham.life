@@ -6,6 +6,7 @@
 // normalises Thai/whitespace and falls back to fuzzy (edit-distance) matching so a
 // half-remembered line with a typo or two still finds the song.
 
+import { toSimp, t2sReady } from './zhScript.js'
 import { bookName, parseBookRefQuery, songBookRefs } from './bookCodes.js'
 import { isSetCaption, lyricSetIndex } from './songModel.js'
 
@@ -16,9 +17,10 @@ const NOTE_SEQ_SCORE = 0.5
 
 // Normalise for search: canonical composition (Thai combining marks), lower-case,
 // collapse runs of whitespace. Latin case-folds; Thai is unaffected by toLowerCase.
+// Chinese: traditional and simplified both become simplified (lib/zhScript.js, once its table has loaded),
+// so typing either form finds a song written in the other (ใบ v3/pleng#190).
 export function normalize(s) {
-  return (s || '')
-    .normalize('NFC')
+  return toSimp((s || '').normalize('NFC'))
     .toLowerCase()
     .replace(/\s+/g, ' ')
     .trim()
@@ -260,9 +262,11 @@ function altTitleText(song) { return altTitleList(song).join(' ') }
 const hayCache = new WeakMap()
 export function songHaystack(song) {
   if (song && typeof song === 'object') {
+    // rebuilt once when the Chinese table arrives (the text before it kept traditional characters)
+    const ready = t2sReady.value
     let h = hayCache.get(song)
-    if (h === undefined) { h = buildHaystack(song); hayCache.set(song, h) }
-    return h
+    if (h === undefined || h[0] !== ready) { h = [ready, buildHaystack(song)]; hayCache.set(song, h) }
+    return h[1]
   }
   return buildHaystack(song)
 }

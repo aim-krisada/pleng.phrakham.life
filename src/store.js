@@ -77,6 +77,15 @@ export function setSongLangChoice(list) {
   const v = orderLangs(list)
   songLangChoice.value = v.length ? v : ['th']
 }
+// ใบ v3/pleng#190 — จีนเต็ม (trad) / จีนย่อ (simp): how traditional Chinese words are shown (lib/zhScript.js).
+// One choice for every page, kept on this device. Default = as the book prints it (traditional).
+const ZH_SCRIPT_KEY = 'pleng.zhScript'
+export const ZH_SCRIPTS = ['trad', 'simp']
+export const zhScript = ref((() => {
+  try { const v = localStorage.getItem(ZH_SCRIPT_KEY); if (ZH_SCRIPTS.includes(v)) return v } catch { /* ignore */ }
+  return 'trad'
+})())
+watch(zhScript, (v) => { try { localStorage.setItem(ZH_SCRIPT_KEY, v) } catch { /* ignore */ } })
 const LYRIC_JOIN_KEY = 'pleng.lyricJoin'
 // split = แยกพยางค์ · join = ติดกันเป็นวรรคตามทำนอง (ใบ#100) · book = ตามต้นฉบับ, the breaks the printed
 // songbook drew (ใบ#105). ใบ v3/pleng#161 — the default (never picked, or an unknown stored value) is now 'join'
