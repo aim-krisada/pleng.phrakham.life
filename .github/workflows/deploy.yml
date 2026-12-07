@@ -44,7 +44,11 @@ on:
   #   03:00 Thai time   → build anyway, as a safety net. Free: this repository is public, so Actions
   #                       minutes cost nothing (checked 7 ธ.ค. 2569 — if it ever goes private, this
   #                       10-minute check would use ~4,300 of the 2,000 free minutes a month).
-  # GitHub may start a scheduled run several minutes late. It also PAUSES schedules after 60 days with
+  # ⚠️ MEASURED 8 ธ.ค. 2569: on this repository GitHub's schedule is NOT on time — the 10-minute cron
+  #   ran zero times in its first 12 hours, the nightly one starts 4–6 hours late, keepalive 7–8 hours.
+  #   So the 10-minute safety net that matters runs in Supabase (db/028, pg_cron → workflow_dispatch).
+  #   The cron below stays only as a free extra; nothing may depend on it.
+  # GitHub may start a scheduled run late or drop it. It also PAUSES schedules after 60 days with
   # no commit — and the site must not depend on someone editing the repository (พี่เอม 7 ธ.ค. 2569:
   # "ยิ่งต้องแก้บ่อยแปลว่าออกแบบไม่ดี"). So job `keep-schedule` re-enables this workflow every night,
   # which restarts that 60-day count.
