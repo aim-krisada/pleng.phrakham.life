@@ -89,6 +89,69 @@ function rasgueado(chordEvent, up, bpb, rng, cfg) {
   return out
 }
 
+// กีตาร์เสียงทอง รอบ 2 (พี่เอม 7 ธ.ค. 2569: ทำนอง+คลอ "ชัดขึ้น ใสขึ้น แต่มันเร็วไป ไม่ใช่อารมณ์เพลง") — a hymn
+// is not a folk gallop. hymnPick = one string per beat, low to high, every note left to ring (the strings
+// themselves stop one another — see finalize): bass on 1, then the 3rd, 2nd, 1st string. In 3/4: bass,
+// 3rd, then 2nd+1st together. The Travis roll put 4 notes in every beat; this puts 1.
+// the chord's own start, then every whole beat of the bar after it (a chord may change off the beat)
+function beatsOf(chordEvent) {
+  const out = [chordEvent.startBeat]
+  const end = chordEvent.startBeat + chordEvent.beats
+  for (let b = Math.floor(chordEvent.startBeat + 1e-6) + 1; b < end - 1e-6; b++) out.push(b)
+  return out
+}
+
+function hymnPick(chordEvent, up, bpb, rng, cfg, pulse) {
+  if (chordEvent.bass == null) return guitarBlock(chordEvent, up, bpb, rng, cfg)
+  const g = CHORD_G(cfg)
+  const s1 = up[up.length - 1]
+  const s2 = up[up.length - 2] ?? s1
+  const s3 = up[up.length - 3] ?? s2
+  const out = []
+  const end = chordEvent.startBeat + chordEvent.beats
+  if (pulse) {
+    // compound meter (6/8 …): an eighth-note wave across each dotted-quarter pulse
+    const wave = [chordEvent.bass, s3, s2, s1, s2, s3]
+    for (let b = chordEvent.startBeat, i = 0; b < end - 1e-6; b += 0.5, i++) {
+      out.push(gev(i % 6 === 0 ? 'bass' : 'inner', wave[i % 6], b, 3, g * (i % 6 === 0 ? 1.4 : 0.85), 0.006, 0))
+    }
+    return out
+  }
+  for (const b of beatsOf(chordEvent)) {
+    const pos = Math.round((((b % bpb) + bpb) % bpb) * 100) / 100
+    if (pos === 0 || b === chordEvent.startBeat) {
+      out.push(gev('bass', chordEvent.bass, b, bpb, g * 1.4, 0.006, 0))
+    } else if (bpb === 3) {
+      if (pos === 1) out.push(gev('inner', s3, b, 2, g * 0.85, 0.006, 0))
+      else { out.push(gev('inner', s2, b, 1.5, g * 0.8, 0.006, 0)); out.push(gev('inner', s1, b, 1.5, g * 0.8, 0.006, 0.012)) }
+    } else {
+      const str = [s3, s2, s1][Math.max(0, Math.round(pos) - 1) % 3]
+      out.push(gev('inner', str, b, bpb - pos + 1, g * (pos === 2 ? 0.95 : 0.85), 0.006, 0))
+    }
+  }
+  return out
+}
+
+// hymnStrum — for a ท่อนรับ: an unhurried full downstroke on beat 1 — a finger "กรีด" (พี่เอม 7 ธ.ค.:
+// "กีตาร์จะเพราะต้องมีการกรีดนิ้วด้วย"): the thumb rolls across the strings slowly enough that each string
+// is heard (60 ms apart, a hand, not a pick), a lighter one on the middle of the bar (beat 3 in 4/4), nothing in between. 3/4: beat 1 only,
+// with a soft brush of the top strings on beat 2 and 3.
+function hymnStrum(chordEvent, up, bpb, rng, cfg) {
+  if (chordEvent.bass == null && !up.length) return []
+  const g = CHORD_G(cfg)
+  const full = [chordEvent.bass, ...up].filter((m) => m != null)
+  const top = up.slice(-3)
+  const out = []
+  const end = chordEvent.startBeat + chordEvent.beats
+  for (const b of beatsOf(chordEvent)) {
+    const pos = Math.round((((b % bpb) + bpb) % bpb) * 100) / 100
+    if (pos === 0 || b === chordEvent.startBeat) rake(full, b, 0.06, g * 1.3, +1, out)
+    else if (bpb === 4 && pos === 2) rake(up, b, 0.03, g * 0.9, +1, out)
+    else if (bpb === 3) rake(top, b, 0.025, g * 0.6, +1, out)
+  }
+  return out
+}
+
 // sustained — a plain held block INCLUDING the bass, for "ตรงโน้ต" (note-check): every printed
 // chord tone rings at once, no strum idiom. (The core forces this pattern when the arranger is off.)
 function guitarBlock(chordEvent, up, bpb, rng, cfg) {
@@ -143,8 +206,8 @@ export const guitar = {
     }
     return events
   },
-  patterns: { strum, travis, rasgueado, sustained: guitarBlock },
-  defaultPattern: 'strum',
+  patterns: { strum, travis, rasgueado, hymnPick, hymnStrum, sustained: guitarBlock },
+  defaultPattern: 'hymnPick',
   // Every bass mode → empty: the guitar's patterns pluck their own bass string, so the core must
   // NOT add a separate bass (which a piano preset's bass:'root'/'pedal' would otherwise do).
   bassModes: { root: NONE, pedal: NONE, walking: NONE, none: NONE },

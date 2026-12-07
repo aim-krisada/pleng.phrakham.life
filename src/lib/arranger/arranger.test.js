@@ -469,10 +469,21 @@ describe('instrument modules (§4B) — bowed / guitar / keyboard resolver', () 
     expect(bowed.defaultPattern).toBe('stringPad')
   })
 
-  it('guitar defaults to strum and offers travis + rasgueado', () => {
-    expect(guitar.defaultPattern).toBe('strum')
-    expect(guitar.patterns).toHaveProperty('travis')
-    expect(guitar.patterns).toHaveProperty('rasgueado')
+  it('guitar defaults to the calm hymn pick (พี่เอม 7 ธ.ค. 2569: "เร็วไป ไม่ใช่อารมณ์เพลง") and keeps the rest', () => {
+    expect(guitar.defaultPattern).toBe('hymnPick')
+    for (const p of ['strum', 'travis', 'rasgueado', 'hymnStrum']) expect(guitar.patterns).toHaveProperty(p)
+  })
+
+  it('hymnPick plays one string per beat; hymnStrum opens each chord with a slow finger roll (กรีด)', () => {
+    const ev = { startBeat: 0, beats: 4, bass: 43 }
+    const up = [47, 50, 55, 59, 67] // G 320003
+    const pick = guitar.patterns.hymnPick(ev, up, 4, () => 0.5, {})
+    expect(pick.map((e) => e.startBeat)).toEqual([0, 1, 2, 3])
+    expect(pick.map((e) => e.midi)).toEqual([43, 55, 59, 67])
+    const strumEv = guitar.patterns.hymnStrum(ev, up, 4, () => 0.5, {})
+    const first = strumEv.filter((e) => e.startBeat === 0).map((e) => e.timeShift)
+    expect(first.length).toBe(6)
+    expect(first[1] - first[0]).toBeGreaterThanOrEqual(0.05) // each string heard — a hand, not a pick
   })
 
   it('guitar owns its bass (every core bassMode → empty) so a preset bass can never double it', () => {
@@ -481,7 +492,7 @@ describe('instrument modules (§4B) — bowed / guitar / keyboard resolver', () 
     }
     // with a piano preset (bass:'root') the guitar run still gets its bass ONLY from the pattern
     const line = [{ midi: 60, beats: 4, chord: 'C' }, { midi: 64, beats: 4, chord: 'G' }]
-    const evs = arrange(line, buildChordVoice(line), { ...presetCfg('piano-arrangement'), voices: 'both', module: guitar }, META)
+    const evs = arrange(line, buildChordVoice(line), { ...presetCfg('piano-arrangement'), pattern: 'strum', voices: 'both', module: guitar }, META)
     // a down-strum rakes low→high with an increasing per-string timeShift (an audible strum, not a block)
     const bassHits = evs.filter((e) => e.role === 'bass')
     expect(bassHits.length).toBeGreaterThan(0)
