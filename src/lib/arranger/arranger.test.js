@@ -226,8 +226,8 @@ describe('embellishments (§4 §7b)', () => {
 })
 
 describe('presets (§6 §8 step 8)', () => {
-  it('P2 ships two buildable piano presets; default = richest', () => {
-    expect(Object.keys(PRESETS)).toEqual(['piano-calm', 'piano-arrangement'])
+  it('two piano presets + their guitar twins (7 ธ.ค. 2569); default = richest piano', () => {
+    expect(Object.keys(PRESETS)).toEqual(['piano-calm', 'piano-arrangement', 'guitar-arrangement', 'guitar-calm'])
     expect(DEFAULT_PRESET).toBe('piano-arrangement')
   })
   it('each preset drives arrange to valid, in-layer events', () => {
