@@ -1,7 +1,7 @@
 {
   "baseUrl": "/samples/",
   "generated": "run tools/assemble-samples-repo.mjs to regenerate",
-  "totalMB": 21.19,
+  "totalMB": 23.32,
   "notes": "All instruments are one-shot (loops:false). durationSec = per-note sustain ceiling; longer holds need re-trigger/overlap. bakedMakeupDb is already applied in the files (do not re-apply). Ranges/velocities per instrument are in the CC0 preset.json / the Grand velocityRange.",
   "instruments": {
     "grand": {

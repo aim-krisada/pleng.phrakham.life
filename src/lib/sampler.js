@@ -44,7 +44,7 @@ const REGISTRY = {
   // (The per-region lpfCutoffHz preset field is layer-scoped, so we insert a BiquadFilter node on
   // the output instead — the authoritative approach from the cc-samples report §felt.)
   felt: { kind: 'grand', makeup: 2.3, lpfCutoffHz: 2000 },
-  nylon: { kind: 'sampler', preset: 'CC0/nylon/preset.json', baseUrl: 'CC0/nylon', makeup: 1.4 },
+  nylon: { kind: 'sampler', preset: 'CC0/nylon/preset.json', baseUrl: 'CC0/nylon', makeup: 4.2 }, // Meta Nylon Guitar (8 ธ.ค. 2569): 9.6 dB quieter than FreePats at 1.4 → ×3
   cello: { kind: 'sampler', preset: 'CC0/cello/preset.json', baseUrl: 'CC0/cello', makeup: 1.3 },
   violin: { kind: 'sampler', preset: 'CC0/violin/preset.json', baseUrl: 'CC0/violin', makeup: 0.8 },
   // Accompaniment voices (blended, GM is fine) — kept for the future เต็มวง path + offline precache.
