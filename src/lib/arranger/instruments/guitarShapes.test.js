@@ -33,6 +33,8 @@ describe('guitar shapes = the ones guitarists play', () => {
     expect(chooseCapo(['D', 'G', 'A', 'Bm', 'Em', 'A7'])).toBe(0)
     expect(chooseCapo(['F', 'Bb', 'C', 'Dm', 'Gm', 'C7'])).toBeGreaterThan(0)
     expect(chooseCapo(['Eb', 'Ab', 'Bb', 'Cm', 'Fm', 'Bb7'])).toBeGreaterThan(0)
+    // อนุชน 18 (A): a capo low on the neck, never a thin capo 7 (it chose 7 before this rule)
+    expect(chooseCapo(['A', 'Bm', 'E', 'D'])).toBeLessThanOrEqual(2)
   })
 
   it('with a capo the chord still SOUNDS the written pitch classes', () => {
