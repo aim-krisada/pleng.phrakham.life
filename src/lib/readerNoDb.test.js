@@ -1,7 +1,6 @@
-// โหมดประหยัด (พี่เอม 7 ธ.ค. 2569 — a spare switch for the Supabase quota): with SAVER on, a reader
-// never asks Supabase; the team still does. The switch itself ships OFF.
+// A reader never asks Supabase (พี่เอม 7 ธ.ค. 2569, after asking N and G): the song list and every song
+// page come from catalog.json on GitHub. The team still reads the database.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { readFileSync } from 'node:fs'
 
 const calls = []
 function builder() {
@@ -13,7 +12,6 @@ function builder() {
   return b
 }
 vi.mock('../supabase.js', () => ({ supabase: { from: () => builder() } }))
-vi.mock('../saver.js', () => ({ SAVER: true }))
 
 const { fetchCatalog, _forgetCatalogFile } = await import('./catalogSource.js')
 const song = (id, number) => ({ id, number, title_th: 't' + id, verified: true, content: { v: 2 } })
@@ -26,7 +24,7 @@ beforeEach(() => {
 })
 afterEach(() => { delete globalThis.fetch })
 
-describe('โหมดประหยัด', () => {
+describe('a reader never asks the database', () => {
   it('a reader: the song list from the file alone — no question to Supabase', async () => {
     const { data } = await fetchCatalog()
     expect(data.map((r) => r.id)).toEqual(['a', 'b'])
@@ -40,8 +38,9 @@ describe('โหมดประหยัด', () => {
     const { data } = await fetchCatalog()
     expect(data.find((r) => r.id === 'b').content).toEqual({ v: 2 })
   })
-  it('ships OFF, in the shape the build tool reads', () => {
-    const src = readFileSync('src/saver.js', 'utf8')
-    expect(src).toMatch(/^export const SAVER = false$/m)
+  it('no file at all → the database, as before (the site still works)', async () => {
+    globalThis.fetch = vi.fn(async () => ({ ok: false }))
+    await fetchCatalog()
+    expect(calls.length).toBeGreaterThan(0)
   })
 })

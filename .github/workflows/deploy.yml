@@ -33,11 +33,21 @@ on:
   repository_dispatch:
     types: [v3-delivered]
   workflow_dispatch:
-  # Every night at 03:00 Thai time, so the song catalog file (catalog.json, written by `npm run build`)
-  # stays fresh even on days nothing is merged. Pages ask Supabase only for songs changed after the
-  # file was made (src/lib/catalogSource.js), so a fresh file keeps that question tiny — Supabase
-  # free plan quota, พี่เอม 23 พ.ย. 2569.
+  # The song catalog file (catalog.json, written by `npm run build`) is the ONLY place readers get songs
+  # from — they never ask Supabase (src/lib/catalogSource.js, พี่เอม 7 ธ.ค. 2569). So a published song
+  # reaches readers at the next build:
+  #   every 10 minutes  → job `check` asks Supabase two tiny questions (how many songs, newest change)
+  #                       and builds ONLY when the live file is behind. A build reads only the changed
+  #                       songs (tools/build-catalog.mjs), never the whole book.
+  #   03:00 Thai time   → build anyway, as a safety net. Free: this repository is public, so Actions
+  #                       minutes cost nothing (checked 7 ธ.ค. 2569 — if it ever goes private, this
+  #                       10-minute check would use ~4,300 of the 2,000 free minutes a month).
+  # GitHub may start a scheduled run several minutes late. It also PAUSES schedules after 60 days with
+  # no commit — and the site must not depend on someone editing the repository (พี่เอม 7 ธ.ค. 2569:
+  # "ยิ่งต้องแก้บ่อยแปลว่าออกแบบไม่ดี"). So job `keep-schedule` re-enables this workflow every night,
+  # which restarts that 60-day count.
   schedule:
+    - cron: '*/10 * * * *'
     - cron: '0 20 * * *'
 
 permissions:
@@ -53,7 +63,43 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Only for the 10-minute schedule: is the live catalog.json behind the database? Every other trigger
+  # (a merge, the nightly run, a v3 delivery, a manual run) builds as before.
+  check:
+    if: github.event_name == 'schedule' && github.event.schedule == '*/10 * * * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      needed: ${{ steps.check.outputs.needed }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          sparse-checkout: |
+            tools
+            src
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - id: check
+        run: node tools/build-catalog.mjs --check
+
+  # Every night: tell GitHub this workflow is still wanted, so its schedules never pause (see `on:`).
+  keep-schedule:
+    if: github.event_name == 'schedule' && github.event.schedule == '0 20 * * *'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      actions: write
+    steps:
+      - run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/deploy.yml/enable"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
   build-deploy:
+    needs: check
+    # `always()`: run even though `check` was skipped (every trigger but the 10-minute one)
+    if: always() && (needs.check.result == 'skipped' || needs.check.outputs.needed == 'true')
     runs-on: ubuntu-latest
     environment:
       name: github-pages

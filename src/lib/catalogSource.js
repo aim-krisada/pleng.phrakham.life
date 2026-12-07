@@ -6,19 +6,19 @@
 // From 23 ธ.ค. 2569 going past the limit gets the site restricted, so the catalog had to move off
 // the database for the people who only read songs.
 //
-// HOW: at every deploy and every night (`npm run build`, deploy.yml) tools/build-catalog.mjs saves the catalog as
-// `catalog.json` beside the site on GitHub Pages, which has no such quota. A reader's page:
-//   1. reads that file from GitHub,
-//   2. asks the database only for songs changed AFTER the file was made, plus a count of songs
-//      (tiny answers — usually zero rows),
-//   3. only if the count says a song disappeared (trashed or un-checked), asks for the list of ids
-//      (~40 KB) to drop it.
-// So a team edit still shows to readers at once, while the database sends almost nothing.
+// HOW: tools/build-catalog.mjs saves the catalog as `catalog.json` beside the site on GitHub Pages,
+// which has no such quota. deploy.yml checks every 10 minutes whether a song changed and only then
+// builds again — from the live file plus the changed songs, never the whole book (tools/catalogCheck.mjs).
 //
-// The team (signed in) reads the same file too, plus the unchecked songs the file never holds (only a
-// handful) — พี่เปา 7 ธ.ค. 2569 "เว็บช้า": before, every visit to the home page pulled the whole list
-// (~7.8 MB) from the database for each signed-in person, again at every press of back.
-import { SAVER } from '../saver.js'
+// A READER (not signed in) gets that file and NOTHING from the database — not even "what changed since"
+// (พี่เอม 7 ธ.ค. 2569, after asking N and G three rounds: a reader's every visit asking the database is
+// the leak that can still take the whole site down — e.g. 100 songs changed before a build = ~600 KB per
+// visit). A published song reaches readers at the next build, a few minutes later. Only when the file
+// cannot be read at all does a reader fall back to the database, as before.
+//
+// The TEAM (signed in) reads the same file plus, from the database, the songs changed since and the
+// unchecked ones the file never holds — so an editor sees their own work at once. (พี่เปา 7 ธ.ค. 2569
+// "เว็บช้า": before, every visit pulled the whole list, ~7.8 MB, for each signed-in person.)
 import { supabase } from '../supabase.js'
 import { fetchAllRows } from './fetchAllRows.js'
 import { CATALOG_COLUMNS } from './offlineSongs.js'
@@ -117,8 +117,8 @@ async function loadCatalogFile() {
 export async function fetchCatalog({ signedIn = false, quick = false } = {}) {
   const file = await readCatalogFile()
   if (!file) return fetchFullCatalog({ quick })
-  // โหมดประหยัด (src/saver.js): a reader gets the file alone — not one question to Supabase.
-  if (SAVER && !signedIn) return { data: remember(false, 'saver|' + file.at, mergeCatalog(file.rows, [], null)), error: null }
+  // a reader: the file alone — not one question to the database (see the top of this file)
+  if (!signedIn) return { data: remember(false, 'file|' + file.at, mergeCatalog(file.rows, [], null)), error: null }
   const retryOff = (q) => (quick && typeof q.retry === 'function' ? q.retry(false) : q)
 
   const changedQ = retryOff(supabase

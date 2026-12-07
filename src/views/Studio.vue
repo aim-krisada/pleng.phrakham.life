@@ -56,7 +56,7 @@ async function loadSong(id) {
   const saved = await readSong(id)
   let data = null
   // Local first (พี่เอม 7 ธ.ค. 2569 — Supabase quota): a reader takes the song from the song list this page
-  // already holds — catalog.json from GitHub plus only the songs changed since (lib/catalogSource.js) — so
+  // already holds — catalog.json from GitHub alone, no database at all (lib/catalogSource.js) — so
   // opening a song costs the database nothing. The team (signed in on this device; read locally, no
   // network) still reads the full row, which the editor needs. Not in the list → the database, as before.
   const fromList = (await signedInHere()) ? null : await listRow(id)
