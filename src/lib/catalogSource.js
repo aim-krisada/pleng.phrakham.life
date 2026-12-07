@@ -18,6 +18,7 @@
 // The team (signed in) reads the same file too, plus the unchecked songs the file never holds (only a
 // handful) — พี่เปา 7 ธ.ค. 2569 "เว็บช้า": before, every visit to the home page pulled the whole list
 // (~7.8 MB) from the database for each signed-in person, again at every press of back.
+import { SAVER } from '../saver.js'
 import { supabase } from '../supabase.js'
 import { fetchAllRows } from './fetchAllRows.js'
 import { CATALOG_COLUMNS } from './offlineSongs.js'
@@ -116,6 +117,8 @@ async function loadCatalogFile() {
 export async function fetchCatalog({ signedIn = false, quick = false } = {}) {
   const file = await readCatalogFile()
   if (!file) return fetchFullCatalog({ quick })
+  // โหมดประหยัด (src/saver.js): a reader gets the file alone — not one question to Supabase.
+  if (SAVER && !signedIn) return { data: remember(false, 'saver|' + file.at, mergeCatalog(file.rows, [], null)), error: null }
   const retryOff = (q) => (quick && typeof q.retry === 'function' ? q.retry(false) : q)
 
   const changedQ = retryOff(supabase
