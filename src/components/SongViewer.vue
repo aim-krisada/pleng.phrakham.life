@@ -20,7 +20,7 @@ import { downloadSong } from '../lib/jsonIO.js'
 import { currentSong, readingFontScale, soundMode, setSoundMode, playStyle, setPlayStyle, styleAuto,
   sparkleLevel, setSparkleLevel, arrangeOverrides, setArrangeOverride, resetArrangeOverrides,
   ensembleMode, setEnsembleMode, leadInstrument, setLeadInstrument, sheetDisplay, lyricJoin, LYRIC_JOIN_DEFAULT, songLangChoice, canStore, canApprove } from '../store.js'
-import { presetCfg, recommendRecipe, songFeatures } from '../lib/arranger/presets.js'
+import { presetCfg, presetIdFor, recommendRecipe, songFeatures } from '../lib/arranger/presets.js'
 import { buildArrangeCfg, readTechniques } from '../lib/arranger/techniques.js'
 import { SOUND_OPTS, ENSEMBLE_OPTS, INSTRUMENT_OPTS, STYLE_OPTS } from '../lib/soundOptions.js'
 import { songBookRefs } from '../lib/bookCodes.js'
@@ -112,7 +112,7 @@ const styleDef = computed(() => STYLE_OPTS.find((o) => o.value === effectiveStyl
 const styleArrange = computed(() => {
   if (effectiveStyle.value === 'plain') return { arranger: false, arrangeCfg: {} }
   // preset recipe → overlay the listener's "ปรับละเอียด" on/off choices → inject the live sparkle level
-  const base = presetCfg(effectiveStyle.value === 'calm' ? 'piano-calm' : 'piano-arrangement')
+  const base = presetCfg(presetIdFor(effectiveStyle.value, leadInstrument.value))
   const merged = buildArrangeCfg(base, arrangeOverrides.value)
   return { arranger: true, arrangeCfg: { ...merged, sparkleLevel: sparkleLevel.value } }
 })
@@ -122,13 +122,14 @@ const showSparkle = computed(() => effectiveStyle.value === 'arrangement')
 // current preset + overrides. Only meaningful when the arranger is on (style ≠ plain).
 const techniqueRows = computed(() => {
   if (effectiveStyle.value === 'plain') return []
-  const base = presetCfg(effectiveStyle.value === 'calm' ? 'piano-calm' : 'piano-arrangement')
+  const base = presetCfg(presetIdFor(effectiveStyle.value, leadInstrument.value))
   return readTechniques(base, arrangeOverrides.value)
 })
 const hasOverrides = computed(() => Object.keys(arrangeOverrides.value).length > 0)
 // "ปรับละเอียด" is piano-specific (ลีลา/เบสมือซ้าย ฯลฯ are keyboard-hand ideas) → show it only for the
 // piano family (P'Aim 14 ก.ค.: กีตาร์ไม่ต้องมีปรับละเอียด). Guitar keeps just the simple preset chips.
-const showAdvanced = computed(() => techniqueRows.value.length > 0 && (leadInstrument.value === 'grand' || leadInstrument.value === 'felt'))
+// the guitar has the golden piano's ปรับละเอียด too (พี่เอม 7 ธ.ค. 2569)
+const showAdvanced = computed(() => techniqueRows.value.length > 0 && ['grand', 'felt', 'nylon'].includes(leadInstrument.value))
 const showChord = computed(() => displayDef.value.chord && chordSystem.value !== 'hidden')
 const showNote = computed(() => displayDef.value.note)
 const showLyric = computed(() => displayDef.value.lyric)

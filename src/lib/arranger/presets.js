@@ -64,6 +64,32 @@ export const PRESETS = {
 
 // The P2 default preset id (P'Aim: "เพราะสุดก่อน" — richest piano out of the box; note-check mode
 // is opt-in and remembered separately). Becomes an ensemble preset once band samples land.
+// กีตาร์เสียงทอง (พี่เปาขอ · พี่เอม 7 ธ.ค. 2569 "ปรับให้คล้ายเปียโนเสียงทองเลย") — the guitar gets the SAME two
+// recipes as the golden piano (same วาทยกร, dynamics, ลูกรับส่ง, ปรับละเอียด), with the guitar's own hand:
+// บรรเลง = เกาช้า จังหวะละสาย + ท่อนรับกรีดนิ้ว (the clip พี่เปา liked: "ชอบ 7"; the strum "ไม่เพราะ") ·
+// สงบ = กรีดนิ้วอย่างเดียว ปล่อยก้อง. Everything else is copied from the piano recipe, so a change to the
+// golden piano's rules reaches the guitar too.
+PRESETS['guitar-arrangement'] = {
+  ...PRESETS['piano-arrangement'],
+  id: 'guitar-arrangement',
+  label: 'กีตาร์บรรเลง',
+  inst: 'nylon',
+  cfg: { ...PRESETS['piano-arrangement'].cfg, pattern: 'hymnPick', refrainPattern: 'hymnStrum' },
+}
+PRESETS['guitar-calm'] = {
+  ...PRESETS['piano-calm'],
+  id: 'guitar-calm',
+  label: 'กีตาร์สงบ',
+  inst: 'nylon',
+  cfg: { ...PRESETS['piano-calm'].cfg, pattern: 'hymnStrum' },
+}
+
+// the recipe for a style (บรรเลง / สงบ) on an instrument — the guitar has its own, every other keeps the piano's
+export function presetIdFor(style, instrument) {
+  const family = instrument === 'nylon' ? 'guitar' : 'piano'
+  return `${family}-${style === 'calm' ? 'calm' : 'arrangement'}`
+}
+
 export const DEFAULT_PRESET = 'piano-arrangement'
 
 // Return the flat arrangeCfg for a preset id (or the default). Safe for unknown ids.
