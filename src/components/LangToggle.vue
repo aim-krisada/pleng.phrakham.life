@@ -16,6 +16,9 @@ const props = defineProps({
   marks: { type: Object, default: () => ({}) },
   // ใบ v3/pleng#190 — the song's Chinese is traditional ⇒ offer 繁 (as printed) / 简 (simplified) while 中文 is on
   zhTrad: { type: Boolean, default: false },
+  // พี่เอม 7 ธ.ค. 2569: on the song page the row sits flush left, in line with the title and the words
+  // (the eye starts there). The sheet view centres it over its centred paper.
+  center: { type: Boolean, default: false },
 })
 const emit = defineEmits(['add'])
 
@@ -46,7 +49,7 @@ const markText = (l) => (Array.isArray(props.marks?.[l]) ? props.marks[l].join('
 </script>
 
 <template>
-  <div v-if="showRow" class="lang-row no-print" role="group" aria-label="ภาษาของเนื้อร้อง">
+  <div v-if="showRow" class="lang-row no-print" :class="{ center }" role="group" aria-label="ภาษาของเนื้อร้อง">
     <div class="lang-btns">
       <template v-if="hasList.length > 1">
         <button
@@ -97,8 +100,10 @@ const markText = (l) => (Array.isArray(props.marks?.[l]) ? props.marks[l].join('
 .lang-btn.zh-simp.on { background: var(--brand); border-color: var(--brand); color: #fff; }
 .lang-btn.zh-simp.on::before { content: none; }
 @media (pointer: coarse) { .lang-btn.zh-simp { width: var(--touch-min, 44px); min-width: var(--touch-min, 44px); } }
-.lang-row { display: flex; flex-direction: column; align-items: center; gap: 4px; margin: 0 0 var(--sp-2, 8px); max-width: 100%; }
-.lang-btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.lang-row { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin: 0 0 var(--sp-2, 8px); max-width: 100%; }
+.lang-btns { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 6px; }
+.lang-row.center { align-items: center; }
+.lang-row.center .lang-btns { justify-content: center; }
 .lang-btn {
   min-height: 38px;
   min-width: 64px;
@@ -119,5 +124,6 @@ const markText = (l) => (Array.isArray(props.marks?.[l]) ? props.marks[l].join('
 .lang-btn:has(.lang-mark) { padding-top: 3px; padding-bottom: 3px; border-radius: 14px; }
 @media (hover: hover) { .lang-btn:hover { border-color: var(--brand); } }
 @media (pointer: coarse) { .lang-btn { min-height: var(--touch-min, 44px); } }
-.lang-note { margin: 0; font-size: 0.9rem; color: var(--muted); text-align: center; }
+.lang-note { margin: 0; font-size: 0.9rem; color: var(--muted); }
+.lang-row.center .lang-note { text-align: center; }
 </style>
