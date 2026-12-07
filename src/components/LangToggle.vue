@@ -64,7 +64,8 @@ const markText = (l) => (Array.isArray(props.marks?.[l]) ? props.marks[l].join('
         >{{ LANG_LABEL[l] }}<small v-if="markText(l)" class="lang-mark" :data-mark-lang="l" lang="th">{{ markText(l) }}</small></button>
       </template>
       <!-- ใบ v3/pleng#190 — จีนย่อ: one more button on the same row (พี่เอม 7 ธ.ค. 2569 — a second row took too much
-           room). On ✓ = simplified, off = traditional as printed. Only for a song whose Chinese is traditional. -->
+           room; 7 ธ.ค. again — just 简, as narrow as it can be, never wrapping). The name read aloud starts with
+           the visible 简 (WCAG 2.5.3). On = filled brown, white 简 (7:1) = simplified, off = traditional as printed. Only for a song whose Chinese is traditional. -->
       <button
         v-if="showScript"
         type="button"
@@ -72,9 +73,10 @@ const markText = (l) => (Array.isArray(props.marks?.[l]) ? props.marks[l].join('
         :class="{ on: zhScript === 'simp' }"
         data-zh-simp
         :aria-pressed="zhScript === 'simp' ? 'true' : 'false'"
+        aria-label="简 จีนตัวย่อ"
         :title="zhScript === 'simp' ? 'กลับเป็นจีนเต็ม (ตามต้นฉบับ)' : 'แสดงเป็นจีนตัวย่อ'"
         @click="pickScript(zhScript === 'simp' ? 'trad' : 'simp')"
-      ><span lang="zh">简</span> <small lang="th">จีนย่อ</small></button>
+      ><span lang="zh" aria-hidden="true">简</span></button>
       <button
         v-for="l in addable"
         :key="'add-' + l"
@@ -90,7 +92,11 @@ const markText = (l) => (Array.isArray(props.marks?.[l]) ? props.marks[l].join('
 </template>
 
 <style scoped>
-.zh-simp small { font-size: 0.75rem; font-weight: 400; margin-left: 2px; }
+/* 简: a circle as tall as its row (38px, 44px on touch ≥ WCAG 2.5.8's 24px). On = filled, no ✓, so it stays narrow. */
+.lang-btn.zh-simp { min-width: 38px; width: 38px; padding: 0; font-size: 1.05rem; flex: none; }
+.lang-btn.zh-simp.on { background: var(--brand); border-color: var(--brand); color: #fff; }
+.lang-btn.zh-simp.on::before { content: none; }
+@media (pointer: coarse) { .lang-btn.zh-simp { width: var(--touch-min, 44px); min-width: var(--touch-min, 44px); } }
 .lang-row { display: flex; flex-direction: column; align-items: center; gap: 4px; margin: 0 0 var(--sp-2, 8px); max-width: 100%; }
 .lang-btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
 .lang-btn {

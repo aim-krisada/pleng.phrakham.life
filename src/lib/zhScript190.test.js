@@ -52,6 +52,8 @@ describe('the 简 button on the language row', () => {
     const b = w.find('.lang-btns [data-zh-simp]')
     expect(b.exists()).toBe(true)
     expect(w.findAll('.lang-row > *')).toHaveLength(1) // no second row
+    expect(b.text()).toBe('简') // just the character — narrow (พี่เอม 7 ธ.ค. 2569)
+    expect(b.attributes('aria-label')).toMatch(/^简 /) // name read aloud starts with what is seen (WCAG 2.5.3)
     await b.trigger('click')
     expect(zhScript.value).toBe('simp')
     expect(b.attributes('aria-pressed')).toBe('true')
