@@ -63,6 +63,18 @@ const markText = (l) => (Array.isArray(props.marks?.[l]) ? props.marks[l].join('
           @click="tap(l)"
         >{{ LANG_LABEL[l] }}<small v-if="markText(l)" class="lang-mark" :data-mark-lang="l" lang="th">{{ markText(l) }}</small></button>
       </template>
+      <!-- ใบ v3/pleng#190 — จีนย่อ: one more button on the same row (พี่เอม 7 ธ.ค. 2569 — a second row took too much
+           room). On ✓ = simplified, off = traditional as printed. Only for a song whose Chinese is traditional. -->
+      <button
+        v-if="showScript"
+        type="button"
+        class="lang-btn zh-simp"
+        :class="{ on: zhScript === 'simp' }"
+        data-zh-simp
+        :aria-pressed="zhScript === 'simp' ? 'true' : 'false'"
+        :title="zhScript === 'simp' ? 'กลับเป็นจีนเต็ม (ตามต้นฉบับ)' : 'แสดงเป็นจีนตัวย่อ'"
+        @click="pickScript(zhScript === 'simp' ? 'trad' : 'simp')"
+      ><span lang="zh">简</span> <small lang="th">จีนย่อ</small></button>
       <button
         v-for="l in addable"
         :key="'add-' + l"
@@ -73,30 +85,12 @@ const markText = (l) => (Array.isArray(props.marks?.[l]) ? props.marks[l].join('
         @click="add(l)"
       >+ {{ LANG_LABEL[l] }}</button>
     </div>
-    <!-- ใบ v3/pleng#190 — จีนเต็ม / จีนย่อ: only for a song whose Chinese is traditional -->
-    <div v-if="showScript" class="zh-script" role="group" aria-label="ตัวอักษรจีน">
-      <button
-        v-for="o in [{ v: 'trad', t: '繁', th: 'จีนเต็ม' }, { v: 'simp', t: '简', th: 'จีนย่อ' }]"
-        :key="o.v"
-        type="button"
-        class="zh-script-btn"
-        :class="{ on: zhScript === o.v }"
-        :data-zh-script="o.v"
-        :aria-pressed="zhScript === o.v ? 'true' : 'false'"
-        :title="o.th"
-        @click="pickScript(o.v)"
-      ><span lang="zh">{{ o.t }}</span> <small lang="th">{{ o.th }}</small></button>
-    </div>
     <p v-if="note" class="lang-note" role="status">{{ note }}</p>
   </div>
 </template>
 
 <style scoped>
-.zh-script { display: inline-flex; border: 1px solid var(--brand); border-radius: 999px; overflow: hidden; }
-.zh-script-btn { min-height: 32px; padding: 0 12px; border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 0.9rem; cursor: pointer; }
-.zh-script-btn + .zh-script-btn { border-left: 1px solid var(--line); }
-.zh-script-btn.on { background: var(--cream, #faf7f2); color: var(--brand); font-weight: 700; }
-.zh-script-btn small { font-size: 0.75rem; opacity: 0.85; }
+.zh-simp small { font-size: 0.75rem; font-weight: 400; margin-left: 2px; }
 .lang-row { display: flex; flex-direction: column; align-items: center; gap: 4px; margin: 0 0 var(--sp-2, 8px); max-width: 100%; }
 .lang-btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
 .lang-btn {

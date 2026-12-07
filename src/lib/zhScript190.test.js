@@ -45,24 +45,30 @@ describe('simpContent — what 简 shows', () => {
   })
 })
 
-describe('the 繁/简 switch on the language row', () => {
-  it('shows only while 中文 is on and the song is traditional; a tap changes the one setting', async () => {
+describe('the 简 button on the language row', () => {
+  it('one button on the same row; shows only while 中文 is on and the song is traditional; taps flip the setting', async () => {
     songLangChoice.value = ['th', 'zh']
     const w = mount(LangToggle, { props: { has: ['th', 'zh'], zhTrad: true } })
-    expect(w.findAll('[data-zh-script]')).toHaveLength(2)
-    await w.find('[data-zh-script="simp"]').trigger('click')
+    const b = w.find('.lang-btns [data-zh-simp]')
+    expect(b.exists()).toBe(true)
+    expect(w.findAll('.lang-row > *')).toHaveLength(1) // no second row
+    await b.trigger('click')
     expect(zhScript.value).toBe('simp')
+    expect(b.attributes('aria-pressed')).toBe('true')
+    await b.trigger('click')
+    expect(zhScript.value).toBe('trad')
+    await b.trigger('click')
     await w.setProps({ zhTrad: false })
-    expect(w.find('[data-zh-script]').exists()).toBe(false)
+    expect(w.find('[data-zh-simp]').exists()).toBe(false)
     await w.setProps({ zhTrad: true })
     songLangChoice.value = ['th']
     await nextTick()
-    expect(w.find('[data-zh-script]').exists()).toBe(false)
+    expect(w.find('[data-zh-simp]').exists()).toBe(false)
   })
   it('never in the editor', () => {
     songLangChoice.value = ['th', 'zh']
     const w = mount(LangToggle, { props: { has: ['th', 'zh'], zhTrad: true, editor: true } })
-    expect(w.find('[data-zh-script]').exists()).toBe(false)
+    expect(w.find('[data-zh-simp]').exists()).toBe(false)
   })
 })
 
