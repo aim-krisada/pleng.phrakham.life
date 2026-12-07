@@ -231,6 +231,42 @@ function guitarBlock(chordEvent, up, bpb, rng, cfg) {
   return full.map((m, j) => gev(j === 0 ? 'bass' : 'inner', m, chordEvent.startBeat, chordEvent.beats, g * (j === 0 ? 1.45 : 1), 0.01, 0))
 }
 
+// เบสเดินไปหาคอร์ดถัดไป (พี่เอม 7 ธ.ค. 2569: "ทำลูกเล่นที่คุณแนะนำเลย" · KISS) — the one move every church
+// guitarist uses: when the bass has a 3rd or a 4th to travel to the next chord (G → C: G … A B → C), the thumb
+// walks the scale tones in between on the last beat(s) instead of jumping. Only then — a step is already
+// smooth, a bigger leap is not a walk — and only when the chord lasts a full bar, so it stays occasional.
+function walkBass(events, st) {
+  const key = ((st.keyRoot ?? 60) % 12 + 12) % 12
+  const scale = [0, 2, 4, 5, 7, 9, 11].map((x) => (key + x) % 12)
+  const out = events.slice()
+  for (let i = 0; i + 1 < st.spans.length; i++) {
+    const cur = st.spans[i]
+    const nxt = st.spans[i + 1]
+    if (nxt.start - cur.start < 3 - 1e-6) continue
+    const b = cur.midi.find((m) => m != null)
+    let n = nxt.midi.find((m) => m != null)
+    if (b == null || n == null) continue
+    while (n - b > 6) n -= 12
+    while (b - n > 6) n += 12
+    const dist = n - b
+    if (Math.abs(dist) < 3 || Math.abs(dist) > 5) continue
+    const dir = Math.sign(dist)
+    const walk = []
+    for (let m = b + dir; m !== n; m += dir) if (scale.includes(((m % 12) + 12) % 12)) walk.push(m)
+    if (!walk.length || walk.length > 2) continue
+    const from = nxt.start - walk.length
+    const ref = out.find((e) => e.role === 'bass' && e.startBeat >= cur.start - 1e-6 && e.startBeat < nxt.start)
+    const gain = ref ? ref.gain * 0.85 : 0.06
+    // the thumb's own notes in that space give way to the walk; the fingers on the top strings keep going
+    for (let k = out.length - 1; k >= 0; k--) {
+      const e = out[k]
+      if (e.role === 'bass' && e.startBeat >= from - 1e-6 && e.startBeat < nxt.start - 1e-6) out.splice(k, 1)
+    }
+    walk.forEach((m, j) => out.push(gev('bass', m, from + j, 1, gain, 0.006, 0)))
+  }
+  return out
+}
+
 // at or below this tempo a song counts as slow and gets the soft ending (อนุชน 1 = 102 · อนุชน 74 = 110, fine as is)
 const SLOW_BPM = 104
 
@@ -245,7 +281,8 @@ export const guitar = {
   ownShape: true,
   prepare(list, ctx) {
     const bpm = ctx && ctx.meta && ctx.meta.bpm
-    return { capo: chooseCapo(list.map((e) => ({ chord: e.chord, beats: e.beats }))), prev: null, spans: [], bpm }
+    const keyRoot = ctx && ctx.meta && ctx.meta.keyRoot
+    return { capo: chooseCapo(list.map((e) => ({ chord: e.chord, beats: e.beats }))), prev: null, spans: [], bpm, keyRoot }
   },
   voicing(chordEvent, prevUp, ctx) {
     const st = ctx && ctx.state
@@ -259,6 +296,20 @@ export const guitar = {
   // a string rings until it is plucked again; a fretted note also stops when the hand leaves the shape
   // (the chord changes) — an open string keeps ringing through the change, as on a real guitar.
   finalize(events, st) {
+    if (st && st.spans.length > 1) events = walkBass(events, st)
+    // a slow song ends softly (พี่เอม 7 ธ.ค. 2569: "ตอนจบให้นุ่มนวลกว่านี้ สำหรับเพลงช้า" · a fast song's ending
+    // was fine as it is): the last chord is not the running pattern but one bass note and one slow finger roll,
+    // quieter, left to ring out.
+    if (st && st.spans.length && st.bpm && st.bpm <= SLOW_BPM) {
+      const last = st.spans[st.spans.length - 1]
+      const comp = events.filter((e) => (e.role === 'bass' || e.role === 'inner') && e.startBeat >= last.start - 1e-6)
+      const ref = comp.length ? comp.reduce((a, e) => a + e.gain, 0) / comp.length : 0.06
+      events = events.filter((e) => !comp.includes(e))
+      const ring = Math.max(4, last.end - last.start + 2)
+      const strings = last.midi.filter((m) => m != null)
+      events.push(gev('bass', strings[0], last.start, ring, ref * 1.1, 0.006, 0))
+      strings.slice(1).forEach((m, j) => events.push(gev('inner', m, last.start + 0.5, ring - 0.5, ref * (0.85 - j * 0.07), 0.01, j * 0.09)))
+    }
     // เปียโนเสียงทอง rule ② for a guitar (พี่เอม 7 ธ.ค. 2569: "คอร์ดมันตีกับเมโลดี้" · "ทำน้อยแต่ได้มากดีกว่า"):
     // a pianist moves the left hand down an octave; a guitarist simply doesn't pick the string that would
     // reach the tune. Any accompaniment note at, above, or a step under the tune sounding at that moment
@@ -273,19 +324,6 @@ export const guitar = {
       })
     }
     if (!st || !st.spans.length) return events
-    // a slow song ends softly (พี่เอม 7 ธ.ค. 2569: "ตอนจบให้นุ่มนวลกว่านี้ สำหรับเพลงช้า" · a fast song's ending
-    // was fine as it is): the last chord is not the running pattern but one bass note and one slow finger roll,
-    // quieter, left to ring out.
-    if (st.bpm && st.bpm <= SLOW_BPM) {
-      const last = st.spans[st.spans.length - 1]
-      const comp = events.filter((e) => (e.role === 'bass' || e.role === 'inner') && e.startBeat >= last.start - 1e-6)
-      const ref = comp.length ? comp.reduce((a, e) => a + e.gain, 0) / comp.length : 0.06
-      events = events.filter((e) => !comp.includes(e))
-      const ring = Math.max(4, last.end - last.start + 2)
-      const strings = last.midi.filter((m) => m != null)
-      events.push(gev('bass', strings[0], last.start, ring, ref * 1.1, 0.006, 0))
-      strings.slice(1).forEach((m, j) => events.push(gev('inner', m, last.start + 0.5, ring - 0.5, ref * (0.85 - j * 0.07), 0.01, j * 0.09)))
-    }
     const spanAt = (b) => st.spans.find((s) => s.start - 1e-6 <= b && b < s.end - 1e-6)
     const byString = new Map()
     for (const e of events) {

@@ -98,3 +98,20 @@ describe('a slow song ends softly', () => {
     expect(run(110).length).toBe(8)
   })
 })
+
+describe('เบสเดินไปหาคอร์ดถัดไป (walk)', () => {
+  const run = (chords, key = 67) => {
+    const st = guitar.prepare(chords.map((c) => ({ chord: c, beats: 4 })), { meta: { keyRoot: key } })
+    chords.forEach((c, i) => guitar.voicing({ chord: c, startBeat: i * 4, beats: 4, bass: 0, up: [] }, null, { state: st }))
+    const ev = chords.flatMap((c, i) => [{ role: 'bass', midi: st.spans[i].midi.find((m) => m != null), startBeat: i * 4, beats: 2, gain: 0.08, timeShift: 0 },
+      { role: 'bass', midi: 0, startBeat: i * 4 + 2, beats: 2, gain: 0.07, timeShift: 0 }])
+    return guitar.finalize(ev, st).filter((e) => e.role === 'bass').sort((a, b) => a.startBeat - b.startBeat)
+  }
+  it('G → C: the thumb walks G … A B → C on beats 3 and 4', () => {
+    const b = run(['G', 'C'])
+    expect(b.map((e) => [e.startBeat, e.midi])).toEqual([[0, 43], [2, 45], [3, 47], [4, 48], [6, 0]])
+  })
+  it('a step (C → Dm) or the same bass is left alone', () => {
+    expect(run(['C', 'Dm'], 60).map((e) => e.startBeat)).toEqual([0, 2, 4, 6])
+  })
+})
