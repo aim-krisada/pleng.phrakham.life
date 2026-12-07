@@ -172,6 +172,7 @@ export function arrange(notes, chordEvents = [], cfg = {}, meta = {}) {
   const dyn = cfg.dynamics || {}
 
   let events = []
+  let modState = null
   const voicedChords = [] // {startBeat,beats,up,bass} per chord — the chord tones ลูกรับส่ง draws on
   // pass the module only when the arranger is ON, so "ตรงโน้ต" (off) never adds an ornament — the
   // melody stays exactly as printed (§6c), and piano (no melodyGrace) is unchanged either way.
@@ -194,17 +195,22 @@ export function arrange(notes, chordEvents = [], cfg = {}, meta = {}) {
     let prevUp = null
     let list = chordEvents || []
     if (!plain && runs.some((r) => pulseOf(r.ts || meta.timeSignature))) list = cutAtCompoundChange(list, runs, meta.timeSignature)
+    // กีตาร์เสียงทอง — a module that holds real shapes (guitar) looks at the whole song once first (its capo)
+    if (on && mod.prepare) modState = mod.prepare(list, { cfg, meta })
     for (let i = 0; i < list.length; i++) {
       const evc = list[i]
       // OFF → the raw voice-led chord (full up[]), no module reduction; ON → the module's voicing.
-      let voiced = on ? mod.voicing(evc, prevUp, { cfg, meta }) : { bass: evc.bass, up: evc.up }
-      if (on) voiced = applyVoicing(voiced, cfg) // drop-2 / open per preset
+      let voiced = on ? mod.voicing(evc, prevUp, { cfg, meta, state: modState }) : { bass: evc.bass, up: evc.up }
+      // drop-2 / open per preset — a piano idea; a guitar shape is already how the hand holds it
+      if (on && !mod.ownShape) voiced = applyVoicing(voiced, cfg)
       prevUp = voiced.up
       voicedChords.push({ startBeat: evc.startBeat, beats: evc.beats, up: voiced.up, bass: voiced.bass })
       const useComp = inRefrain(evc.startBeat, meta.sections) ? refrainComp : comp
       // ใบ#96 — the bar this chord sits in: its melody's own meter, or the song's (off 0 = as before)
       const bar = barAt(evc.startBeat)
-      const ev = bar.off ? { ...evc, startBeat: evc.startBeat - bar.off } : evc
+      // a guitar shape decides its own lowest string (the patterns pluck chordEvent.bass)
+      const evs = on && mod.ownShape && voiced.bass != null ? { ...evc, bass: voiced.bass } : evc
+      const ev = bar.off ? { ...evs, startBeat: evs.startBeat - bar.off } : evs
       // ใบ#106 — bar.pulse: the grouping of a compound bar (null otherwise = the pattern's old code)
       const compEvts = back(bar.off, useComp(ev, voiced.up, bar.bpb, rng, cfg, bar.pulse))
       // sus → คลี่คลาย at a cadence chord (harmony-aware; uses melody already in `events` for the
@@ -254,8 +260,10 @@ export function arrange(notes, chordEvents = [], cfg = {}, meta = {}) {
     // plays. Checking before the stretch missed exactly the case พี่เปา singled out ("จังหวะที่ถูกทิ้ง").
     // Safe to sit here: refereeNoClash above only ever filters 'emb', and these two only ever touch
     // 'inner'/'bass', so neither pass can change the other's decisions.
-    if (cfg.leftHandCeiling !== false) leftHandCeiling(events, cfg)
-    if (cfg.leftHandNoUnison !== false) leftHandNoUnison(events, voicedChords, cfg)
+    // (พี่เปา's rules ② ③ are for a pianist's LEFT HAND; a guitar shape has its top strings above middle C
+    //  by nature — pushing them down an octave is what made the old guitar sound like a piano)
+    if (cfg.leftHandCeiling !== false && !mod.ownShape) leftHandCeiling(events, cfg)
+    if (cfg.leftHandNoUnison !== false && !mod.ownShape) leftHandNoUnison(events, voicedChords, cfg)
     // humanize: cfg.humanize === false turns BOTH nudges off (jitter 0) so the menu can A/B it.
     const humOff = cfg.humanize === false
     humanizeVel(events, rng, humOff ? 0 : (cfg.humanizeVel ?? mod.humanizeFeel.velJitter))
@@ -277,8 +285,10 @@ export function arrange(notes, chordEvents = [], cfg = {}, meta = {}) {
     // REFEREE §1 LEGATO (golden-piano) — close the "ฟันหลอ" seam in the LEFT hand: stretch each bass
     // note to connect into the next so ลากอุ้ม/ลากเชื่อม rings continuously. Last, after humanize has
     // locked the bass onset on-grid (dynamics.humanizeTime skips role 'bass'). Beat-space, pure.
-    legatoBass(events, cfg)
+    if (!mod.ownShape) legatoBass(events, cfg)
   }
+  // กีตาร์เสียงทอง — strings: a new note on a string stops the old one; a fretted note stops when the hand moves
+  if (on && mod.finalize) mod.finalize(events, modState)
 
   return events
 }
