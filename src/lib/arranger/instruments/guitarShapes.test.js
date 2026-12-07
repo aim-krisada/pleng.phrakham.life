@@ -1,0 +1,61 @@
+// กีตาร์เสียงทอง ขั้น 1 — the search must find, by itself, the shapes every guitarist already knows.
+// If these come out right from the rules alone (six strings, one hand, open strings ring), the chords
+// nobody wrote down here follow the same rules.
+import { describe, it, expect } from 'vitest'
+import { chordInfo, bestShape, chooseCapo, tab, OPEN } from './guitarShapes.js'
+import { guitar } from './guitar.js'
+
+const shape = (c, capo = 0) => tab(bestShape(chordInfo(c), capo).frets)
+
+describe('guitar shapes = the ones guitarists play', () => {
+  it.each([
+    ['G', '320003'], ['C', 'x32010'], ['D', 'xx0232'], ['Em', '022000'], ['Am', 'x02210'],
+    ['E', '022100'], ['A', 'x02220'], ['Dm', 'xx0231'], ['G7', '320001'], ['D7', 'xx0212'],
+    ['A7', 'x02020'], ['E7', '020100'], ['Am7', 'x02010'], ['Cmaj7', 'x32000'], ['F', '133211'],
+    ['B', 'x24442'], ['F#m', '244222'], ['Bm', 'x24432'], ['D/F#', '200232'], ['G/B', 'x20003'], ['C/G', '332010'],
+  ])('%s → %s', (c, t) => expect(shape(c)).toBe(t))
+
+  it('every chord sounds its own notes, lowest string = the bass the sheet names', () => {
+    for (const c of ['G', 'Em', 'D/F#', 'Bb', 'Eb', 'C#m', 'Ab', 'F7', 'Gm', 'Bm', 'Asus4']) {
+      const info = chordInfo(c)
+      const s = bestShape(info, 0)
+      const sounding = s.midi.filter((m) => m != null)
+      expect(sounding.length).toBeGreaterThanOrEqual(4)
+      expect(sounding[0] % 12).toBe(info.bass)
+      for (const m of sounding) expect(info.pcs).toContain(m % 12)
+      // one note per string, inside a guitar's range
+      s.frets.forEach((f, i) => { if (f >= 0) expect(s.midi[i]).toBe(OPEN[i] + f) })
+    }
+  })
+
+  it('a capo only when the key is awkward', () => {
+    expect(chooseCapo(['G', 'C', 'D7', 'Em', 'Am'])).toBe(0)
+    expect(chooseCapo(['D', 'G', 'A', 'Bm', 'Em', 'A7'])).toBe(0)
+    expect(chooseCapo(['F', 'Bb', 'C', 'Dm', 'Gm', 'C7'])).toBeGreaterThan(0)
+    expect(chooseCapo(['Eb', 'Ab', 'Bb', 'Cm', 'Fm', 'Bb7'])).toBeGreaterThan(0)
+  })
+
+  it('with a capo the chord still SOUNDS the written pitch classes', () => {
+    const capo = chooseCapo(['Eb', 'Ab', 'Bb'])
+    const s = bestShape(chordInfo('Eb'), capo)
+    expect(s.midi.filter((m) => m != null).every((m) => [3, 7, 10].includes(m % 12))).toBe(true)
+  })
+})
+
+describe('strings', () => {
+  it('a new note on a string stops the old one; a fretted note stops when the chord changes', () => {
+    const st = guitar.prepare([{ chord: 'C' }, { chord: 'G' }])
+    guitar.voicing({ chord: 'C', startBeat: 0, beats: 4, bass: 48, up: [] }, null, { state: st })
+    guitar.voicing({ chord: 'G', startBeat: 4, beats: 4, bass: 43, up: [] }, null, { state: st })
+    const ev = [
+      { role: 'bass', midi: 48, startBeat: 0, beats: 3 }, // C on string 5 (fretted) …
+      { role: 'bass', midi: 48, startBeat: 1, beats: 3 }, // … plucked again one beat later
+      { role: 'inner', midi: 52, startBeat: 2, beats: 6 }, // E3 on string 4 (fretted) rings past the change
+      { role: 'inner', midi: 55, startBeat: 2, beats: 6 }, // open G string — keeps ringing
+    ]
+    guitar.finalize(ev, st)
+    expect(ev[0].beats).toBeCloseTo(1.02)
+    expect(ev[2].beats).toBeLessThanOrEqual(2.05) // hand left the C shape at beat 4
+    expect(ev[3].beats).toBe(6)
+  })
+})

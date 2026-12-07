@@ -12,6 +12,8 @@
 // bass. Plain mode ("ตรงโน้ต") uses `sustained` = a full held block (bass+up) so note-check still
 // hears every printed chord tone.
 
+import { chordInfo, bestShape, chooseCapo } from './guitarShapes.js'
+
 // PerfEvent factory (same shape the scheduler consumes). role 'bass' for the low string, 'inner'
 // for the raked upper strings; both fire on the one selected instrument (the nylon sampler).
 function gev(role, midi, startBeat, beats, gain, attack, timeShift) {
@@ -54,10 +56,15 @@ function travis(chordEvent, up, bpb, rng, cfg) {
   const g = CHORD_G(cfg)
   const nb = Math.max(1, Math.round(chordEvent.beats))
   const out = []
+  // a real shape (6 strings): the thumb alternates the bass string with a string two higher (6↔4, 5↔4…),
+  // and i-m-a pick the top three strings. The old piano-style voicing fell back to root ↔ 5th.
+  const shaped = up.length >= 3
+  const alt = shaped ? (up.length >= 5 ? up[1] : up[0]) : chordEvent.bass + 7
+  const top = shaped ? up.slice(-3) : up
   for (let k = 0; k < nb; k++) {
-    const thumb = k % 2 === 0 ? chordEvent.bass : chordEvent.bass + 7 // root ↔ 5th
+    const thumb = k % 2 === 0 ? chordEvent.bass : alt
     out.push(gev('bass', thumb, chordEvent.startBeat + k, 2.0, g * 1.5, 0.006, 0))
-    const ima = [up[0], up[1] ?? up[0], up[2] ?? up[1] ?? up[0]].filter((m) => m != null)
+    const ima = [top[0], top[1] ?? top[0], top[2] ?? top[1] ?? top[0]].filter((m) => m != null)
     ima.forEach((m, j) => out.push(gev('inner', m, chordEvent.startBeat + k + 0.25 + j * 0.22, 1.5, g * 0.9, 0.006, 0)))
   }
   return out
@@ -96,10 +103,45 @@ export const guitar = {
   id: 'nylon',
   role: 'both',
   register: { lo: 40, hi: 76 }, // guitar sounding range (E2–E5)
-  // Nylon uses the core voice-leading (nearest-octave upper voices); the strum/pick patterns break
-  // it into raked strings, so a strict fret-shape voicing isn't needed for the solo lead.
-  voicing(chordEvent) {
-    return { bass: chordEvent.bass, up: chordEvent.up }
+  // กีตาร์เสียงทอง ขั้น 1 (7 ธ.ค. 2569): the chord as a guitarist's hand holds it (guitarShapes.js) — six
+  // strings, one note each, open strings ringing — not the keyboard voicing the core builds.
+  ownShape: true,
+  prepare(list) {
+    return { capo: chooseCapo(list.map((e) => e.chord).filter(Boolean)), prev: null, spans: [] }
+  },
+  voicing(chordEvent, prevUp, ctx) {
+    const st = ctx && ctx.state
+    const shape = st ? bestShape(chordInfo(chordEvent.chord), st.capo, st.prev) : null
+    if (!shape) return { bass: chordEvent.bass, up: chordEvent.up }
+    st.prev = shape.midi
+    st.spans.push({ start: chordEvent.startBeat, end: chordEvent.startBeat + chordEvent.beats, midi: shape.midi, frets: shape.frets })
+    const sounding = shape.midi.filter((m) => m != null)
+    return { bass: sounding[0], up: sounding.slice(1), frets: shape.frets }
+  },
+  // a string rings until it is plucked again; a fretted note also stops when the hand leaves the shape
+  // (the chord changes) — an open string keeps ringing through the change, as on a real guitar.
+  finalize(events, st) {
+    if (!st || !st.spans.length) return events
+    const spanAt = (b) => st.spans.find((s) => s.start - 1e-6 <= b && b < s.end - 1e-6)
+    const byString = new Map()
+    for (const e of events) {
+      if (e.role !== 'bass' && e.role !== 'inner') continue
+      const sp = spanAt(e.startBeat)
+      if (!sp) continue
+      const s = sp.midi.indexOf(e.midi)
+      if (s < 0) continue
+      if (sp.frets[s] > 0) e.beats = Math.min(e.beats, sp.end - e.startBeat + 0.05)
+      if (!byString.has(s)) byString.set(s, [])
+      byString.get(s).push(e)
+    }
+    for (const list of byString.values()) {
+      list.sort((a, b) => a.startBeat - b.startBeat)
+      for (let i = 0; i + 1 < list.length; i++) {
+        const gap = list[i + 1].startBeat - list[i].startBeat
+        if (gap > 0 && list[i].beats > gap) list[i].beats = gap + 0.02
+      }
+    }
+    return events
   },
   patterns: { strum, travis, rasgueado, sustained: guitarBlock },
   defaultPattern: 'strum',
