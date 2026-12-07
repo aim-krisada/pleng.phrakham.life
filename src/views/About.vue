@@ -71,7 +71,7 @@ const choiceText = computed(() =>
         </p>
         <p class="muted">
           ในโปรแกรมยังมีไฟล์เสียงเครื่องดนตรีอื่นที่เตรียมไว้ แต่ยังไม่เปิดใช้:
-          กีตาร์ FreePats Spanish Classical (CC0) · เชลโล Bigcat cello (CC0) ·
+          กีตาร์ Meta Nylon Guitar (CC0) · เชลโล Bigcat cello (CC0) ·
           ไวโอลิน VSCO-2-CE Solo Violin (CC0) ·
           FluidR3_GM soundfont © Frank Wen (Creative Commons Attribution 3.0)
         </p>
