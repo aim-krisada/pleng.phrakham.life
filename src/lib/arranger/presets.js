@@ -55,7 +55,7 @@ export const PRESETS = {
       pattern: 'arpeggio', bass: 'pedal', voicing: 'drop2',
       embellish: ['sparkle', 'gapFill', 'chromaticApproach'], // ประกาย + หยอดโน้ต + คั่นโครมาติก
       susCadence: true, // แขวนคอร์ดก่อนลง
-      refrainPattern: 'arpeggioDense', // ท่อนรับยังแตกคอร์ดถี่ขึ้นให้เด่น (ป้าย รับ/***)
+      refrainPattern: 'drive', // ท่อนรับเป็นจังหวะ: คู่โน้ตตกจังหวะ 2 กับ 4 · ทุกห้องที่ 4 กรีดค้าง (พี่เปา 7 ธ.ค. 2569) · เดิม arpeggioDense
       reverb: 'room', pan: true, bpm: 72,
       dynamics: { accent: true, contour: true, rubato: true, section: false },
     },

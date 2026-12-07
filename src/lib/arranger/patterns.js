@@ -92,6 +92,44 @@ export function arpeggioDense(chordEvent, up, bpb, rng, cfg, meter) {
   return out
 }
 
+// drive — ท่อนรับแบบมีจังหวะ (พี่เปา 7 ธ.ค. 2569 ผ่านพี่เอม: "ท่อนรับต้องแก้ ให้เป็นจังหวะ · เปียโนก็เป็น
+// ปัญหานี้เหมือนกัน"). The guitar's hymnDrive, which พี่เปา said is better, played by a left hand: eighth
+// notes, two notes together on the back-beats (2 and 4 — that is what makes it feel like a beat), single
+// soft notes in between. Every 4th bar the hand lets go: one slow roll left to ring, so the phrase breathes
+// and the next 4 bars start fresh. arpeggioDense ran the same eighths at one level — busy, but no beat.
+// Compound bars (6/8 …) and odd bars keep arpeggioDense.
+export function drive(chordEvent, up, bpb, rng, cfg, meter) {
+  if (!up.length) return []
+  if (meter || (bpb !== 3 && bpb !== 4) || up.length < 2) return arpeggioDense(chordEvent, up, bpb, rng, cfg, meter)
+  const g = G(cfg)
+  const lo = up[0]
+  const hi = up[up.length - 1]
+  const mid = up.length >= 3 ? up[up.length - 2] : lo
+  // per eighth of the bar: which notes, how strong
+  const PAT = bpb === 4
+    ? [[[lo], 0.9], [[mid], 0.62], [[mid, hi], 1.0], [[mid], 0.62], [[lo], 0.82], [[mid], 0.62], [[mid, hi], 1.0], [[mid], 0.62]]
+    : [[[lo], 0.9], [[mid], 0.62], [[mid, hi], 1.0], [[mid], 0.62], [[mid, hi], 0.95], [[mid], 0.62]]
+  const end = chordEvent.startBeat + chordEvent.beats
+  const out = []
+  for (let at = chordEvent.startBeat; at < end - 1e-6; at += 0.5) {
+    const inBar = (((at % bpb) + bpb) % bpb)
+    const barNo = Math.floor((at + 1e-6) / bpb)
+    if (barNo % 4 === 3) {
+      // the 4th bar: one roll where the bar (or the chord) begins, ringing to the bar line
+      if (inBar < 1e-6 || at === chordEvent.startBeat) {
+        const ring = Math.min(bpb - inBar, end - at)
+        up.forEach((m, k) => out.push(ev(m, at, ring, g * 0.95, 0.02, 0.75, { timeShift: k * 0.06 })))
+      }
+      continue
+    }
+    const step = PAT[Math.round(inBar * 2)]
+    if (!step) continue
+    const [notes, k] = step
+    for (const m of notes) out.push(ev(m, at, Math.min(0.6, end - at), g * k, 0.02, null))
+  }
+  return out
+}
+
 // flowing — a LEGATO broken chord for "เพราะ · ลื่น · ไม่กระแทกเป็นจังหวะ" (P'Aim 14 ก.ค.: the plain
 // arpeggio "เหมือนลงคอร์ดเป็นจังหวะ · ไม่เข้ากับ melody" — a per-beat pulse fights a freely-sung tune).
 // Instead of re-striking every beat, it gently ROLLS the chord tones low→high at the chord's start and
@@ -220,4 +258,4 @@ export function fingerpick(chordEvent, up, bpb, rng, cfg, meter) {
   return out
 }
 
-export const COMP_PATTERNS = { sustained, arpeggio, arpeggioDense, flowing, harpRoll, stringPad, waltz, alberti, fingerpick }
+export const COMP_PATTERNS = { sustained, arpeggio, arpeggioDense, drive, flowing, harpRoll, stringPad, waltz, alberti, fingerpick }

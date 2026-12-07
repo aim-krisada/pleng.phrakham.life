@@ -9,7 +9,7 @@ import { arrange } from './index.js'
 import { mulberry32, seedFor } from './rng.js'
 import { drop2, open } from './voicing.js'
 import { root, pedal, walking, pedalWalk } from './bass.js'
-import { sustained, arpeggio, arpeggioDense, harpRoll, waltz, alberti } from './patterns.js'
+import { sustained, arpeggio, arpeggioDense, drive, harpRoll, waltz, alberti } from './patterns.js'
 import { embellishChord } from './embellish.js'
 import { rubato, easeUnderHold } from './dynamics.js'
 import { answerFills, applySusCadence } from './fills.js'
@@ -433,6 +433,31 @@ describe('arpeggioDense pattern (§4)', () => {
     const hits = arpeggioDense({ startBeat: 0, beats: 2 }, [60, 64, 67], 4, () => 0, {})
     expect(hits.length).toBe(4)
     expect(hits.every((h) => h.role === 'inner')).toBe(true)
+  })
+})
+
+describe('drive — ท่อนรับเปียโนเป็นจังหวะ (พี่เปา 7 ธ.ค. 2569)', () => {
+  const up = [55, 60, 64]
+  it('4/4: two notes together on beats 2 and 4, the loudest hits; soft single notes between', () => {
+    const h = drive({ startBeat: 0, beats: 4 }, up, 4, () => 0, {})
+    const at = (b) => h.filter((e) => e.startBeat === b)
+    expect(at(1).map((e) => e.midi)).toEqual([60, 64])
+    expect(at(3).map((e) => e.midi)).toEqual([60, 64])
+    expect(at(0.5).length).toBe(1)
+    expect(Math.max(...h.map((e) => e.gain))).toBe(at(1)[0].gain)
+    expect(at(0.5)[0].gain).toBeLessThan(at(0)[0].gain)
+  })
+  it('every 4th bar: one roll that rings, nothing else', () => {
+    const h = drive({ startBeat: 12, beats: 4 }, up, 4, () => 0, {})
+    expect(h.map((e) => e.startBeat)).toEqual([12, 12, 12])
+    expect(h.map((e) => e.timeShift)).toEqual([0, 0.06, 0.12])
+    expect(h[0].beats).toBe(4)
+  })
+  it('3/4 gets its own bar; 6/8 keeps arpeggioDense', () => {
+    const h = drive({ startBeat: 0, beats: 3 }, up, 3, () => 0, {})
+    expect(h.filter((e) => e.startBeat === 1 || e.startBeat === 2).length).toBe(4)
+    const meter = { pulseBeats: 1.5 }
+    expect(drive({ startBeat: 0, beats: 3 }, up, 3, () => 0, {}, meter)).toEqual(arpeggioDense({ startBeat: 0, beats: 3 }, up, 3, () => 0, {}, meter))
   })
 })
 
