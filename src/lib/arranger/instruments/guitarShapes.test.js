@@ -61,3 +61,19 @@ describe('strings', () => {
     expect(ev[3].beats).toBe(6)
   })
 })
+
+describe('the tune stays clear (เปียโนเสียงทอง rule ②, guitar way)', () => {
+  it('a string at, above, or a step under the sounding tune note is not picked', () => {
+    const ev = [
+      { role: 'melody', midi: 64, startBeat: 0, beats: 2 },
+      { role: 'inner', midi: 67, startBeat: 0, beats: 1 }, // above the tune → out
+      { role: 'inner', midi: 64, startBeat: 1, beats: 1 }, // same pitch → out
+      { role: 'inner', midi: 62, startBeat: 1, beats: 1 }, // a step under → out
+      { role: 'inner', midi: 60, startBeat: 1, beats: 1 }, // a third under → stays
+      { role: 'bass', midi: 48, startBeat: 0, beats: 2 }, // bass → stays
+      { role: 'inner', midi: 71, startBeat: 3, beats: 1 }, // no tune sounding → stays
+    ]
+    const out = guitar.finalize(ev, null)
+    expect(out.filter((e) => e.role !== 'melody').map((e) => e.midi)).toEqual([60, 48, 71])
+  })
+})
