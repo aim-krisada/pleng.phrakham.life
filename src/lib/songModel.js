@@ -201,6 +201,41 @@ export function plainLangTokens(tokens) {
 
 // ---------- ใบ v1#158 — ตรวจแล้ว is per language ----------
 // Is a non-Thai language ตรวจแล้ว? Thai is the song's own `verified` and is not asked here.
+// A song's title in another language (ใบ v3/pleng#190, พี่เอม 7 ธ.ค. 2569): English has its own column
+// (title_en); every other language lives in content.titles — { zh: '…' }, set by db/025. Chinese books have
+// no separate titles, so the Chinese one is the song's first Chinese line. '' when there is none.
+export function altTitle(song, lang) {
+  if (!song) return ''
+  if (lang === 'en') return String(song.title_en || '').trim()
+  const t = song.content && song.content.titles
+  return t && typeof t === 'object' && typeof t[lang] === 'string' ? t[lang].trim() : ''
+}
+// Every title of a song other than Thai, in button order (English first): [{ lang, title }]
+export function altTitles(song) {
+  const out = []
+  const en = altTitle(song, 'en')
+  if (en) out.push({ lang: 'en', title: en })
+  const t = song && song.content && song.content.titles
+  if (t && typeof t === 'object') {
+    for (const l of Object.keys(t).sort()) {
+      if (l === 'en' || l === 'th') continue
+      const v = altTitle(song, l)
+      if (v) out.push({ lang: l, title: v })
+    }
+  }
+  return out
+}
+
+// The head of a song page / paper follows the language buttons (ใบ v3/pleng#190): Thai shown ⇒ the Thai
+// title, with the other shown languages' titles under it · Thai hidden ⇒ the first shown language's title,
+// the rest under it. → { main: '' (= keep the Thai title) | title, sub: '' | 'a · b' }
+export function headTitles(song, shown) {
+  const langs = Array.isArray(shown) ? shown : []
+  const alts = langs.filter((l) => l !== 'th').map((l) => altTitle(song, l)).filter(Boolean)
+  if (langs.includes('th') || !alts.length) return { main: '', sub: langs.includes('th') ? alts.join(' · ') : '' }
+  return { main: alts[0], sub: alts.slice(1).join(' · ') }
+}
+
 export function langApproved(content, lang) {
   const lv = content && content.langVerified
   return !!(lv && typeof lv === 'object' && lv[lang] === true)
@@ -229,7 +264,16 @@ export function readerContent(content, team) {
     const { lyrics, ...rest } = row
     arr[i] = Object.keys(keep).length ? { ...rest, lyrics: keep } : rest
   })
-  return arr ? { ...content, arrangement: arr } : content
+  let out = arr ? { ...content, arrangement: arr } : content
+  const t = content.titles
+  if (t && typeof t === 'object') {
+    const keepT = Object.fromEntries(Object.entries(t).filter(([l]) => langApproved(content, l)))
+    if (Object.keys(keepT).length !== Object.keys(t).length) {
+      const { titles, ...rest } = out
+      out = Object.keys(keepT).length ? { ...rest, titles: keepT } : rest
+    }
+  }
+  return out
 }
 
 // The small mark on a language button: "ยังไม่ได้ตรวจ" when a non-Thai language is not ตรวจแล้ว.

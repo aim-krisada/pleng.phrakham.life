@@ -248,6 +248,13 @@ export function bookRefsText(book_refs) {
   return out.join(' ')
 }
 
+// The titles kept in content.titles ({ zh: '…' }, db/025) — searched and ranked like the Thai title.
+function altTitleList(song) {
+  const t = song && song.content && song.content.titles
+  return t && typeof t === 'object' ? Object.values(t).filter((v) => typeof v === 'string' && v.trim()) : []
+}
+function altTitleText(song) { return altTitleList(song).join(' ') }
+
 // Built once per song object and kept (พี่เปา 7 ธ.ค. 2569 "เว็บช้า"): every letter typed in ค้นหา used to
 // rebuild the text of all ~1,000 songs. A changed song arrives as a new object, so it is never stale.
 const hayCache = new WeakMap()
@@ -265,6 +272,7 @@ function buildHaystack(song) {
       String(song.number ?? ''),
       song.title_th,
       song.title_en ?? '',
+      altTitleText(song), // ใบ v3/pleng#190 — the Chinese title (content.titles.zh) finds the song too
       lyricSetsText(song.content ?? {}),
       song.content?.key ?? '',
       lyricsText(song.content ?? {}),
@@ -352,6 +360,7 @@ export function scoreSong(song, query) {
     // that the tabs no longer display those names: what a church calls the words it sings
     // does not stop being this song's title just because the screen shows a number.
     const titles = [normalize(song.title_th ?? ''), normalize(song.title_en ?? '')]
+      .concat(altTitleList(song).map(normalize))
       .concat(lyricSetNames(song.content ?? {}).map(normalize))
     if (titles.some((t) => t && t.startsWith(q))) return -2
     if (titles.some((t) => t && t.includes(q))) return -1

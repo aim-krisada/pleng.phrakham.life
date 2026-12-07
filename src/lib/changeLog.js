@@ -47,7 +47,7 @@ export function partsOf(row) {
   const melody = {}
   const words = {}
   for (const k of Object.keys(c).sort()) {
-    if (k === 'footnote' || k === 'langVerified') continue
+    if (k === 'footnote' || k === 'langVerified' || k === 'titles') continue // titles: ชื่อภาษาอื่น (ใบ #190)
     if (MELODY_KEYS.includes(k)) melody[k] = c[k]
     // a word's note (ใบ #178) is a หมายเหตุ, and English / 中文 words are เนื้อภาษาอื่น
     else if (k === 'arrangement') words[k] = (Array.isArray(c[k]) ? c[k] : []).map(thaiRow)
@@ -59,7 +59,7 @@ export function partsOf(row) {
     title: JSON.stringify([r.number ?? null, r.title_th ?? null]),
     melody: JSON.stringify(melody),
     words: JSON.stringify(words),
-    langs: JSON.stringify([r.title_en || null, c.langVerified ?? null, rowsOf.map(altLyrics)]),
+    langs: JSON.stringify([r.title_en || null, c.langVerified ?? null, rowsOf.map(altLyrics), c.titles ?? null]),
     notes: JSON.stringify([c.footnote || '', wordNotes]),
     info: JSON.stringify([r.category ?? null, r.theme ?? null, r.book_refs ?? null, r.scripture ?? null]),
   }
@@ -178,6 +178,14 @@ export function changeDetails(before, after) {
   for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
     if (['stanzas', 'arrangement', 'key', 'timeSignature', 'bpm', 'footnote', 'lines'].includes(k)) continue
     if (k === 'langVerified') { if (!same(a[k], b[k])) out.push('เปลี่ยนป้ายตรวจภาษาแล้ว'); continue }
+    if (k === 'titles') { // ใบ v3/pleng#190 — the Chinese title (content.titles.zh)
+      const ta = (a.titles && typeof a.titles === 'object') ? a.titles : {}
+      const tb = (b.titles && typeof b.titles === 'object') ? b.titles : {}
+      for (const l of new Set([...Object.keys(ta), ...Object.keys(tb)])) {
+        if ((ta[l] || '') !== (tb[l] || '')) out.push(`ชื่อ${LANG_NAME[l] || l}: ${quote(ta[l])} → ${quote(tb[l])}`)
+      }
+      continue
+    }
     if (!same(a[k], b[k])) out.push(`แก้ส่วน ${k} ของเพลง`)
   }
   if ((a.footnote || '') !== (b.footnote || '')) {

@@ -5,7 +5,7 @@ import { supabase } from '../supabase.js'
 import { fetchCatalog, peekCatalog } from '../lib/catalogSource.js'
 import { SAMPLE_SONGS } from '../data/sample-songs.js'
 import { filterSongs, searchSnippet, normalize } from '../lib/songSearch.js'
-import { lyricSetName } from '../lib/songModel.js'
+import { lyricSetName, altTitles } from '../lib/songModel.js'
 import { songRefLabels } from '../lib/bookCodes.js'
 import {
   orderedBooks,
@@ -744,7 +744,8 @@ onMounted(async () => {
               <span class="key-chip">Key {{ s.content.key }}</span>
             </span>
           </div>
-          <div v-if="s.title_en" class="muted">{{ s.title_en }}</div>
+          <!-- ใบ v3/pleng#190 — the English and Chinese titles under the Thai one -->
+          <div v-for="t in altTitles(s)" :key="t.lang" class="muted" :lang="t.lang === 'zh' ? 'zh-Hant' : t.lang">{{ t.title }}</div>
           <!-- 717 — the plain "this song has N sets" line, and the sharper "your words are in
                set N" label. Only one of them ever shows: the label already implies the song has
                more than one set, so printing the count beside it is noise. -->

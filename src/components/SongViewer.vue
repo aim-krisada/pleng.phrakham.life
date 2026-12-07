@@ -15,7 +15,7 @@ import {
   effectiveOrder, buildPlayNotes, clampTempo,
 } from '../lib/midi.js'
 import { isSampledInstrument } from '../lib/sampler.js'
-import { resolveContent, resolvePlayOrder, lyricSetName, inLyricSet, songLangs, shownLangs, langMarks } from '../lib/songModel.js'
+import { resolveContent, resolvePlayOrder, lyricSetName, inLyricSet, songLangs, shownLangs, langMarks, headTitles } from '../lib/songModel.js'
 import { downloadSong } from '../lib/jsonIO.js'
 import { currentSong, readingFontScale, soundMode, setSoundMode, playStyle, setPlayStyle, styleAuto,
   sparkleLevel, setSparkleLevel, arrangeOverrides, setArrangeOverride, resetArrangeOverrides,
@@ -295,15 +295,14 @@ const printTitle = computed(() => {
 })
 // ใบ v3/pleng#190 — the title follows the language buttons: English only ⇒ the English title; Thai and
 // English ⇒ the Thai title with the English one under it. No English title stored ⇒ the Thai one, as before.
-const titleEn = computed(() => (props.song?.title_en || '').trim())
-const showsEn = computed(() => !!titleEn.value && sheetLangs.value.includes('en'))
-const showsTh = computed(() => sheetLangs.value.includes('th'))
+// ใบ v3/pleng#190 — Chinese too (content.titles.zh): the same rule for every language (songModel.headTitles)
+const heads = computed(() => headTitles(props.song, sheetLangs.value))
 const headTitle = computed(() => {
-  if (!showsEn.value || showsTh.value) return printTitle.value
+  if (!heads.value.main) return printTitle.value
   const s = props.song
-  return (s?.number != null ? s.number + '. ' : '') + titleEn.value
+  return (s?.number != null ? s.number + '. ' : '') + heads.value.main
 })
-const headSubtitle = computed(() => (showsEn.value && showsTh.value ? titleEn.value : ''))
+const headSubtitle = computed(() => heads.value.sub)
 // ใบ v3/pleng#144 — the page opens with the song's full title and its head (คีย์ · จังหวะ · อ้างอิง), the
 // SAME head แผ่นเพลง shows (SongHead + lib/songHead.js), so the top bar no longer has to carry the name.
 // The key follows the key chosen on the bar (displayKey). อ้างอิง replaced B053's "แหล่งเพลง:" caption —
