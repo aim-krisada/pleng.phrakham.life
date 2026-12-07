@@ -72,3 +72,26 @@ describe('offlineSongs', () => {
     expect(savedDateLabel(Date.UTC(2026, 9, 23, 5))).toMatch(/ต\.ค\./)
   })
 })
+
+// พี่เปา 7 ธ.ค. 2569 "เว็บช้า" — the same list is not written again, and a read comes from memory
+describe('memory copy', () => {
+  it('saving the same list twice writes once', async () => {
+    let puts = 0
+    const st = new Map()
+    _setBackend({ get: async (k) => st.get(k), put: async (k, v) => { puts++; st.set(k, v) } })
+    const rows = [{ id: 1, verified: true }]
+    await saveCatalog(rows)
+    await saveCatalog(rows)
+    expect(puts).toBe(1)
+    await saveCatalog([{ id: 2, verified: true }])
+    expect(puts).toBe(2)
+  })
+  it('a read after a save does not touch storage', async () => {
+    let gets = 0
+    _setBackend({ get: async () => { gets++; return undefined }, put: async () => {} })
+    await saveCatalog([{ id: 1, verified: true }])
+    expect((await readCatalog()).rows).toHaveLength(1)
+    expect(gets).toBe(0)
+  })
+})
+

@@ -11,13 +11,14 @@ import Guide from './Guide.vue'
 const stubs = { NoteRow: true, Icon: true, RouterLink: { props: ['to'], template: '<a :href="to"><slot /></a>' } }
 
 describe('router — /notation', () => {
-  it('resolves /notation to the NotationStandard page', () => {
+  // pages other than home load on first open (พี่เปา 7 ธ.ค. 2569 "เว็บช้า"), so the route holds a loader
+  it('resolves /notation to the NotationStandard page', async () => {
     const r = router.resolve('/notation')
     expect(r.matched.length).toBeGreaterThan(0)
-    expect(r.matched[0].components.default).toBe(NotationStandard)
+    expect((await r.matched[0].components.default()).default).toBe(NotationStandard)
   })
-  it('still resolves /guide', () => {
-    expect(router.resolve('/guide').matched[0].components.default).toBe(Guide)
+  it('still resolves /guide', async () => {
+    expect((await router.resolve('/guide').matched[0].components.default()).default).toBe(Guide)
   })
 })
 

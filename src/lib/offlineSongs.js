@@ -48,8 +48,9 @@ function idbBackend() {
 }
 
 let backend = idbBackend()
+let mem = null // { given, value: { at, rows } } — see saveCatalog
 // tests only — jsdom has no IndexedDB
-export function _setBackend(b) { backend = b }
+export function _setBackend(b) { backend = b; mem = null }
 
 // When the page is showing the saved copy because the database could not be reached: the time
 // that copy was saved (ms). 0 = the page is showing live data. Pages read it for their notice.
@@ -63,7 +64,9 @@ export function isNetworkFailure(res) {
 }
 
 export function publicRows(rows) {
-  return (Array.isArray(rows) ? rows : []).filter((r) => r && r.verified && !r.deleted_at)
+  const all = Array.isArray(rows) ? rows : []
+  const keep = all.filter((r) => r && r.verified && !r.deleted_at)
+  return keep.length === all.length ? all : keep // nothing dropped ⇒ the same array (pages compare it)
 }
 
 // The last save's outcome, for the home page's "พร้อมใช้แบบไม่มีเน็ต" line (lib/offlineReady.js,
@@ -71,12 +74,18 @@ export function publicRows(rows) {
 export const catalogSavedAt = ref(0)
 export const catalogSaveFailed = ref(false)
 
+// The copy saved or read last, kept in memory too — พี่เปา 7 ธ.ค. 2569 "เว็บช้า": every song opened and
+// every back to the home page wrote and read the whole 7.8 MB copy again, even when nothing changed.
+export function _forgetMemory() { mem = null }
+
 export async function saveCatalog(rows) {
+  if (mem && mem.given === rows && !catalogSaveFailed.value) return true // the same list, already saved
   const keep = publicRows(rows)
   if (!keep.length) return false
   try {
     const at = Date.now()
     await backend.put(KEY, { at, rows: keep })
+    mem = { given: rows, value: { at, rows: keep } }
     catalogSaveFailed.value = false
     catalogSavedAt.value = at
     return true
@@ -87,9 +96,14 @@ export async function saveCatalog(rows) {
 }
 
 export async function readCatalog() {
+  if (mem) return mem.value
   try {
     const v = await backend.get(KEY)
-    return v && Array.isArray(v.rows) && v.rows.length ? v : null
+    if (v && Array.isArray(v.rows) && v.rows.length) {
+      mem = { given: null, value: v }
+      return v
+    }
+    return null
   } catch { return null }
 }
 
