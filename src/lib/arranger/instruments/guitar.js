@@ -43,8 +43,10 @@ function strum(chordEvent, up, bpb, rng, cfg) {
     const bp = (((chordEvent.startBeat + p) % bpb) + bpb) % bpb
     const key = Object.keys(PAT).find((k) => Math.abs(+k - bp) < 0.01)
     if (!key) continue
-    if (PAT[key] === 'D') rake(full, chordEvent.startBeat + p, 0.026, g * 1.6, +1, out) // down: fuller, +bass
-    else rake(up, chordEvent.startBeat + p, 0.020, g * 1.0, -1, out) // up: lighter, no bass
+    // พี่เอม 7 ธ.ค. 2569 (ฟังกีตาร์ของ hymnal.net): "เสียงตีคอร์ดไม่ได้ดังมาก" · พี่เปา: คลิปตีคอร์ด "ไม่เพราะ" —
+    // a church strum sits UNDER the singing: downstrokes softer, upstrokes only brush the top 3 strings
+    if (PAT[key] === 'D') rake(full, chordEvent.startBeat + p, 0.03, g * 0.95, +1, out) // down: +bass
+    else rake(up.slice(-3), chordEvent.startBeat + p, 0.022, g * 0.5, -1, out) // up: a light brush
   }
   return out
 }
