@@ -756,7 +756,7 @@ function printSheet() {
         </div>
       </div>
       <!-- ใบ v1#158 — ไทย · English · 中文 (only for a song with words in more than one language) -->
-      <LangToggle :has="sheetLangList" :marks="sheetLangMarks" :zh-trad="zhTrad" />
+      <LangToggle :has="sheetLangList" :marks="sheetLangMarks" :zh-trad="zhTrad" center />
       <div class="pv-body">
         <!-- the paper: A4 to scale on screen; on paper the same rules as ever (print pins the sheet to 1rem) -->
         <div ref="frameEl" class="pv-frame">
