@@ -92,7 +92,7 @@ export async function renderSongToBuffer(content, { bpm, transpose = 0, sampleRa
     const sections = resolveSections(playable, notes)
     const module = arrangeCfg.module || moduleForInstrument(instrument)
     const perf = arrange(notes, chordEvents, { arranger: true, voices, chordGain, ...arrangeCfg, module },
-      { songId, pass: 0, timeSignature: playable.timeSignature, keyRoot: KEY_MIDI[playable.key] ?? 60, sections })
+      { songId, pass: 0, timeSignature: playable.timeSignature, keyRoot: KEY_MIDI[playable.key] ?? 60, sections, bpm: useBpm })
     // buffer length from the ACTUAL performance end (rubato lengthens the last note, legato extends
     // the bass, an embellishment can sit in the final gap) — never clip the tail.
     let endBeat = notes.reduce((s, n) => s + n.beats, 0)

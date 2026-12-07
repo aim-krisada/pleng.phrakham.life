@@ -888,7 +888,7 @@ export async function playSong(content, { bpm = 80, loop = false, onProgress, on
     // ~400 unlabelled songs — so `sections` is never empty and rubato breathes per phrase, not just
     // at the song's final note.
     const sections = resolveSections(content, notes)
-    const perf = arrange(notes, chordEvents, { arranger, voices, chordGain, ...arrangeCfg, module }, { songId, pass, timeSignature: content.timeSignature, keyRoot: KEY_MIDI[content.key] ?? 60, sections })
+    const perf = arrange(notes, chordEvents, { arranger, voices, chordGain, ...arrangeCfg, module }, { songId, pass, timeSignature: content.timeSignature, keyRoot: KEY_MIDI[content.key] ?? 60, sections, bpm })
     for (const e of perf) {
       const isMel = e.role === 'melody'
       // onset = grid time + humanize shift; sound stops slightly early so repeated notes articulate

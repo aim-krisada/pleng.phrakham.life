@@ -15,6 +15,7 @@ import { parseChord, chordToIntervals } from '../../chords.js'
 export const OPEN = [40, 45, 50, 55, 59, 64] // E2 A2 D3 G3 B3 E4 — low string first
 const SPAN = 3 // highest fretted − lowest fretted ≤ 3 (four frets under one hand)
 const MAX_POS = 9 // search hand positions up to the 9th fret
+const CAPO_MARGIN = 1.0
 
 // chord symbol → { root, pcs (all chord pitch classes), need (must sound), bass (lowest pitch class) }
 export function chordInfo(symbol) {
@@ -126,21 +127,35 @@ export function bestShape(info, capo = 0, prev = null) {
 
 // the capo for a whole song: the one whose chords are easiest to hold (a little penalty per fret of capo,
 // so a song that is fine open stays open). Returns 0..7.
+// `symbols` may repeat, or carry how long each chord lasts ({ chord, beats }): a chord the song lives on
+// weighs more than one that passes by — เล่มใหญ่ 758 (C) got capo 3 because one Gm and one D9 counted as
+// much as C, F and G.
 export function chooseCapo(symbols) {
-  const infos = [...new Set(symbols)].map(chordInfo).filter(Boolean)
-  if (!infos.length) return 0
+  const weight = new Map()
+  for (const x of symbols) {
+    const name = typeof x === 'string' ? x : x && x.chord
+    if (!name) continue
+    weight.set(name, (weight.get(name) || 0) + (typeof x === 'string' ? 1 : Math.max(0.25, x.beats || 1)))
+  }
+  const list = [...weight].map(([name, w]) => ({ info: chordInfo(name), w })).filter((x) => x.info)
+  if (!list.length) return 0
+  const mean = list.reduce((a, x) => a + x.w, 0) / list.length
   let best = 0
   let bestC = Infinity
+  let open = Infinity
   for (let capo = 0; capo <= 7; capo++) {
     // a capo high up the neck makes the guitar thin and bright — church guitarists rarely go past 5
     let c = capo * 0.5 + capo * capo * 0.15
-    for (const info of infos) {
-      const s = shapesFor(info, capo)[0]
-      c += s ? s.cost : 8
+    for (const { info, w } of list) {
+      const sh = shapesFor(info, capo)[0]
+      c += (sh ? sh.cost : 8) * (w / mean)
     }
+    if (capo === 0) open = c
     if (c < bestC - 1e-9) { bestC = c; best = capo }
   }
-  return best
+  // no capo unless a capo makes the song CLEARLY easier (a C song with one Gm stays open; an E song full of
+  // barre chords C#m F#m G#m takes capo 2)
+  return open - bestC < CAPO_MARGIN ? 0 : best
 }
 
 // shape as a tab string, low string first — for tests and logs ("320003", "x32010")
