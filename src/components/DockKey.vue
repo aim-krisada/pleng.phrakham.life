@@ -83,6 +83,19 @@ function loadPins() {
   return []
 }
 const pins = ref(loadPins())
+// An item marked `pinByDefault` starts on the bar — once per device: after that the person's own
+// pin / un-pin wins (พี่เอม 7 ธ.ค. 2569: วนซ้ำ is used often, so it should not hide under ⚙).
+const LS_SEEN = computed(() => `pleng.dockkey.${props.storeKey}.defaultPinned`)
+function pinDefaultsOnce() {
+  let seen = []
+  try { seen = JSON.parse(localStorage.getItem(LS_SEEN.value) || '[]') } catch { /* bad storage */ }
+  if (!Array.isArray(seen)) seen = []
+  const fresh = props.items.filter((i) => i.pinByDefault && !seen.includes(i.id))
+  if (!fresh.length) return
+  for (const i of fresh) if (!pins.value.includes(i.id)) pins.value.push(i.id)
+  try { localStorage.setItem(LS_SEEN.value, JSON.stringify([...seen, ...fresh.map((i) => i.id)])) } catch { /* ignore */ }
+}
+pinDefaultsOnce()
 watch(pins, (v) => { try { localStorage.setItem(LS_PINS.value, JSON.stringify(v)) } catch { /* ignore */ } }, { deep: true })
 // ใบ#111 — the floating dock remembered whether it was folded and how see-through it was. Neither
 // exists any more: the values are never read, and are cleared once so they can't come back to

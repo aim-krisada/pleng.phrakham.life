@@ -153,7 +153,8 @@ describe('ใบ#109 ข้อ 1 — seek bar on top, ONE button group below', (
     // ใบ#142 — Aa moved to the shared top bar · ใบ#145 — ✎ แก้เพลงนี้ took its seat (left of ⚙'s group)
     // ใบ#160 — ฝึกร้อง | แผ่นเพลง opens the button row
     // ใบ#189 — ท่อน (and เสียงดนตรี) moved under ⚙; แสดงผล takes the seat (not fed here, so not drawn)
-    expect(btnIds(w)).toEqual(['viewmode', 'back', 'play', 'forward', 'export', 'key', 'edit', 'setting'])
+    // พี่เอม 7 ธ.ค. 2569 — วนซ้ำ starts pinned (pinByDefault), right before ⚙
+    expect(btnIds(w)).toEqual(['viewmode', 'back', 'play', 'forward', 'export', 'key', 'edit', 'repeat', 'setting'])
   })
 
   it('ใบ#111 — a wide screen gets the same bar: seek row on top, one button row, no grip', async () => {

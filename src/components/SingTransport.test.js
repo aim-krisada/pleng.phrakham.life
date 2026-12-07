@@ -300,6 +300,30 @@ describe('ใบ#145 — ✎ on the ฝึกร้อง bar', () => {
     const ids = w.findAll('.dk-btnrow [data-cell]').map((c) => c.attributes('data-cell'))
     expect(ids).toContain('edit')
     // ใบ#160 — now on the second row, right before ⚙, so ฝึกร้อง | แผ่นเพลง fits beside เล่น on a phone
-    expect(ids.indexOf('edit')).toBe(ids.indexOf('setting') - 1)
+    // (only pinned tools — วนซ้ำ starts pinned, 7 ธ.ค. 2569 — sit between ✎ and ⚙)
+    expect(ids.slice(ids.indexOf('edit') + 1, ids.indexOf('setting'))).toEqual(['repeat'])
+  })
+})
+
+// พี่เอม 7 ธ.ค. 2569 "เอาปุ่มวนซ้ำมาอยู่ toolbar · ใช้บ่อย"
+describe('วนซ้ำ starts on the bar, once per device', () => {
+  const barIds = (w) => w.findAll('.dk-btnrow [data-cell]').map((c) => c.attributes('data-cell'))
+  it('a first visit: วนซ้ำ is on the bar', async () => {
+    const w = mountT()
+    await nextTick()
+    expect(barIds(w)).toContain('repeat')
+  })
+  it('someone who already had pins gets it added too', async () => {
+    localStorage.setItem('pleng.dockkey.sing.pins', JSON.stringify(['chord']))
+    const w = mountT()
+    await nextTick()
+    expect(barIds(w)).toEqual(expect.arrayContaining(['chord', 'repeat']))
+  })
+  it('taken off the bar → it stays off (not pushed back at the next visit)', async () => {
+    localStorage.setItem('pleng.dockkey.sing.pins', JSON.stringify([]))
+    localStorage.setItem('pleng.dockkey.sing.defaultPinned', JSON.stringify(['repeat']))
+    const w = mountT()
+    await nextTick()
+    expect(barIds(w)).not.toContain('repeat')
   })
 })
