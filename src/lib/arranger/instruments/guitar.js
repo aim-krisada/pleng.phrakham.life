@@ -103,32 +103,53 @@ function beatsOf(chordEvent) {
   return out
 }
 
+// the thumb's second note (พี่เอม 7 ธ.ค. 2569: "มือซ้ายเล่น beat ดีกว่านี้หน่อย มีจังหวะขึ้นลง"): a guitarist
+// alternates the root with the 5th — down a string when there is one below (C: C → low G), else the 5th
+// (or the next string) inside the shape. Root on 1, 5th on 3: the bass walks down-up, down-up.
+function altBass(chordEvent, up) {
+  const b = chordEvent.bass
+  if (b - 5 >= 40) return b - 5 // the 5th below, on the next lower string
+  const fifth = up.find((m) => m < 57 && (m - b) % 12 === 7)
+  if (fifth != null) return fifth
+  return up[0] != null && up[0] < 57 ? up[0] : b
+}
+
 function hymnPick(chordEvent, up, bpb, rng, cfg, pulse) {
   if (chordEvent.bass == null) return guitarBlock(chordEvent, up, bpb, rng, cfg)
   const g = CHORD_G(cfg)
   const s1 = up[up.length - 1]
   const s2 = up[up.length - 2] ?? s1
   const s3 = up[up.length - 3] ?? s2
+  const alt = altBass(chordEvent, up)
   const out = []
   const end = chordEvent.startBeat + chordEvent.beats
   if (pulse) {
-    // compound meter (6/8 …): an eighth-note wave across each dotted-quarter pulse
-    const wave = [chordEvent.bass, s3, s2, s1, s2, s3]
+    // compound meter (6/8 …): an eighth-note wave across each dotted-quarter pulse, the thumb alternating
+    let k = 0
     for (let b = chordEvent.startBeat, i = 0; b < end - 1e-6; b += 0.5, i++) {
-      out.push(gev(i % 6 === 0 ? 'bass' : 'inner', wave[i % 6], b, 3, g * (i % 6 === 0 ? 1.4 : 0.85), 0.006, 0))
+      if (i % 3 === 0) out.push(gev('bass', k++ % 2 ? alt : chordEvent.bass, b, 1.5, g * 1.35, 0.006, 0))
+      else out.push(gev('inner', i % 3 === 1 ? s3 : s2, b, 1, g * 0.8, 0.006, 0))
     }
     return out
   }
+  const pinch = (b, a, c, d, gain) => {
+    out.push(gev('inner', a, b, d, gain, 0.006, 0))
+    out.push(gev('inner', c, b, d, gain * 0.9, 0.006, 0.014))
+  }
+  let bar = 0
   for (const b of beatsOf(chordEvent)) {
     const pos = Math.round((((b % bpb) + bpb) % bpb) * 100) / 100
     if (pos === 0 || b === chordEvent.startBeat) {
-      out.push(gev('bass', chordEvent.bass, b, bpb, g * 1.4, 0.006, 0))
+      // 3/4: the thumb alternates bar by bar (root, 5th, root …); 4/4 alternates inside the bar (beat 3)
+      const thumb = bpb === 3 && bar++ % 2 === 1 ? alt : chordEvent.bass
+      out.push(gev('bass', thumb, b, bpb === 3 ? 3 : 2, g * 1.4, 0.006, 0))
     } else if (bpb === 3) {
-      if (pos === 1) out.push(gev('inner', s3, b, 2, g * 0.85, 0.006, 0))
-      else { out.push(gev('inner', s2, b, 1.5, g * 0.8, 0.006, 0)); out.push(gev('inner', s1, b, 1.5, g * 0.8, 0.006, 0.012)) }
+      if (pos === 1) pinch(b, s3, s2, 1, g * 0.8)
+      else pinch(b, s2, s1, 1, g * 0.72)
+    } else if (bpb === 4 && pos === 2) {
+      out.push(gev('bass', alt, b, 2, g * 1.25, 0.006, 0))
     } else {
-      const str = [s3, s2, s1][Math.max(0, Math.round(pos) - 1) % 3]
-      out.push(gev('inner', str, b, bpb - pos + 1, g * (pos === 2 ? 0.95 : 0.85), 0.006, 0))
+      pinch(b, pos === 1 ? s3 : s2, pos === 1 ? s2 : s1, 1, g * (pos === 1 ? 0.8 : 0.72))
     }
   }
   return out
@@ -148,7 +169,10 @@ function hymnStrum(chordEvent, up, bpb, rng, cfg) {
   for (const b of beatsOf(chordEvent)) {
     const pos = Math.round((((b % bpb) + bpb) % bpb) * 100) / 100
     if (pos === 0 || b === chordEvent.startBeat) rake(full, b, 0.06, g * 1.3, +1, out)
-    else if (bpb === 4 && pos === 2) rake(up, b, 0.03, g * 0.9, +1, out)
+    else if (bpb === 4 && pos === 2) {
+      out.push(gev('bass', altBass(chordEvent, up), b, 2, g * 1.2, 0.006, 0)) // the thumb's down-up
+      rake(up.slice(-3), b, 0.03, g * 0.75, +1, out)
+    }
     else if (bpb === 3) rake(top, b, 0.025, g * 0.6, +1, out)
   }
   return out
