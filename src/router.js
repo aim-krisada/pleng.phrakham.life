@@ -1,4 +1,5 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
+import { waitForHeight } from './lib/scrollRestore.js'
 import SongList from './views/SongList.vue'
 import Studio from './views/Studio.vue'
 import Guide from './views/Guide.vue'
@@ -26,8 +27,11 @@ const router = createRouter({
     { path: '/books', component: BookManage, meta: { title: 'จัดการเล่ม' } }, // ใบ v3/pleng#184 — approvers only, the page itself checks
     { path: '/numbers/:book', component: BookNumbers, meta: { title: 'ใส่เลขเพลง' } }, // ใบ v3/pleng#182 — approvers only, the page itself checks
   ],
-  scrollBehavior(to) {
+  // ← / the phone's back button: return to where the reader was. The list draws its songs a moment
+  // after the page mounts, so wait (up to 2 s) until the page is tall enough to scroll there.
+  scrollBehavior(to, from, saved) {
     if (to.hash) return { el: to.hash, top: 70 }
+    if (saved) return waitForHeight(saved)
     return { top: 0 }
   },
 })

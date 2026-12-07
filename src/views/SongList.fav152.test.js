@@ -3,10 +3,10 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { nextTick } from 'vue'
 
-const h = vi.hoisted(() => ({ rows: [], replaced: [] }))
+const h = vi.hoisted(() => ({ rows: [], replaced: [], pushed: [] }))
 
 vi.mock('vue-router', () => ({
-  useRouter: () => ({ push() {}, replace(to) { h.replaced.push(to) } }),
+  useRouter: () => ({ push(to) { h.pushed.push(to) }, replace(to) { h.replaced.push(to) } }),
   useRoute: () => ({ params: {}, query: {} }),
 }))
 vi.mock('../supabase.js', () => ({
@@ -46,7 +46,7 @@ async function mountList() {
 beforeEach(() => {
   localStorage.clear()
   _reloadFavorites()
-  h.replaced = []
+  h.replaced = []; h.pushed = []
   h.rows = [song('s1', 1, 'กางเขน'), song('s2', 2, 'พระเจ้าทรงดี'), song('s3', 3, 'สรรเสริญ')]
 })
 
@@ -65,7 +65,7 @@ describe('home — ★ เพลงที่ชอบ', () => {
     await w.find('[data-test="fav-open"]').trigger('click')
     expect(w.find('[data-test="fav-view"]').exists()).toBe(true)
     expect(w.find('[data-test="fav-empty"]').text()).toContain('กดดาว')
-    expect(h.replaced.at(-1)).toEqual({ path: '/', query: { v: 'fav' } })
+    expect(h.pushed.at(-1)).toEqual({ path: '/', query: { v: 'fav' } }) // a back-step of its own (7 ธ.ค. 2569)
   })
 
   it('AC 1-3 — star songs in a book, then the เพลงที่ชอบ book lists only those', async () => {

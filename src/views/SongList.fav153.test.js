@@ -3,10 +3,10 @@ import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { nextTick } from 'vue'
 
-const h = vi.hoisted(() => ({ rows: [], query: {}, replaced: [] }))
+const h = vi.hoisted(() => ({ rows: [], query: {}, replaced: [], pushed: [] }))
 
 vi.mock('vue-router', () => ({
-  useRouter: () => ({ push() {}, replace(to) { h.replaced.push(to) } }),
+  useRouter: () => ({ push(to) { h.pushed.push(to) }, replace(to) { h.replaced.push(to) } }),
   useRoute: () => ({ params: {}, query: h.query }),
 }))
 vi.mock('../supabase.js', () => ({
@@ -53,7 +53,7 @@ beforeEach(() => {
   localStorage.clear()
   _reloadFavorites()
   h.query = {}
-  h.replaced = []
+  h.replaced = []; h.pushed = []
   h.rows = [song('s1', 1, 'กางเขน'), song('s2', 2, 'พระเจ้าทรงดี'), song('s3', 3, 'สรรเสริญ')]
 })
 afterEach(() => {
@@ -96,7 +96,7 @@ describe('send — the top bar แชร์ sends the page you are on (พี่
   it('opening a เล่ม puts it in the address (so ← from a song comes back into it)', async () => {
     const w = await mountList()
     await w.findAll('.book-row-wrap:not(.fav-shelf) .book-row')[0].trigger('click')
-    expect(h.replaced.at(-1)).toEqual({ path: '/', query: { book: 'ก' } })
+    expect(h.pushed.at(-1)).toEqual({ path: '/', query: { book: 'ก' } }) // a back-step of its own (7 ธ.ค. 2569)
   })
 
   it('a list someone sent → the same list', async () => {
@@ -124,7 +124,7 @@ describe('receive — a link opened on another device', () => {
     expect(w.find('[data-test="fav-taken"]').text()).toBe('เก็บแล้ว 2 เพลง')
     expect([...favorites.value].sort()).toEqual(['s1', 's2', 's3']) // merged, s2 kept
     await w.find('[data-test="fav-go"]').trigger('click')
-    expect(h.replaced.at(-1)).toEqual({ path: '/', query: { v: 'fav' } })
+    expect(h.pushed.at(-1)).toEqual({ path: '/', query: { v: 'fav' } }) // a back-step of its own (7 ธ.ค. 2569)
   })
 
   it('AC 6 — ids no longer on the site are skipped and counted, not guessed', async () => {

@@ -42,7 +42,9 @@ const route = useRoute()
 const loggedIn = computed(() => !!session.value)
 
 const songs = ref([])
-const query = ref('')
+// The search text lives in the address too (`#/?q=…`), so ← from a song (the phone's back button,
+// or the browser's) comes back to the same results — พี่เปา via พี่เอม 7 ธ.ค. 2569.
+const query = ref(typeof route.query?.q === 'string' ? route.query.q : '')
 const loading = ref(true)
 const dbError = ref(false)
 
@@ -95,7 +97,7 @@ function openFav() {
   showDrafts.value = false
   activeBook.value = null
   level.value = 'fav'
-  router.replace({ path: '/', query: { v: 'fav' } })
+  router.push({ path: '/', query: { v: 'fav' } }) // a step of its own — the phone's back returns to the shelf
   window.scrollTo(0, 0)
 }
 const activeBook = ref(route.query?.book ? String(route.query.book) : null)
@@ -112,7 +114,36 @@ watch(query, (q) => {
   if (!normalize(q)) return
   searchTimer = setTimeout(() => trackSearch(q, results.value.length), SEARCH_SETTLE_MS)
 })
-onUnmounted(() => clearTimeout(searchTimer))
+// keep `q` in the address while typing — REPLACE, so typing never adds back-steps
+let qTimer = null
+const Q_URL_MS = 300
+watch(query, (q) => {
+  clearTimeout(qTimer)
+  qTimer = setTimeout(() => {
+    const cur = route.query || {}
+    const want = normalize(q) ? q : undefined
+    if ((cur.q || undefined) === want) return
+    const next = { ...cur }
+    // `pb` = the book listed first when this search began (ใบ #189). Kept with the search so going back
+    // shows the SAME order — opening a song from another book must not reshuffle the list behind it.
+    if (want) { next.q = want; if (!next.pb && currentBook.value) next.pb = currentBook.value }
+    else { delete next.q; delete next.pb }
+    router.replace({ path: '/', query: next })
+  }, Q_URL_MS)
+})
+// ← / → between list states: follow the address
+watch(() => route.query?.q, (q) => {
+  const v = typeof q === 'string' ? q : ''
+  if (v !== query.value) query.value = v
+})
+onUnmounted(() => { clearTimeout(searchTimer); clearTimeout(qTimer) })
+// Leaving a list state the reader went INTO (a เล่ม, เพลงที่ชอบ): step back if that is where they came
+// from, so the phone's back button and the on-page ‹ agree and history gets no duplicate shelf.
+function leaveTo(query) {
+  const back = typeof window !== 'undefined' ? window.history.state?.back : null
+  if (back === '/' && !Object.keys(query).length) router.back()
+  else router.replace({ path: '/', query })
+}
 function pickFromSearch() {
   clearTimeout(searchTimer)
   trackSearch(query.value, results.value.length)
@@ -393,7 +424,8 @@ const booksEmptyMsg = computed(() =>
 const searchBase = computed(() => (activeBook.value ? inBook.value : shownSongs.value))
 const results = computed(() => {
   // ใบ v3/pleng#189 — across every book, the เล่ม the reader is singing from comes first
-  let list = filterSongs(searchBase.value, query.value, { preferBook: activeBook.value ? null : currentBook.value })
+  const pb = typeof route.query?.pb === 'string' && route.query.pb ? route.query.pb : currentBook.value
+  let list = filterSongs(searchBase.value, query.value, { preferBook: activeBook.value ? null : pb })
   if (onlyUnverified.value) list = list.filter((s) => !s.verified)
   if (theme.value) list = list.filter((s) => s.theme === theme.value)
   return list
@@ -438,12 +470,12 @@ function openBook(code) {
   noteBook(code)
   activeBook.value = code
   level.value = 'songs'
-  router.replace({ path: '/', query: { book: code } })
+  router.push({ path: '/', query: { book: code } }) // a step of its own — the phone's back returns to the shelf
   window.scrollTo(0, 0)
 }
 function backToBooks() {
   const q = route.query || {}
-  if (q.v != null || q.fav != null || q.book != null) router.replace({ path: '/', query: {} })
+  if (q.v != null || q.fav != null || q.book != null) leaveTo({})
   level.value = 'books'
   activeBook.value = null
   onlyUnverified.value = false // leaving the queue drops its filter (else a later search stays narrowed)
