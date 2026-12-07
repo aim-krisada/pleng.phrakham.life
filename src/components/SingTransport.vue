@@ -218,8 +218,8 @@ const items = computed(() => {
     // B107 step 9 — the ONE "เสียงดนตรี" button (audio-lines) → popover with all 4 sound axes.
     // On row 2 (with the collapsed ท่อน) so row 1's transport never overflows a narrow phone.
     { id: 'soundctl', kind: 'slot', name: 'เสียงดนตรี', icon: 'audio-lines', default: 'inSetting', pinnable: true, hidden: !hasSound.value },
-    // optional — home is the ⚙ Setting page · ปักขึ้นแถบได้
-    { id: 'repeat', kind: 'toggle', name: 'วนซ้ำ', icon: 'repeat', default: 'inSetting', pinnable: true, control: { value: props.loop, onToggle: () => emit('toggle-loop') } },
+    // home is the ⚙ Setting page, but it starts pinned on the bar (พี่เอม 7 ธ.ค. 2569 "ใช้บ่อย") · เอาลงได้
+    { id: 'repeat', kind: 'toggle', name: 'วนซ้ำ', icon: 'repeat', default: 'inSetting', pinnable: true, pinByDefault: true, control: { value: props.loop, onToggle: () => emit('toggle-loop') } },
     { id: 'chord', kind: 'menu', name: 'คอร์ด', icon: 'guitar', default: 'inSetting', pinnable: true, control: menuControl('chord') },
     // B107 step 9 — เสียงที่เล่น · การบรรเลง · เครื่องดนตรี · อารมณ์/สไตล์ moved into the single
     // "เสียงดนตรี" bar button + popover (soundctl above), so they're no longer separate ⚙ items.
