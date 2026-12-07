@@ -194,11 +194,14 @@ const items = computed(() => {
     { id: 'back', kind: 'btn', name: 'ท่อนก่อน', icon: 'skip-back', place: { anchor: 'rightOf:viewmode', row: 1 }, hidden: !props.hasSections, run: () => emit('prev') },
     { id: 'play', kind: 'play', name: 'เล่น/หยุด', place: { anchor: 'rightOf:back', row: 1 }, control: { value: props.playing }, run: () => emit('toggle-play') },
     { id: 'forward', kind: 'btn', name: 'ท่อนถัดไป', icon: 'skip-forward', place: { anchor: 'rightOf:play', row: 1 }, hidden: !props.hasSections, run: () => emit('next') },
-    { id: 'export', kind: 'slot', name: 'ดาวน์โหลด', place: { anchor: 'rightOf:forward', row: 1 } },
+    // พี่เอม 7 ธ.ค. 2569 — วนซ้ำ is part of playing, so it sits with ⏮ ▶ ⏭ (it lived under ⚙, then pinned).
+    { id: 'repeat', kind: 'toggle', name: 'วนซ้ำ', icon: 'repeat', place: { anchor: 'rightOf:forward', row: 1 }, permanent: true, control: { value: props.loop, onToggle: () => emit('toggle-loop') } },
+    // ดาวน์โหลด is not playing: it gave วนซ้ำ its seat on row 1 (a ~370px phone has room for one of them there)
+    { id: 'export', kind: 'slot', name: 'ดาวน์โหลด', place: { row: 2, col: 8 } },
     // ใบ v3/pleng#145 — ✎ แก้เพลงนี้: the way into แก้ไข, where Aa used to sit (Aa moved to the top bar, ใบ#142).
     // Everyone sees it — the mission says anyone may edit; only where the work is kept differs (login).
     // ใบ v3/pleng#160 — on the second row, just before ⚙, so ฝึกร้อง | แผ่นเพลง fits the first row beside เล่น on a phone
-    { id: 'edit', kind: 'btn', name: 'แก้เพลงนี้', icon: 'pencil', place: { row: 2, col: 8 }, permanent: true, run: () => emit('edit') },
+    { id: 'edit', kind: 'btn', name: 'แก้เพลงนี้', icon: 'pencil', place: { row: 2, col: 9 }, permanent: true, run: () => emit('edit') },
     { id: 'setting', kind: 'gear', name: 'ตั้งค่า', place: { anchor: 'right', row: 1 } },
     // `flex` = the ONE row-2 cell allowed to shrink: the rail gives up pixels on a narrow phone so
     // the row (now carrying ความเร็ว too, ใบ#102) can never overflow the dock.
@@ -218,8 +221,6 @@ const items = computed(() => {
     // B107 step 9 — the ONE "เสียงดนตรี" button (audio-lines) → popover with all 4 sound axes.
     // On row 2 (with the collapsed ท่อน) so row 1's transport never overflows a narrow phone.
     { id: 'soundctl', kind: 'slot', name: 'เสียงดนตรี', icon: 'audio-lines', default: 'inSetting', pinnable: true, hidden: !hasSound.value },
-    // home is the ⚙ Setting page, but it starts pinned on the bar (พี่เอม 7 ธ.ค. 2569 "ใช้บ่อย") · เอาลงได้
-    { id: 'repeat', kind: 'toggle', name: 'วนซ้ำ', icon: 'repeat', default: 'inSetting', pinnable: true, pinByDefault: true, control: { value: props.loop, onToggle: () => emit('toggle-loop') } },
     { id: 'chord', kind: 'menu', name: 'คอร์ด', icon: 'guitar', default: 'inSetting', pinnable: true, control: menuControl('chord') },
     // B107 step 9 — เสียงที่เล่น · การบรรเลง · เครื่องดนตรี · อารมณ์/สไตล์ moved into the single
     // "เสียงดนตรี" bar button + popover (soundctl above), so they're no longer separate ⚙ items.
