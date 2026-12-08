@@ -184,8 +184,8 @@ describe('ใบ#109 ข้อ 1–2 — 48px targets, same 8px spacing at every
     expect(block).toMatch(/\.dk-bar \.dk-btnrow \{ justify-content: safe center; flex-wrap: wrap; \}/)
     expect(block).toMatch(/\.dk-bar \.dk-btnrow \+ \.dk-btnrow \{ margin-top: 8px; \}/)
     // the two media queries: a Fold opened flat (600–767px) steps DOWN to 44px / 4px so its bar fits one row;
-    // a phone under 400px tightens the gap to 4px (ใบ v3/pleng#188) — both only ever narrower, never wider
-    const narrowAt = block.indexOf('@media (max-width: 399px)')
+    // a phone (under 460px since พี่เอม 8 ธ.ค. 2569; was 400px, ใบ v3/pleng#188) tightens the gap to 4px — both only ever narrower, never wider
+    const narrowAt = block.indexOf('@media (max-width: 459px)')
     const foldAt = block.indexOf('@media (min-width: 600px) and (max-width: 767px)')
     expect(narrowAt).toBeGreaterThan(-1)
     expect(foldAt).toBeGreaterThan(narrowAt)
@@ -193,8 +193,8 @@ describe('ใบ#109 ข้อ 1–2 — 48px targets, same 8px spacing at every
       .replace(/@media \(min-width: 600px\) and \(max-width: 767px\) \{[^}]*\}[^}]*\}[^}]*\}\s*\}/, '')).not.toMatch(/@media/)
     expect(block).not.toMatch(/space-(between|around|evenly)/)
   })
-  it('ใบ#189 — a phone under 400px (Fold 6 cover): 44px targets 4px apart', () => {
-    const narrow = block.slice(block.indexOf('@media (max-width: 399px)'))
+  it('ใบ#189 — a phone under 460px (Fold 6 cover · a 412px phone, พี่เอม 8 ธ.ค. 2569): 44px targets 4px apart', () => {
+    const narrow = block.slice(block.indexOf('@media (max-width: 459px)'))
     expect(narrow).toMatch(/--touch-min: 44px/)
     expect(narrow).toMatch(/\.dk-bar \.dk-play \{ width: 44px; height: 44px; \}/)
     expect(narrow).toMatch(/\.dk-bar \.dk-btnrow \{ column-gap: 4px; \}/)

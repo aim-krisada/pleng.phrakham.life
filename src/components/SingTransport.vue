@@ -13,7 +13,7 @@
 //   (ใบ#113: on a wide enough screen the two share ONE row — ไทม์ไลน์ left, the buttons right)
 //   (Aa left the bar for the shared top bar — ใบ v3/pleng#142)
 //   ⚙ Setting: วนซ้ำ · คอร์ด · แสดงผล · เนื้อร้อง  (each: ปรับ inline · ▲▼ · 📌)
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import Icon from './Icon.vue'
 import DockKey from './DockKey.vue'
 import ExportTool from './ExportTool.vue'
@@ -164,6 +164,14 @@ const soundGroups = computed(() =>
 // the bar button is icon-only — the glyph reflects the current mode/instrument (P'Aim 13 ก.ค.):
 // เต็มวง → users · เปียโน → piano · กีตาร์ → guitar · felt/violin/cello → music.
 const INSTR_ICON = { grand: 'piano', nylon: 'guitar', felt: 'music', violin: 'music', cello: 'music' }
+// under 400px the play row has no room for one more button (DockKey's own 400px step)
+const TINY_Q = '(max-width: 399px)'
+const mqTiny = typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia(TINY_Q) : null
+const tinyBar = ref(!!mqTiny?.matches)
+const onTiny = (e) => { tinyBar.value = e.matches }
+onMounted(() => mqTiny?.addEventListener?.('change', onTiny))
+onUnmounted(() => mqTiny?.removeEventListener?.('change', onTiny))
+const instrOnPlayRow = computed(() => !tinyBar.value && instrChoices.value.length > 1)
 const instrChoices = computed(() => (findSetting('instrument')?.options || []).filter((o) => !o.disabled))
 const instrValue = computed(() => findSetting('instrument')?.value)
 const instrCtl = computed(() => {
@@ -197,14 +205,17 @@ const items = computed(() => {
     // behind the download icon is exactly why พี่เปา could not find it). It shares the row with เล่น, so the
     // bar is no taller than before.
     { id: 'viewmode', kind: 'slot', name: 'ฝึกร้อง หรือ แผ่นเพลง', place: { anchor: 'left', row: 1 }, permanent: true },
-    { id: 'back', kind: 'btn', name: 'ท่อนก่อน', icon: 'skip-back', place: { anchor: 'rightOf:viewmode', row: 1 }, hidden: !props.hasSections, run: () => emit('prev') },
+    { id: 'back', kind: 'btn', name: 'ท่อนก่อน', icon: 'skip-back', place: { anchor: instrOnPlayRow.value ? 'rightOf:instr' : 'rightOf:viewmode', row: 1 }, hidden: !props.hasSections, run: () => emit('prev') },
     { id: 'play', kind: 'play', name: 'เล่น/หยุด', place: { anchor: 'rightOf:back', row: 1 }, control: { value: props.playing }, run: () => emit('toggle-play') },
     { id: 'forward', kind: 'btn', name: 'ท่อนถัดไป', icon: 'skip-forward', place: { anchor: 'rightOf:play', row: 1 }, hidden: !props.hasSections, run: () => emit('next') },
     // พี่เอม 7 ธ.ค. 2569 — วนซ้ำ is part of playing, so it sits with ⏮ ▶ ⏭ (it lived under ⚙, then pinned).
     { id: 'repeat', kind: 'toggle', name: 'วนซ้ำ', icon: 'repeat', place: { anchor: 'rightOf:forward', row: 1 }, permanent: true, control: { value: props.loop, onToggle: () => emit('toggle-loop') } },
     // เครื่องดนตรี (พี่เอม 8 ธ.ค. 2569): one button showing what you hear (piano / guitar icon); tap → a list with
     // icon + name, tick on the one playing. A list, not a two-part switch, so เชลโล / ดูโอ้ join later as one more line.
-    { id: 'instr', kind: 'menu', name: 'เครื่องดนตรี', icon: INSTR_ICON[instrValue.value] || 'music', place: { row: 2, col: 3.5, span: 1 }, narrowIcon: true, permanent: true, hidden: instrChoices.value.length < 2, control: instrCtl.value },
+    // Where it fits: right after ฝึกร้อง | แผ่นเพลง on the play row (พี่เอม 8 ธ.ค. 2569 — what you hear sits beside where you choose to sing) (a phone from 400px up has room there once buttons are 44px);
+    // under 400px that row is full, so it leads the second row — except when เนื้อร้อง is on the bar too, where
+    // eight buttons cannot fit 344px and ⚙ would fall to a third row: then it stays under ⚙ → เสียงดนตรี only.
+    { id: 'instr', kind: 'menu', name: 'เครื่องดนตรี', icon: INSTR_ICON[instrValue.value] || 'music', place: instrOnPlayRow.value ? { anchor: 'rightOf:viewmode', row: 1 } : { row: 2, col: 3.5, span: 1 }, narrowIcon: true, permanent: true, hidden: instrChoices.value.length < 2 || (tinyBar.value && !!findSetting('lyricjoin')), control: instrCtl.value },
     // ดาวน์โหลด is not playing: it gave วนซ้ำ its seat on row 1 (a ~370px phone has room for one of them there)
     { id: 'export', kind: 'slot', name: 'ดาวน์โหลด', place: { row: 2, col: 8 } },
     // ใบ v3/pleng#145 — ✎ แก้เพลงนี้: the way into แก้ไข, where Aa used to sit (Aa moved to the top bar, ใบ#142).

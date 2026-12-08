@@ -823,8 +823,10 @@ function cellFlex(it) { return it?.flex || '0 0 auto' }
    buttons (as on the Fold below) gives it 336px; every button keeps its full 48px. */
 /* ใบ v3/pleng#189 — Galaxy Z Fold 6 cover screen (~370px, Samsung Internet): with one button pinned from ⚙ (วนซ้ำ)
    the second row [คีย์ · ความเร็ว · แสดงผล · เนื้อร้อง · ✎ · วนซ้ำ · ⚙] needed ~374px and ⚙ fell to a third row.
-   Under 400px the buttons step down to 44px (Apple HIG's touch minimum), as on the opened Fold below. */
-@media (max-width: 399px) {
+   Under 400px the buttons step down to 44px (Apple HIG's touch minimum), as on the opened Fold below.
+   พี่เอม 8 ธ.ค. 2569 (a ~412px phone, song 66 with เนื้อร้อง on the bar): the new เครื่องดนตรี button made the second
+   row 401px of 396 and ⚙ fell to a third row ⇒ the 44px / 4px step now reaches every phone (under 460px). */
+@media (max-width: 459px) {
   .dk-bar .dk-dock { --touch-min: 44px; }
   .dk-bar .dk-play { width: 44px; height: 44px; }
   .dk-bar .dk-btnrow { column-gap: 4px; }
