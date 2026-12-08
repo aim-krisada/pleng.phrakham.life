@@ -19,8 +19,8 @@ function fakeCaches(content) {
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals() })
 
 describe('probeDevice — samples expected = the shipped precache list', () => {
-  it('the list is the 120 piano files + 47 guitar files (8 ธ.ค. 2569), and all of them on the device = all samples here', async () => {
-    expect(MANIFEST.precache).toHaveLength(167)
+  it('the list is the 120 piano files + 70 guitar files (8 ธ.ค. 2569 · +23 soft-touch layer), and all of them on the device = all samples here', async () => {
+    expect(MANIFEST.precache).toHaveLength(190)
     const samples = { '/samples/manifest.json': MANIFEST }
     for (const u of MANIFEST.precache) samples[u] = 'ogg'
     vi.stubEnv('PROD', true)
@@ -33,7 +33,7 @@ describe('probeDevice — samples expected = the shipped precache list', () => {
       serviceWorker: { getRegistration: async () => ({ scope: location.origin + '/', active: {} }) },
     })
     const p = await probeDevice()
-    expect(p.samples).toEqual({ expected: 167, have: 167 })
+    expect(p.samples).toEqual({ expected: 190, have: 190 })
     expect(p.shell).toEqual({ expected: 1, have: 1 })
     expect(p.swActive).toBe(true)
   })
