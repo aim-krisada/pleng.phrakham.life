@@ -95,8 +95,6 @@ const chordSystem = deviceRef('pleng.chordSystem', (v) => CHORD_OPTS.some((o) =>
 // button + popover (SoundControl); the option lists are shared with the แก้เพลง editor.
 const soundDef = computed(() => SOUND_OPTS.find((o) => o.value === soundMode.value) || SOUND_OPTS[0])
 const ensembleDef = computed(() => ENSEMBLE_OPTS.find((o) => o.value === ensembleMode.value) || ENSEMBLE_OPTS[0])
-const INSTR_EMOJI = { grand: '🎹', nylon: '🎸' }
-const instrumentChoices = INSTRUMENT_OPTS.filter((o) => !o.disabled).map((o) => ({ ...o, icon: INSTR_EMOJI[o.value] || '🎵' }))
 const instrumentDef = computed(() => INSTRUMENT_OPTS.find((o) => o.value === leadInstrument.value) || INSTRUMENT_OPTS[0])
 // the loading pill's label — the whole band in ensemble mode, else the chosen solo instrument
 const loadingLabel = computed(() => (ensembleMode.value === 'ensemble' ? 'วงดนตรี' : instrumentDef.value.short))
@@ -920,26 +918,9 @@ function onSeek({ li, si, syk }) {
       <p class="sv-sr-only" aria-live="polite">กำลังแสดงเนื้อร้อง: {{ activeSetName }}</p>
     </div>
 
-    <!-- ใบ v1#158 — ไทย · English · 中文 (only for a song with words in more than one language), and on the SAME row
-         🎹 | 🎸 (พี่เอม 8 ธ.ค. 2569: the first choice people make, one tap, on the page — but "ประหยัดแถวไป 1 แถว",
-         so icons only, beside the languages). The name is spoken and shown on hover (aria-label · title). -->
-    <div class="sv-toolrow no-print">
-      <LangToggle :has="songLangList" :marks="songLangMarks" :zh-trad="zhTrad" />
-      <div v-if="instrumentChoices.length > 1" class="sv-inst" role="radiogroup" aria-label="ฟังด้วยเครื่องดนตรี">
-        <button
-          v-for="o in instrumentChoices"
-          :key="o.value"
-          type="button"
-          class="sv-instbtn"
-          :class="{ on: o.value === leadInstrument }"
-          role="radio"
-          :aria-checked="o.value === leadInstrument ? 'true' : 'false'"
-          :aria-label="o.short"
-          :title="o.short"
-          @click="setLeadInstrument(o.value)"
-        ><span aria-hidden="true">{{ o.icon }}</span></button>
-      </div>
-    </div>
+    <!-- ใบ v1#158 — ไทย · English · 中文: only for a song with words in more than one language
+         (เปียโน | กีตาร์ lives in the bottom bar beside ▶ — SingTransport cell 'instr', พี่เอม 8 ธ.ค. 2569) -->
+    <LangToggle :has="songLangList" :marks="songLangMarks" :zh-trad="zhTrad" />
 
     <div
       ref="sheetWrap"
@@ -1023,18 +1004,6 @@ function onSeek({ li, si, syk }) {
 
 <style scoped>
 /* เปียโน | กีตาร์ — a two-part pill under the title (same look as ฝึกร้อง | แผ่นเพลง) */
-.sv-toolrow { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 10px; }
-.sv-toolrow > :deep(.lang-row) { margin-bottom: 0; }
-.sv-toolrow { margin-bottom: var(--sp-2, 8px); }
-.sv-inst { display: inline-flex; margin-left: auto; }
-.sv-instbtn {
-  height: 38px; min-width: 46px; padding: 0 10px; border: 1px solid var(--brand); background: var(--card, #fff);
-  font-size: 1.15rem; line-height: 1; cursor: pointer; filter: grayscale(0.6); opacity: 0.75;
-}
-.sv-instbtn:first-child { border-radius: 999px 0 0 999px; }
-.sv-instbtn:last-child { border-radius: 0 999px 999px 0; border-left: 0; }
-.sv-instbtn.on { background: var(--brand); filter: none; opacity: 1; }
-.sv-instbtn:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 /* ใบ v3/pleng#160 — แผ่นเพลง showing: only the bottom bar (and the sound-loading note) stays */
 .sv-root.is-sheet > :not(.sv-keep) { display: none !important; }
 /* ---------- 717 multi-lyric — segmented tabs (Material 3 segmented button) --------------

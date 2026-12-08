@@ -47,8 +47,8 @@ const ALL_ENSEMBLE_OPTS = [
 // เครื่องดนตรี — felt/violin/cello are self-hosted + wired but stay "เร็ว ๆ นี้" (disabled) until
 // P'Aim signs off on each — flip `disabled` off here to enable one (and add it to ENABLED_INSTRUMENTS).
 const ALL_INSTRUMENT_OPTS = [
-  { value: 'grand', label: '🎹 เปียโน (Grand)', short: 'เปียโน' },
-  { value: 'nylon', label: '🎸 กีตาร์ (Nylon)', short: 'กีตาร์' },
+  { value: 'grand', label: '🎹 เปียโน', short: 'เปียโน' },
+  { value: 'nylon', label: '🎸 กีตาร์คลาสสิก', short: 'กีตาร์' },
   { value: 'felt', label: '🎹 เปียโนนุ่ม (Felt) — เร็ว ๆ นี้', short: 'Felt', disabled: true },
   { value: 'violin', label: '🎻 ไวโอลิน — เร็ว ๆ นี้', short: 'ไวโอลิน', disabled: true },
   { value: 'cello', label: '🎻 เชลโล — เร็ว ๆ นี้', short: 'เชลโล', disabled: true },

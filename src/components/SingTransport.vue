@@ -164,6 +164,12 @@ const soundGroups = computed(() =>
 // the bar button is icon-only — the glyph reflects the current mode/instrument (P'Aim 13 ก.ค.):
 // เต็มวง → users · เปียโน → piano · กีตาร์ → guitar · felt/violin/cello → music.
 const INSTR_ICON = { grand: 'piano', nylon: 'guitar', felt: 'music', violin: 'music', cello: 'music' }
+const instrChoices = computed(() => (findSetting('instrument')?.options || []).filter((o) => !o.disabled))
+const instrValue = computed(() => findSetting('instrument')?.value)
+const instrCtl = computed(() => {
+  const s = findSetting('instrument')
+  return s ? { options: instrChoices.value, value: s.value, badge: s.badge, onPick: s.onPick } : null
+})
 const soundIcon = computed(() => {
   if (findSetting('ensemble')?.value === 'ensemble') return 'users'
   return INSTR_ICON[findSetting('instrument')?.value] || 'audio-lines'
@@ -196,6 +202,9 @@ const items = computed(() => {
     { id: 'forward', kind: 'btn', name: 'ท่อนถัดไป', icon: 'skip-forward', place: { anchor: 'rightOf:play', row: 1 }, hidden: !props.hasSections, run: () => emit('next') },
     // พี่เอม 7 ธ.ค. 2569 — วนซ้ำ is part of playing, so it sits with ⏮ ▶ ⏭ (it lived under ⚙, then pinned).
     { id: 'repeat', kind: 'toggle', name: 'วนซ้ำ', icon: 'repeat', place: { anchor: 'rightOf:forward', row: 1 }, permanent: true, control: { value: props.loop, onToggle: () => emit('toggle-loop') } },
+    // เครื่องดนตรี (พี่เอม 8 ธ.ค. 2569): one button showing what you hear (piano / guitar icon); tap → a list with
+    // icon + name, tick on the one playing. A list, not a two-part switch, so เชลโล / ดูโอ้ join later as one more line.
+    { id: 'instr', kind: 'menu', name: 'เครื่องดนตรี', icon: INSTR_ICON[instrValue.value] || 'music', place: { row: 2, col: 3.5, span: 1 }, narrowIcon: true, permanent: true, hidden: instrChoices.value.length < 2, control: instrCtl.value },
     // ดาวน์โหลด is not playing: it gave วนซ้ำ its seat on row 1 (a ~370px phone has room for one of them there)
     { id: 'export', kind: 'slot', name: 'ดาวน์โหลด', place: { row: 2, col: 8 } },
     // ใบ v3/pleng#145 — ✎ แก้เพลงนี้: the way into แก้ไข, where Aa used to sit (Aa moved to the top bar, ใบ#142).
