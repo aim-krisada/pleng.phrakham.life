@@ -41,6 +41,13 @@ describe('guitar shapes = the ones guitarists play', () => {
     const c758 = [['C', 40], ['F', 16], ['G', 16], ['Am', 8], ['Dm', 8], ['G7', 8], ['C7', 4], ['Cmaj7', 2], ['Gm', 2], ['D9', 2]]
       .map(([chord, beats]) => ({ chord, beats }))
     expect(chooseCapo(c758)).toBe(0)
+    // the real เล่มใหญ่ 758 ที่เบธาเนีย (C, 8 ธ.ค. 2569): the cost search alone says capo 3 — a C song stays open
+    const real758 = [['Am', 28], ['C', 406], ['C7', 14], ['Cmaj7', 14], ['D9', 28], ['Dm', 35], ['F', 196], ['G', 112], ['G7', 84], ['Gm', 35]]
+      .map(([chord, beats]) => ({ chord, beats }))
+    expect(chooseCapo(real758, 60)).toBe(0)
+    // อนุชน 1 in E keeps the capo 2 พี่เอม liked; a flat key may still go higher
+    expect(chooseCapo(['E', 'C#m', 'F#m', 'B', 'G#m', 'A', 'F#'], 64)).toBe(2)
+    expect(chooseCapo(['Eb', 'Ab', 'Bb', 'Cm', 'Fm', 'Bb7'], 63)).toBeGreaterThan(0)
   })
 
   it('with a capo the chord still SOUNDS the written pitch classes', () => {
