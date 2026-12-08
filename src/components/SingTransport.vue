@@ -164,8 +164,9 @@ const soundGroups = computed(() =>
 // the bar button is icon-only — the glyph reflects the current mode/instrument (P'Aim 13 ก.ค.):
 // เต็มวง → users · เปียโน → piano · กีตาร์ → guitar · felt/violin/cello → music.
 const INSTR_ICON = { grand: 'piano', nylon: 'guitar', felt: 'music', violin: 'music', cello: 'music' }
-// under 400px the play row has no room for one more button (DockKey's own 400px step)
-const TINY_Q = '(max-width: 399px)'
+// a phone narrower than 375px has no room on the play row (360px Androids); 375px and up does, once the
+// ฝึกร้อง | แผ่นเพลง pill is a little slimmer there (below) — พี่เอม 8 ธ.ค. 2569: his ~392px phone hid the button
+const TINY_Q = '(max-width: 374px)'
 const mqTiny = typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia(TINY_Q) : null
 const tinyBar = ref(!!mqTiny?.matches)
 const onTiny = (e) => { tinyBar.value = e.matches }
@@ -213,7 +214,7 @@ const items = computed(() => {
     // เครื่องดนตรี (พี่เอม 8 ธ.ค. 2569): one button showing what you hear (piano / guitar icon); tap → a list with
     // icon + name, tick on the one playing. A list, not a two-part switch, so เชลโล / ดูโอ้ join later as one more line.
     // Where it fits: right after ฝึกร้อง | แผ่นเพลง on the play row (พี่เอม 8 ธ.ค. 2569 — what you hear sits beside where you choose to sing) (a phone from 400px up has room there once buttons are 44px);
-    // under 400px that row is full, so it leads the second row — except when เนื้อร้อง is on the bar too, where
+    // under 375px that row is full, so it leads the second row — except when เนื้อร้อง is on the bar too, where
     // eight buttons cannot fit 344px and ⚙ would fall to a third row: then it stays under ⚙ → เสียงดนตรี only.
     { id: 'instr', kind: 'menu', name: 'เครื่องดนตรี', icon: INSTR_ICON[instrValue.value] || 'music', place: instrOnPlayRow.value ? { anchor: 'rightOf:viewmode', row: 1 } : { row: 2, col: 3.5, span: 1 }, narrowIcon: true, permanent: true, hidden: instrChoices.value.length < 2 || (tinyBar.value && !!findSetting('lyricjoin')), control: instrCtl.value },
     // ดาวน์โหลด is not playing: it gave วนซ้ำ its seat on row 1 (a ~370px phone has room for one of them there)
@@ -412,6 +413,8 @@ const items = computed(() => {
 .st-vmbtn.on { background: var(--brand); color: #fff; }
 .st-vmbtn:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; z-index: 1; }
 @media (max-width: 420px) { .st-vmbtn { padding: 0 8px; font-size: 0.82rem; } }
+/* 375–459px: 5px inside each half so the เครื่องดนตรี button still fits the play row (พี่เอม 8 ธ.ค. 2569) */
+@media (min-width: 375px) and (max-width: 459px) { .st-vm:not(.st-inst) .st-vmbtn { padding: 0 5px; } }
 /* a Fold opened flat: slimmer, so the whole bar fits one row (DockKey's 600–767px rule) */
 @media (min-width: 600px) and (max-width: 767px) { .st-vm { --vm-h: 44px; --vm-reach: 0px; } .st-vmbtn { padding: 0 9px; } }
 
