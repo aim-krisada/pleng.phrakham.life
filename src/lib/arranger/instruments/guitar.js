@@ -282,7 +282,7 @@ export const guitar = {
   prepare(list, ctx) {
     const bpm = ctx && ctx.meta && ctx.meta.bpm
     const keyRoot = ctx && ctx.meta && ctx.meta.keyRoot
-    return { capo: chooseCapo(list.map((e) => ({ chord: e.chord, beats: e.beats }))), prev: null, spans: [], bpm, keyRoot }
+    return { capo: chooseCapo(list.map((e) => ({ chord: e.chord, beats: e.beats })), keyRoot), prev: null, spans: [], bpm, keyRoot }
   },
   voicing(chordEvent, prevUp, ctx) {
     const st = ctx && ctx.state

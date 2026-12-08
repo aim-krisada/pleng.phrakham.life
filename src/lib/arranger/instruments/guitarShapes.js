@@ -130,7 +130,13 @@ export function bestShape(info, capo = 0, prev = null) {
 // `symbols` may repeat, or carry how long each chord lasts ({ chord, beats }): a chord the song lives on
 // weighs more than one that passes by — เล่มใหญ่ 758 (C) got capo 3 because one Gm and one D9 counted as
 // much as C, F and G.
-export function chooseCapo(symbols) {
+// A key whose home chord is an open shape (C G D A E) needs at most a small capo: a church guitarist plays
+// a C song open and holds F as a barre — เล่มใหญ่ 758 (C, F for 196 beats) got capo 3 from the cost search
+// alone (C as an A shape, F as a D shape), which makes the whole song thin. `keyPc` = the key's pitch class.
+const OPEN_KEYS = new Set([0, 2, 4, 7, 9])
+const OPEN_KEY_MAX_CAPO = 2
+
+export function chooseCapo(symbols, keyPc = null) {
   const weight = new Map()
   for (const x of symbols) {
     const name = typeof x === 'string' ? x : x && x.chord
@@ -143,7 +149,8 @@ export function chooseCapo(symbols) {
   let best = 0
   let bestC = Infinity
   let open = Infinity
-  for (let capo = 0; capo <= 7; capo++) {
+  const maxCapo = keyPc != null && OPEN_KEYS.has(((keyPc % 12) + 12) % 12) ? OPEN_KEY_MAX_CAPO : 7
+  for (let capo = 0; capo <= maxCapo; capo++) {
     // a capo high up the neck makes the guitar thin and bright — church guitarists rarely go past 5
     let c = capo * 0.5 + capo * capo * 0.15
     for (const { info, w } of list) {
