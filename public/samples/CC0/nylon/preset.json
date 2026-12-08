@@ -10,7 +10,7 @@
   {
    "velRange": [
     1,
-    72
+    79
    ],
    "regions": [
     {
@@ -201,8 +201,8 @@
   },
   {
    "velRange": [
-    73,
-    96
+    80,
+    127
    ],
    "regions": [
     {
@@ -383,198 +383,6 @@
     },
     {
      "sample": "v2/83",
-     "keyRange": [
-      83,
-      108
-     ],
-     "pitch": 83
-    }
-   ]
-  },
-  {
-   "velRange": [
-    97,
-    127
-   ],
-   "regions": [
-    {
-     "sample": "v3/40",
-     "keyRange": [
-      24,
-      41
-     ],
-     "pitch": 40
-    },
-    {
-     "sample": "v3/42",
-     "keyRange": [
-      42,
-      43
-     ],
-     "pitch": 42
-    },
-    {
-     "sample": "v3/44",
-     "keyRange": [
-      44,
-      45
-     ],
-     "pitch": 44
-    },
-    {
-     "sample": "v3/46",
-     "keyRange": [
-      46,
-      47
-     ],
-     "pitch": 46
-    },
-    {
-     "sample": "v3/48",
-     "keyRange": [
-      48,
-      49
-     ],
-     "pitch": 48
-    },
-    {
-     "sample": "v3/50",
-     "keyRange": [
-      50,
-      51
-     ],
-     "pitch": 50
-    },
-    {
-     "sample": "v3/52",
-     "keyRange": [
-      52,
-      53
-     ],
-     "pitch": 52
-    },
-    {
-     "sample": "v3/54",
-     "keyRange": [
-      54,
-      55
-     ],
-     "pitch": 54
-    },
-    {
-     "sample": "v3/56",
-     "keyRange": [
-      56,
-      57
-     ],
-     "pitch": 56
-    },
-    {
-     "sample": "v3/58",
-     "keyRange": [
-      58,
-      59
-     ],
-     "pitch": 58
-    },
-    {
-     "sample": "v3/60",
-     "keyRange": [
-      60,
-      61
-     ],
-     "pitch": 60
-    },
-    {
-     "sample": "v3/62",
-     "keyRange": [
-      62,
-      63
-     ],
-     "pitch": 62
-    },
-    {
-     "sample": "v3/64",
-     "keyRange": [
-      64,
-      65
-     ],
-     "pitch": 64
-    },
-    {
-     "sample": "v3/66",
-     "keyRange": [
-      66,
-      67
-     ],
-     "pitch": 66
-    },
-    {
-     "sample": "v3/68",
-     "keyRange": [
-      68,
-      69
-     ],
-     "pitch": 68
-    },
-    {
-     "sample": "v3/70",
-     "keyRange": [
-      70,
-      71
-     ],
-     "pitch": 70
-    },
-    {
-     "sample": "v3/72",
-     "keyRange": [
-      72,
-      73
-     ],
-     "pitch": 72
-    },
-    {
-     "sample": "v3/74",
-     "keyRange": [
-      74,
-      75
-     ],
-     "pitch": 74
-    },
-    {
-     "sample": "v3/76",
-     "keyRange": [
-      76,
-      77
-     ],
-     "pitch": 76
-    },
-    {
-     "sample": "v3/78",
-     "keyRange": [
-      78,
-      79
-     ],
-     "pitch": 78
-    },
-    {
-     "sample": "v3/80",
-     "keyRange": [
-      80,
-      81
-     ],
-     "pitch": 80
-    },
-    {
-     "sample": "v3/82",
-     "keyRange": [
-      82,
-      82
-     ],
-     "pitch": 82
-    },
-    {
-     "sample": "v3/83",
      "keyRange": [
       83,
       108

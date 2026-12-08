@@ -124,7 +124,7 @@ function hymnPick(chordEvent, up, bpb, rng, cfg, pulse) {
   const s1 = up[up.length - 1]
   const s2 = up[up.length - 2] ?? s1
   const s3 = up[up.length - 3] ?? s2
-  const alt = altBass(chordEvent, up)
+  const alt = cfg && cfg.altBass === false ? chordEvent.bass : altBass(chordEvent, up)
   const out = []
   const end = chordEvent.startBeat + chordEvent.beats
   if (pulse) {
@@ -174,7 +174,7 @@ function hymnStrum(chordEvent, up, bpb, rng, cfg) {
     const pos = Math.round((((b % bpb) + bpb) % bpb) * 100) / 100
     if (pos === 0 || b === chordEvent.startBeat) rake(full, b, 0.06, g * 1.3, +1, out)
     else if (bpb === 4 && pos === 2) {
-      out.push(gev('bass', altBass(chordEvent, up), b, 2, g * 1.2, 0.006, 0)) // the thumb's down-up
+      out.push(gev('bass', cfg && cfg.altBass === false ? chordEvent.bass : altBass(chordEvent, up), b, 2, g * 1.2, 0.006, 0)) // the thumb's down-up
       rake(up.slice(-3), b, 0.03, g * 0.75, +1, out)
     }
     else if (bpb === 3) rake(top, b, 0.025, g * 0.6, +1, out)
@@ -194,7 +194,7 @@ function hymnDrive(chordEvent, up, bpb, rng, cfg, pulse) {
   const s1 = up[up.length - 1]
   const s2 = up[up.length - 2] ?? s1
   const s3 = up[up.length - 3] ?? s2
-  const alt = altBass(chordEvent, up)
+  const alt = cfg && cfg.altBass === false ? chordEvent.bass : altBass(chordEvent, up)
   const full = [chordEvent.bass, ...up].filter((m) => m != null)
   const out = []
   const end = chordEvent.startBeat + chordEvent.beats
@@ -282,7 +282,10 @@ export const guitar = {
   prepare(list, ctx) {
     const bpm = ctx && ctx.meta && ctx.meta.bpm
     const keyRoot = ctx && ctx.meta && ctx.meta.keyRoot
-    return { capo: chooseCapo(list.map((e) => ({ chord: e.chord, beats: e.beats })), keyRoot), prev: null, spans: [], bpm, keyRoot }
+    const cfg = (ctx && ctx.cfg) || {}
+    // ปรับละเอียด "คาโป้: ไม่ใช้" (cfg.capo === 0) → open shapes only, whatever the key
+    const capo = cfg.capo === 0 ? 0 : chooseCapo(list.map((e) => ({ chord: e.chord, beats: e.beats })), keyRoot)
+    return { capo, prev: null, spans: [], bpm, keyRoot, cfg }
   },
   voicing(chordEvent, prevUp, ctx) {
     const st = ctx && ctx.state
@@ -296,11 +299,12 @@ export const guitar = {
   // a string rings until it is plucked again; a fretted note also stops when the hand leaves the shape
   // (the chord changes) — an open string keeps ringing through the change, as on a real guitar.
   finalize(events, st) {
-    if (st && st.spans.length > 1) events = walkBass(events, st)
+    const off = (k) => !!(st && st.cfg && st.cfg[k] === false) // a ปรับละเอียด switch turned off
+    if (st && st.spans.length > 1 && !off('walkBass')) events = walkBass(events, st)
     // a slow song ends softly (พี่เอม 7 ธ.ค. 2569: "ตอนจบให้นุ่มนวลกว่านี้ สำหรับเพลงช้า" · a fast song's ending
     // was fine as it is): the last chord is not the running pattern but one bass note and one slow finger roll,
     // quieter, left to ring out.
-    if (st && st.spans.length && st.bpm && st.bpm <= SLOW_BPM) {
+    if (st && st.spans.length && st.bpm && st.bpm <= SLOW_BPM && !off('softEnd')) {
       const last = st.spans[st.spans.length - 1]
       const comp = events.filter((e) => (e.role === 'bass' || e.role === 'inner') && e.startBeat >= last.start - 1e-6)
       const ref = comp.length ? comp.reduce((a, e) => a + e.gain, 0) / comp.length : 0.06
@@ -314,8 +318,9 @@ export const guitar = {
     // a pianist moves the left hand down an octave; a guitarist simply doesn't pick the string that would
     // reach the tune. Any accompaniment note at, above, or a step under the tune sounding at that moment
     // is left out — fewer strings, a clear melody.
-    const mel = events.filter((e) => e.role === 'melody' && e.midi != null)
-    if (mel.length) {
+    // คอร์ดอย่างเดียว: the tune is sung, not played — keep clear of it all the same (st.tune, from the sheet)
+    const mel = (st && st.tune) || events.filter((e) => e.role === 'melody' && e.midi != null)
+    if (mel.length && !off('tuneClear')) {
       const melAt = (b) => mel.find((m) => m.startBeat - 1e-6 <= b && b < m.startBeat + m.beats - 1e-6)
       events = events.filter((e) => {
         if (e.role !== 'bass' && e.role !== 'inner') return true
@@ -323,7 +328,7 @@ export const guitar = {
         return !m || e.midi < m.midi - 2
       })
     }
-    if (!st || !st.spans.length) return events
+    if (!st || !st.spans.length || off('stringMute')) return events
     const spanAt = (b) => st.spans.find((s) => s.start - 1e-6 <= b && b < s.end - 1e-6)
     const byString = new Map()
     for (const e of events) {

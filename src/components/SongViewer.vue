@@ -109,11 +109,13 @@ const effectiveStyle = computed(() => (styleAuto.value ? recommendedStyle.value 
 const styleDef = computed(() => STYLE_OPTS.find((o) => o.value === effectiveStyle.value) || STYLE_OPTS[0])
 // Map the effective style → what playSong needs: 'plain' turns the arranger OFF (notes as printed);
 // the others hand it the matching preset recipe (§6), with the live sparkle level injected (ข้อ 3).
+// ปรับละเอียด list: the guitar has its own (techniques.js GUITAR_TECHNIQUES), every other instrument the piano's
+const techFamily = computed(() => (leadInstrument.value === 'nylon' ? 'guitar' : 'piano'))
 const styleArrange = computed(() => {
   if (effectiveStyle.value === 'plain') return { arranger: false, arrangeCfg: {} }
   // preset recipe → overlay the listener's "ปรับละเอียด" on/off choices → inject the live sparkle level
   const base = presetCfg(presetIdFor(effectiveStyle.value, leadInstrument.value))
-  const merged = buildArrangeCfg(base, arrangeOverrides.value)
+  const merged = buildArrangeCfg(base, arrangeOverrides.value, techFamily.value)
   return { arranger: true, arrangeCfg: { ...merged, sparkleLevel: sparkleLevel.value } }
 })
 // ข้อ 3 slider shows ONLY in บรรเลง (the only preset with sparkle) — spec §4 / P'Aim 13 ก.ค.
@@ -123,9 +125,10 @@ const showSparkle = computed(() => effectiveStyle.value === 'arrangement')
 const techniqueRows = computed(() => {
   if (effectiveStyle.value === 'plain') return []
   const base = presetCfg(presetIdFor(effectiveStyle.value, leadInstrument.value))
-  return readTechniques(base, arrangeOverrides.value)
+  return readTechniques(base, arrangeOverrides.value, techFamily.value)
 })
-const hasOverrides = computed(() => Object.keys(arrangeOverrides.value).length > 0)
+// only this instrument's own switches count (a guitar reset must not wipe the piano's choices)
+const hasOverrides = computed(() => techniqueRows.value.some((r) => arrangeOverrides.value[r.key] != null))
 // "ปรับละเอียด" is piano-specific (ลีลา/เบสมือซ้าย ฯลฯ are keyboard-hand ideas) → show it only for the
 // piano family (P'Aim 14 ก.ค.: กีตาร์ไม่ต้องมีปรับละเอียด). Guitar keeps just the simple preset chips.
 // the guitar has the golden piano's ปรับละเอียด too (พี่เอม 7 ธ.ค. 2569)
@@ -772,7 +775,7 @@ const settingDescs = computed(() => [
     id: 'advanced', icon: 'sliders-horizontal', label: 'ปรับละเอียด', kind: 'advanced',
     rows: techniqueRows.value,
     onSet: (key, value) => setArrangeOverride(key, value),
-    onReset: () => resetArrangeOverrides(),
+    onReset: () => resetArrangeOverrides(techniqueRows.value.map((r) => r.key)),
     canReset: hasOverrides.value,
   }] : []),
   {
@@ -915,7 +918,8 @@ function onSeek({ li, si, syk }) {
       <p class="sv-sr-only" aria-live="polite">กำลังแสดงเนื้อร้อง: {{ activeSetName }}</p>
     </div>
 
-    <!-- ใบ v1#158 — ไทย · English · 中文: only for a song with words in more than one language -->
+    <!-- ใบ v1#158 — ไทย · English · 中文: only for a song with words in more than one language
+         (เปียโน | กีตาร์ lives in the bottom bar beside ▶ — SingTransport cell 'instr', พี่เอม 8 ธ.ค. 2569) -->
     <LangToggle :has="songLangList" :marks="songLangMarks" :zh-trad="zhTrad" />
 
     <div
@@ -999,6 +1003,7 @@ function onSeek({ li, si, syk }) {
 </template>
 
 <style scoped>
+/* เปียโน | กีตาร์ — a two-part pill under the title (same look as ฝึกร้อง | แผ่นเพลง) */
 /* ใบ v3/pleng#160 — แผ่นเพลง showing: only the bottom bar (and the sound-loading note) stays */
 .sv-root.is-sheet > :not(.sv-keep) { display: none !important; }
 /* ---------- 717 multi-lyric — segmented tabs (Material 3 segmented button) --------------

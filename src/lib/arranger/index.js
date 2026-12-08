@@ -197,6 +197,9 @@ export function arrange(notes, chordEvents = [], cfg = {}, meta = {}) {
     if (!plain && runs.some((r) => pulseOf(r.ts || meta.timeSignature))) list = cutAtCompoundChange(list, runs, meta.timeSignature)
     // กีตาร์เสียงทอง — a module that holds real shapes (guitar) looks at the whole song once first (its capo)
     if (on && mod.prepare) modState = mod.prepare(list, { cfg, meta })
+    // คอร์ดอย่างเดียว (ร้องตาม · คาราโอเกะ): the tune is not played, but people sing it — a module that keeps
+    // its accompaniment under the tune (guitar) still needs to know where the tune is (พี่เอม 8 ธ.ค. 2569)
+    if (modState && !wantMelody) modState.tune = melodyEvents(notes, null, rng, cfg)
     for (let i = 0; i < list.length; i++) {
       const evc = list[i]
       // OFF → the raw voice-led chord (full up[]), no module reduction; ON → the module's voicing.

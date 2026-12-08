@@ -8,7 +8,7 @@
 import { ref, computed, onMounted } from 'vue'
 import Icon from './Icon.vue'
 import VolumePanel from './VolumePanel.vue'
-import { PIANO_ONLY } from '../lib/soundOptions.js'
+import { PIANO_ONLY, ENABLED_INSTRUMENTS } from '../lib/soundOptions.js'
 import { listenerVolume, playVolume, setListenerVolume, resetListenerVolume, loadSiteVolume } from '../store.js'
 
 // ใบ v3/pleng#135 — ระดับเสียง sits at the top of this popover on BOTH pages (ฝึกร้อง and แก้เพลง): it is one
@@ -149,7 +149,7 @@ function pick(g, o) {
          เต็มวง would otherwise hunt for a control that silently vanished — one line answers it
          without giving back a picker that can't pick (P'Aim 2026-07-27). Goes away on its own
          when PIANO_ONLY flips back to false. -->
-    <p v-if="PIANO_ONLY" class="sc-note">ตอนนี้เล่นด้วยเปียโนเดี่ยวอย่างเดียว · เครื่องดนตรีอื่นกำลังปรับเสียงให้เพราะก่อน</p>
+    <p v-if="PIANO_ONLY && ENABLED_INSTRUMENTS.length === 1" class="sc-note">ตอนนี้เล่นด้วยเปียโนเดี่ยวอย่างเดียว · เครื่องดนตรีอื่นกำลังปรับเสียงให้เพราะก่อน</p>
   </div>
 </template>
 

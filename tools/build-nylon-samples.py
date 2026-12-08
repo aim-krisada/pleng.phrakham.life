@@ -2,7 +2,10 @@ import os, re, json, subprocess, sys
 SRC, OUT = sys.argv[1], sys.argv[2]
 NAMES = ['C','Cs','D','Ds','E','F','Fs','G','Gs','A','As','B']
 OPEN = {'LowE':40,'A':45,'D':50,'G':55,'B':59,'HighE':64}
-LAYERS = [('Vel01Finger','v1',[1,72]),('Vel02Pick','v2',[73,96]),('Vel03Pick','v3',[97,127])]
+# พี่เปา 8 ธ.ค. 2569 "ในมือถือแหลมไปนิด": the brightest pick layer (Vel03) is gone — the tune now plays the
+# softer pick layer, the accompaniment the finger layer — and every file gets a gentle cut above 3.5 kHz.
+LAYERS = [('Vel01Finger','v1',[1,79]),('Vel02Pick','v2',[80,127])]
+SOFTEN = 'highshelf=f=4000:g=-3,lowpass=f=11000'
 def midi(n):
     m = re.match(r'([A-G]s?)(\d)', n); return NAMES.index(m.group(1)) + 12*(int(m.group(2))+1)
 files = {}
@@ -30,7 +33,7 @@ for vel, short, vr in LAYERS:
         hi = 108 if i == len(PITCHES)-1 else (p + PITCHES[i+1]) // 2
         out = os.path.join(OUT, short, f'{p}.ogg')
         subprocess.run(['ffmpeg','-v','error','-y','-i',os.path.join(SRC, files[(s,vel,p)]),
-            '-af', f'volume={GAIN_DB}dB,atrim=0:6,afade=t=out:st=4.5:d=1.5', '-ar','44100','-ac','2',
+            '-af', f'{SOFTEN},volume={GAIN_DB}dB,atrim=0:6,afade=t=out:st=4.5:d=1.5', '-ar','44100','-ac','2',
             '-c:a','libvorbis','-q:a','4', out], check=True)
         regions.append({'sample': f'{short}/{p}', 'keyRange': [lo, hi], 'pitch': p})
     groups.append({'velRange': vr, 'regions': regions})
