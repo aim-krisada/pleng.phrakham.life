@@ -76,7 +76,16 @@ let uninstallFocusClear = null
 const isCompact = () => typeof window.matchMedia === 'function' && !!window.matchMedia(COMPACT_Q)?.matches
 let headerHide = null
 watch([() => route.path, shellMenu], () => headerHide?.update())
+// พี่เอม 8 ธ.ค. 2569 (Android phone, screenshot): the home page left a big empty band yet the footer's second
+// line and the build line sat below the screen. 100dvh on that browser is taller than what you can see, so the
+// page's floor is set to the height that is really visible (window.innerHeight) — never more than 100dvh.
+function syncVisibleHeight() {
+  const h = window.innerHeight
+  if (h > 0) document.documentElement.style.setProperty('--app-visible-h', h + 'px')
+}
 onMounted(() => {
+  syncVisibleHeight()
+  window.addEventListener('resize', syncVisibleHeight)
   uninstallFocusClear = installFocusClear()
   headerHide = installHeaderHide({ active: () => isStudio.value && isCompact(), pinned: () => shellMenu.value != null })
   dockRO = new ResizeObserver(scheduleDockClear)
@@ -89,6 +98,7 @@ onMounted(() => {
   scheduleDockClear()
 })
 onBeforeUnmount(() => {
+  window.removeEventListener('resize', syncVisibleHeight)
   uninstallFocusClear?.()
   headerHide?.uninstall()
   if (dockRO) dockRO.disconnect()
