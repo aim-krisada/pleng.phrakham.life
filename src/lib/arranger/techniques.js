@@ -86,22 +86,54 @@ export const TECHNIQUES = [
   },
 ]
 
+// กีตาร์เสียงทอง (พี่เอม 8 ธ.ค. 2569: "ควรมีนะ … คนจะได้รู้ว่าเราใช้เทคนิคอะไรบ้าง"): the guitar's OWN list —
+// every row changes what you hear on a guitar. The piano rows a guitar ignores (เบสมือซ้าย ลูกรับส่ง ประกาย …)
+// are not shown for it, so no switch ever looks broken. Keys start with g so a guitar choice never moves
+// the piano's (both live in the same saved overrides); ไล่ระดับ · ยืดหายใจ · ความเป็นมนุษย์ are shared.
+const onUnlessOff = (k) => ({ read: (c) => c[k] !== false, apply: (c, v) => { c[k] = v } })
+const SHARED = Object.fromEntries(TECHNIQUES.filter((t) => ['contour', 'rubato', 'humanize'].includes(t.key)).map((t) => [t.key, t]))
+export const GUITAR_TECHNIQUES = [
+  {
+    key: 'gPattern', label: 'ลีลาข้อร้อง', hint: 'เกาสายทีละเส้นกับเบสสลับ / ตีคอร์ดเบา ๆ / ดีดครั้งเดียวแล้วค้าง', type: 'choice',
+    options: [{ value: 'hymnPick', label: 'เกา' }, { value: 'hymnStrum', label: 'ตีเบา' }, { value: 'sustained', label: 'ค้างเสียง' }],
+    read: (c) => c.pattern || 'hymnPick', apply: (c, v) => { c.pattern = v },
+  },
+  {
+    key: 'gRefrain', label: 'ลีลาท่อนรับ', hint: 'ท่อนรับเกาถี่เป็นจังหวะ กรีดค้างทุกห้องที่ 4 / เล่นเหมือนข้อร้อง', type: 'choice',
+    options: [{ value: 'hymnDrive', label: 'เป็นจังหวะ' }, { value: 'off', label: 'เหมือนข้อร้อง' }],
+    read: (c) => (c.refrainPattern === 'hymnDrive' ? 'hymnDrive' : 'off'), apply: (c, v) => { c.refrainPattern = v },
+  },
+  {
+    key: 'gCapo', label: 'คาโป้', hint: 'หนีบคอกีตาร์ให้คีย์ที่จับยากได้เสียงสายเปล่า (เลือกช่องให้เองทีละเพลง) / ไม่ใช้', type: 'choice',
+    options: [{ value: 'auto', label: 'อัตโนมัติ' }, { value: 0, label: 'ไม่ใช้' }],
+    read: (c) => (c.capo === 0 ? 0 : 'auto'), apply: (c, v) => { c.capo = v === 0 ? 0 : undefined },
+  },
+  { key: 'gAltBass', label: 'เบสสลับขึ้นลง', hint: 'นิ้วโป้งเล่นเบสตัวหลักสลับตัวที่ห้า', type: 'toggle', ...onUnlessOff('altBass') },
+  { key: 'gWalk', label: 'เบสเดินหาคอร์ดถัดไป', hint: 'ปลายห้องเบสไต่ขั้นไปหาคอร์ดใหม่ เช่น ซอล ลา ที → โด', type: 'toggle', ...onUnlessOff('walkBass') },
+  { key: 'gTuneClear', label: 'หลบทำนอง', hint: 'สายที่ดังทับหรือสูงกว่าทำนองไม่ดีด ทำนองจึงชัด (ใช้ตอนร้องตามด้วย)', type: 'toggle', ...onUnlessOff('tuneClear') },
+  { key: 'gMute', label: 'สายหยุดเสียงเหมือนจริง', hint: 'ดีดสายเดิมซ้ำเสียงเก่าหยุด เปลี่ยนคอร์ดสายที่กดอยู่หยุด สายเปล่าก้องต่อ', type: 'toggle', ...onUnlessOff('stringMute') },
+  { key: 'gSoftEnd', label: 'เพลงช้าจบนุ่ม', hint: 'เพลงช้าจบด้วยเบสหนึ่งตัวแล้วกรีดช้าค้างไว้', type: 'toggle', ...onUnlessOff('softEnd') },
+  SHARED.contour, SHARED.rubato, SHARED.humanize,
+]
+
 export const TECHNIQUE_KEYS = TECHNIQUES.map((t) => t.key)
-const BY_KEY = Object.fromEntries(TECHNIQUES.map((t) => [t.key, t]))
+const ALL = [...TECHNIQUES, ...GUITAR_TECHNIQUES.filter((t) => !TECHNIQUES.includes(t))]
+const BY_KEY = Object.fromEntries(ALL.map((t) => [t.key, t]))
+const listFor = (family) => (family === 'guitar' ? GUITAR_TECHNIQUES : TECHNIQUES)
 
 // Merge the listener's overrides onto a preset's cfg → the cfg the arranger actually runs. Only keys
 // the user explicitly set are applied; everything else stays at the preset's default. Returns a NEW
 // object (never mutates the preset cfg). `overrides` = { <key>: value } from the store.
-export function buildArrangeCfg(presetCfg, overrides = {}) {
+export function buildArrangeCfg(presetCfg, overrides = {}, family = 'piano') {
   const cfg = { ...presetCfg, dynamics: { ...(presetCfg.dynamics || {}) }, embellish: Array.isArray(presetCfg.embellish) ? presetCfg.embellish.slice() : presetCfg.embellish }
-  for (const key of TECHNIQUE_KEYS) {
+  for (const { key } of listFor(family)) {
     if (overrides[key] != null && BY_KEY[key]) BY_KEY[key].apply(cfg, overrides[key])
   }
   return cfg
 }
 
 // The effective value of every technique given a preset + overrides — for the UI's displayed state.
-export function readTechniques(presetCfg, overrides = {}) {
-  const cfg = buildArrangeCfg(presetCfg, overrides)
-  return TECHNIQUES.map((t) => ({ key: t.key, label: t.label, hint: t.hint, type: t.type, options: t.options, slider: t.slider, value: t.read(cfg) }))
+export function readTechniques(presetCfg, overrides = {}, family = 'piano') {
+  const cfg = buildArrangeCfg(presetCfg, overrides, family)
+  return listFor(family).map((t) => ({ key: t.key, label: t.label, hint: t.hint, type: t.type, options: t.options, slider: t.slider, value: t.read(cfg) }))
 }

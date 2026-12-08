@@ -246,7 +246,12 @@ watch(arrangeOverrides, (v) => { try { localStorage.setItem(OVERRIDES_KEY, JSON.
 // set one technique (new object → the viewer's computed arrangeCfg + watcher re-schedule fire)
 export function setArrangeOverride(key, value) { arrangeOverrides.value = { ...arrangeOverrides.value, [key]: value } }
 // back to the preset defaults (clear all overrides)
-export function resetArrangeOverrides() { arrangeOverrides.value = {} }
+export function resetArrangeOverrides(keys = null) {
+  if (!keys) { arrangeOverrides.value = {}; return }
+  const next = { ...arrangeOverrides.value }
+  for (const k of keys) delete next[k]
+  arrangeOverrides.value = next
+}
 
 // ---- ensemble mode + lead instrument (B107 P2 · แกน 1 "เสียง") ----
 // The spec's axis 1: เดี่ยว (one instrument the whole song) vs เต็มวง/นำวง (a lead instrument +

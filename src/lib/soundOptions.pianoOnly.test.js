@@ -17,8 +17,8 @@ describe('PIANO-ONLY — what the picker offers', () => {
     expect(ENSEMBLE_OPTS.map((o) => o.value)).toEqual(['solo'])
   })
 
-  it('เครื่องดนตรี offers เปียโน only — no กีตาร์, no "เร็ว ๆ นี้" placeholders', () => {
-    expect(INSTRUMENT_OPTS.map((o) => o.value)).toEqual(['grand'])
+  it('เครื่องดนตรี offers เปียโน + กีตาร์ (พี่เอม 8 ธ.ค. 2569) — no "เร็ว ๆ นี้" placeholders', () => {
+    expect(INSTRUMENT_OPTS.map((o) => o.value)).toEqual(['grand', 'nylon'])
     expect(INSTRUMENT_OPTS.some((o) => o.disabled)).toBe(false)
   })
 
@@ -33,7 +33,7 @@ describe('PIANO-ONLY — what the picker offers', () => {
   it('is driven by ONE switch, so flipping it restores เต็มวง + the other instruments', () => {
     expect(PIANO_ONLY).toBe(true)
     expect(ENABLED_ENSEMBLES).toEqual(['solo'])
-    expect(ENABLED_INSTRUMENTS).toEqual(['grand'])
+    expect(ENABLED_INSTRUMENTS).toEqual(['grand', 'nylon'])
   })
 })
 
@@ -49,10 +49,10 @@ async function freshStore(seed) {
 describe('PIANO-ONLY — a stale pick from before must not strand anyone', () => {
   beforeEach(() => { localStorage.clear() })
 
-  it('ฝึกร้อง: an old "เต็มวง" + "กีตาร์" pick falls back to เดี่ยว + เปียโน', async () => {
+  it('ฝึกร้อง: an old "เต็มวง" + "เชลโล" pick falls back to เดี่ยว + เปียโน', async () => {
     const s = await freshStore({
       'pleng.ensembleMode': 'ensemble',
-      'pleng.leadInstrument': 'nylon',
+      'pleng.leadInstrument': 'cello',
     })
     expect(s.ensembleMode.value).toBe('solo')
     expect(s.leadInstrument.value).toBe('grand')
@@ -61,7 +61,7 @@ describe('PIANO-ONLY — a stale pick from before must not strand anyone', () =>
   it('แก้เพลง: its separate keys fall back the same way', async () => {
     const s = await freshStore({
       'pleng.editor.ensemble': 'ensemble',
-      'pleng.editor.instrument': 'nylon',
+      'pleng.editor.instrument': 'cello',
     })
     expect(s.editorEnsemble.value).toBe('solo')
     expect(s.editorInstrument.value).toBe('grand')
@@ -72,7 +72,7 @@ describe('PIANO-ONLY — a stale pick from before must not strand anyone', () =>
     s.setEnsembleMode('ensemble')
     s.setLeadInstrument('cello')
     s.setEditorEnsemble('ensemble')
-    s.setEditorInstrument('nylon')
+    s.setEditorInstrument('cello')
     expect(s.ensembleMode.value).toBe('solo')
     expect(s.leadInstrument.value).toBe('grand')
     expect(s.editorEnsemble.value).toBe('solo')

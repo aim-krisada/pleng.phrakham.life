@@ -39,7 +39,7 @@ describe('precacheFiles', () => {
 describe('soundOptions → what gets precached', () => {
   it('PIANO_ONLY on → piano; off → every instrument', () => {
     expect(PIANO_ONLY).toBe(true)
-    expect(PRECACHE_INSTRUMENTS).toEqual(['grand'])
+    expect(PRECACHE_INSTRUMENTS).toEqual(['grand', 'nylon'])
     expect(precacheInstruments(false, ['grand', 'nylon'])).toBeNull()
   })
 

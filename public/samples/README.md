@@ -20,7 +20,7 @@ or images); `.gitattributes` marks them `-text -diff`.
 |---|---|---|---|
 | Grand piano | SplendidGrandPiano | Splendid Grand (AKAI) | Public Domain |
 | Felt | SplendidGrandPiano + low-pass | = Grand (no files) | Public Domain |
-| Nylon guitar | Sampler (preset, 3 velocity layers, stereo) | Meta Nylon Guitar — github.com/facebookincubator/Meta-open-sound (every 2nd semitone E2–B5, one open-position string per note, 6 s, +7.5 dB, ogg q4) | CC0 |
+| Nylon guitar | Sampler (preset, 2 velocity layers: finger + soft pick, stereo) | Meta Nylon Guitar — github.com/facebookincubator/Meta-open-sound (every 2nd semitone E2–B5, one open-position string per note, 6 s, gentle treble cut, ogg q4 · tools/build-nylon-samples.py) | CC0 |
 | Cello | Sampler (preset) | Bigcat cello | CC0 |
 | Violin | Sampler (preset) | VSCO-2-CE Solo Violin | CC0 |
 | Steel guitar | Soundfont | FluidR3_GM | CC-BY 3.0 |

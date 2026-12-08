@@ -21,13 +21,16 @@ export const SOUND_OPTS = [
 //    ถ้าจะเปิดเฉพาะเชลโล่: คง PIANO_ONLY = true แล้วเติม 'cello' ใน ENABLED_INSTRUMENTS + ลบ
 //    `disabled` ของมันใน ALL_INSTRUMENT_OPTS.
 export const PIANO_ONLY = true
+// กีตาร์เสียงทอง (พี่เอม 8 ธ.ค. 2569 "ฟังในมือถือแล้วโอเค · เพิ่มเข้าไปในระบบ"): the nylon guitar is the one
+// instrument opened beside the piano. Still เดี่ยว only (no เต็มวง) and no "เร็ว ๆ นี้" placeholders.
+export const GUITAR_ON = true
 
 // ค่าที่ "เลือกได้จริง" ในแต่ละแกน — ใช้ทั้งกรองตัวเลือกบน UI และตรวจค่าที่ค้างใน localStorage
 // (store.js) เพื่อให้คนที่เคยเลือก เต็มวง/กีตาร์ ไว้ ตกกลับมาเป็น เปียโน+เดี่ยว อัตโนมัติ.
 export const ENABLED_ENSEMBLES = PIANO_ONLY ? ['solo'] : ['solo', 'ensemble']
-export const ENABLED_INSTRUMENTS = PIANO_ONLY ? ['grand'] : ['grand', 'nylon']
+export const ENABLED_INSTRUMENTS = PIANO_ONLY ? (GUITAR_ON ? ['grand', 'nylon'] : ['grand']) : ['grand', 'nylon']
 // เสียงเครื่องดนตรีที่โหลดเก็บไว้ในเครื่องล่วงหน้า (ใบ v1#166) — เฉพาะที่เว็บเล่นได้จริง.
-// PIANO_ONLY → เปียโนตัวเดียว (120 ไฟล์) · ปิด PIANO_ONLY → null = ทุกเครื่องในคลัง (เต็มวงใช้หลายตัว).
+// PIANO_ONLY → เปียโน (120 ไฟล์) + กีตาร์ถ้า GUITAR_ON (46 ไฟล์ 2.3 MB ⇒ ฟังกีตาร์ได้ตอนไม่มีเน็ตด้วย) · ปิด PIANO_ONLY → null = ทุกเครื่องในคลัง (เต็มวงใช้หลายตัว).
 // ใช้สร้างรายการ samples/manifest.json `precache` ตอน build (vite.config.js · lib/samplePrecache.js).
 export function precacheInstruments(pianoOnly = PIANO_ONLY, enabled = ENABLED_INSTRUMENTS) {
   return pianoOnly ? enabled : null
