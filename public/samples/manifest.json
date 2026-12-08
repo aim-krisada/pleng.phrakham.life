@@ -1,7 +1,7 @@
 {
   "baseUrl": "/samples/",
   "generated": "run tools/assemble-samples-repo.mjs to regenerate",
-  "totalMB": 21.86,
+  "totalMB": 22.7,
   "notes": "All instruments are one-shot (loops:false). durationSec = per-note sustain ceiling; longer holds need re-trigger/overlap. bakedMakeupDb is already applied in the files (do not re-apply). Ranges/velocities per instrument are in the CC0 preset.json / the Grand velocityRange.",
   "instruments": {
     "grand": {
@@ -113,6 +113,29 @@
   },
   "precache": [
     "/samples/CC0/nylon/preset.json",
+    "/samples/CC0/nylon/v0/40.ogg",
+    "/samples/CC0/nylon/v0/42.ogg",
+    "/samples/CC0/nylon/v0/44.ogg",
+    "/samples/CC0/nylon/v0/46.ogg",
+    "/samples/CC0/nylon/v0/48.ogg",
+    "/samples/CC0/nylon/v0/50.ogg",
+    "/samples/CC0/nylon/v0/52.ogg",
+    "/samples/CC0/nylon/v0/54.ogg",
+    "/samples/CC0/nylon/v0/56.ogg",
+    "/samples/CC0/nylon/v0/58.ogg",
+    "/samples/CC0/nylon/v0/60.ogg",
+    "/samples/CC0/nylon/v0/62.ogg",
+    "/samples/CC0/nylon/v0/64.ogg",
+    "/samples/CC0/nylon/v0/66.ogg",
+    "/samples/CC0/nylon/v0/68.ogg",
+    "/samples/CC0/nylon/v0/70.ogg",
+    "/samples/CC0/nylon/v0/72.ogg",
+    "/samples/CC0/nylon/v0/74.ogg",
+    "/samples/CC0/nylon/v0/76.ogg",
+    "/samples/CC0/nylon/v0/78.ogg",
+    "/samples/CC0/nylon/v0/80.ogg",
+    "/samples/CC0/nylon/v0/82.ogg",
+    "/samples/CC0/nylon/v0/83.ogg",
     "/samples/CC0/nylon/v1/40.ogg",
     "/samples/CC0/nylon/v1/42.ogg",
     "/samples/CC0/nylon/v1/44.ogg",
@@ -280,5 +303,5 @@
     "/samples/splendid-grand/samples/PP%20G3.ogg",
     "/samples/splendid-grand/samples/PP%20G4.ogg"
   ],
-  "precacheMB": 15.28
+  "precacheMB": 16.12
 }

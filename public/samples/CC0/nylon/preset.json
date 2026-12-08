@@ -10,6 +10,198 @@
   {
    "velRange": [
     1,
+    54
+   ],
+   "regions": [
+    {
+     "sample": "v0/40",
+     "keyRange": [
+      24,
+      41
+     ],
+     "pitch": 40
+    },
+    {
+     "sample": "v0/42",
+     "keyRange": [
+      42,
+      43
+     ],
+     "pitch": 42
+    },
+    {
+     "sample": "v0/44",
+     "keyRange": [
+      44,
+      45
+     ],
+     "pitch": 44
+    },
+    {
+     "sample": "v0/46",
+     "keyRange": [
+      46,
+      47
+     ],
+     "pitch": 46
+    },
+    {
+     "sample": "v0/48",
+     "keyRange": [
+      48,
+      49
+     ],
+     "pitch": 48
+    },
+    {
+     "sample": "v0/50",
+     "keyRange": [
+      50,
+      51
+     ],
+     "pitch": 50
+    },
+    {
+     "sample": "v0/52",
+     "keyRange": [
+      52,
+      53
+     ],
+     "pitch": 52
+    },
+    {
+     "sample": "v0/54",
+     "keyRange": [
+      54,
+      55
+     ],
+     "pitch": 54
+    },
+    {
+     "sample": "v0/56",
+     "keyRange": [
+      56,
+      57
+     ],
+     "pitch": 56
+    },
+    {
+     "sample": "v0/58",
+     "keyRange": [
+      58,
+      59
+     ],
+     "pitch": 58
+    },
+    {
+     "sample": "v0/60",
+     "keyRange": [
+      60,
+      61
+     ],
+     "pitch": 60
+    },
+    {
+     "sample": "v0/62",
+     "keyRange": [
+      62,
+      63
+     ],
+     "pitch": 62
+    },
+    {
+     "sample": "v0/64",
+     "keyRange": [
+      64,
+      65
+     ],
+     "pitch": 64
+    },
+    {
+     "sample": "v0/66",
+     "keyRange": [
+      66,
+      67
+     ],
+     "pitch": 66
+    },
+    {
+     "sample": "v0/68",
+     "keyRange": [
+      68,
+      69
+     ],
+     "pitch": 68
+    },
+    {
+     "sample": "v0/70",
+     "keyRange": [
+      70,
+      71
+     ],
+     "pitch": 70
+    },
+    {
+     "sample": "v0/72",
+     "keyRange": [
+      72,
+      73
+     ],
+     "pitch": 72
+    },
+    {
+     "sample": "v0/74",
+     "keyRange": [
+      74,
+      75
+     ],
+     "pitch": 74
+    },
+    {
+     "sample": "v0/76",
+     "keyRange": [
+      76,
+      77
+     ],
+     "pitch": 76
+    },
+    {
+     "sample": "v0/78",
+     "keyRange": [
+      78,
+      79
+     ],
+     "pitch": 78
+    },
+    {
+     "sample": "v0/80",
+     "keyRange": [
+      80,
+      81
+     ],
+     "pitch": 80
+    },
+    {
+     "sample": "v0/82",
+     "keyRange": [
+      82,
+      82
+     ],
+     "pitch": 82
+    },
+    {
+     "sample": "v0/83",
+     "keyRange": [
+      83,
+      108
+     ],
+     "pitch": 83
+    }
+   ]
+  },
+  {
+   "velRange": [
+    55,
     79
    ],
    "regions": [
