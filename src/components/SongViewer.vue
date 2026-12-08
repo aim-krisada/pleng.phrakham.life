@@ -870,20 +870,6 @@ function onSeek({ li, si, syk }) {
       <div v-if="song.scripture" class="song-refs">
         <div class="scripture-tag muted">📖 {{ song.scripture }}</div>
       </div>
-      <!-- เปียโน | กีตาร์ (พี่เอม 8 ธ.ค. 2569): the first choice people make, so it sits on the page, one tap —
-           not inside the เสียงดนตรี popover only (where most would never find the guitar). Same store as the popover. -->
-      <div v-if="instrumentChoices.length > 1" class="sv-inst" role="radiogroup" aria-label="ฟังด้วยเครื่องดนตรี">
-        <button
-          v-for="o in instrumentChoices"
-          :key="o.value"
-          type="button"
-          class="sv-instbtn"
-          :class="{ on: o.value === leadInstrument }"
-          role="radio"
-          :aria-checked="o.value === leadInstrument ? 'true' : 'false'"
-          @click="setLeadInstrument(o.value)"
-        >{{ o.icon }} {{ o.short }}</button>
-      </div>
     </header>
 
     <!-- 717 multi-lyric — the words under the SAME melody, switched by segmented tabs that
@@ -934,8 +920,26 @@ function onSeek({ li, si, syk }) {
       <p class="sv-sr-only" aria-live="polite">กำลังแสดงเนื้อร้อง: {{ activeSetName }}</p>
     </div>
 
-    <!-- ใบ v1#158 — ไทย · English · 中文: only for a song with words in more than one language -->
-    <LangToggle :has="songLangList" :marks="songLangMarks" :zh-trad="zhTrad" />
+    <!-- ใบ v1#158 — ไทย · English · 中文 (only for a song with words in more than one language), and on the SAME row
+         🎹 | 🎸 (พี่เอม 8 ธ.ค. 2569: the first choice people make, one tap, on the page — but "ประหยัดแถวไป 1 แถว",
+         so icons only, beside the languages). The name is spoken and shown on hover (aria-label · title). -->
+    <div class="sv-toolrow no-print">
+      <LangToggle :has="songLangList" :marks="songLangMarks" :zh-trad="zhTrad" />
+      <div v-if="instrumentChoices.length > 1" class="sv-inst" role="radiogroup" aria-label="ฟังด้วยเครื่องดนตรี">
+        <button
+          v-for="o in instrumentChoices"
+          :key="o.value"
+          type="button"
+          class="sv-instbtn"
+          :class="{ on: o.value === leadInstrument }"
+          role="radio"
+          :aria-checked="o.value === leadInstrument ? 'true' : 'false'"
+          :aria-label="o.short"
+          :title="o.short"
+          @click="setLeadInstrument(o.value)"
+        ><span aria-hidden="true">{{ o.icon }}</span></button>
+      </div>
+    </div>
 
     <div
       ref="sheetWrap"
@@ -1019,14 +1023,17 @@ function onSeek({ li, si, syk }) {
 
 <style scoped>
 /* เปียโน | กีตาร์ — a two-part pill under the title (same look as ฝึกร้อง | แผ่นเพลง) */
-.sv-inst { display: inline-flex; margin-top: 8px; font-size: 0.95rem; }
+.sv-toolrow { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 10px; }
+.sv-toolrow > :deep(.lang-row) { margin-bottom: 0; }
+.sv-toolrow { margin-bottom: var(--sp-2, 8px); }
+.sv-inst { display: inline-flex; margin-left: auto; }
 .sv-instbtn {
-  height: 40px; padding: 0 16px; border: 1px solid var(--brand); background: var(--card, #fff); color: var(--brand);
-  font: inherit; cursor: pointer;
+  height: 38px; min-width: 46px; padding: 0 10px; border: 1px solid var(--brand); background: var(--card, #fff);
+  font-size: 1.15rem; line-height: 1; cursor: pointer; filter: grayscale(0.6); opacity: 0.75;
 }
 .sv-instbtn:first-child { border-radius: 999px 0 0 999px; }
 .sv-instbtn:last-child { border-radius: 0 999px 999px 0; border-left: 0; }
-.sv-instbtn.on { background: var(--brand); color: #fff; font-weight: 600; }
+.sv-instbtn.on { background: var(--brand); filter: none; opacity: 1; }
 .sv-instbtn:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 /* ใบ v3/pleng#160 — แผ่นเพลง showing: only the bottom bar (and the sound-loading note) stays */
 .sv-root.is-sheet > :not(.sv-keep) { display: none !important; }
