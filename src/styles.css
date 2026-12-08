@@ -136,7 +136,7 @@ input[type='checkbox'], input[type='radio'] { accent-color: var(--brand); width:
    on the viewport's bottom edge when a page's content is short (was floating mid-screen
    on ฝึกร้อง/แผ่นเพลง/แก้ไข/guide/about) and scrolls away normally when content is tall.
    Extends B023, which only reached the song list. */
-#app { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
+#app { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; min-height: min(100dvh, var(--app-visible-h, 100dvh)); }
 
 /* max-width caps at min(design, 100%) so a container never exceeds the viewport:
    main.container is a flex item (flex:1 0 auto below) whose cross-axis width can grow
