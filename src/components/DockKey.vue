@@ -343,9 +343,23 @@ function clampPops() {
   const groupRight = Math.max(0, ...[...host.querySelectorAll('.dk-btnrow > [data-cell]')].map((c) => c.getBoundingClientRect().right))
   // fixed bar: the room is above it. In-flow bar (short window): the whole screen height.
   const room = short.value ? window.innerHeight - 16 : dr.top - 16
+  // พี่เอม 8 ธ.ค. 2569 "ป๊อปอัพควรอยู่ใกล้ปุ่มที่กด ไม่ต้องขยับนิ้วไปไกล": a popover opens over the button that
+  // opened it — its left edge on the button's left when the button is in the left half of the bar, its right
+  // edge on the button's right otherwise (then clamped 8px inside the screen below). Before, every popover sat
+  // at the right end of the bar, so a button on the left opened a menu a thumb's width away.
+  const opener = openId.value && host.querySelector(`[data-cell="${openId.value}"]`)
+  const or = opener ? opener.getBoundingClientRect() : null
   host.querySelectorAll('.dk-pop').forEach((el) => {
     el.style.transform = ''
-    if (groupRight > 0 && dr.width > 0) el.style.right = Math.max(8, Math.round(dr.right - groupRight)) + 'px'
+    el.style.left = ''
+    if (or && or.width > 0 && dr.width > 0) {
+      if (or.left + or.width / 2 < dr.left + dr.width / 2) {
+        el.style.left = Math.max(8, Math.round(or.left - dr.left)) + 'px'
+        el.style.right = 'auto'
+      } else {
+        el.style.right = Math.max(8, Math.round(dr.right - or.right)) + 'px'
+      }
+    } else if (groupRight > 0 && dr.width > 0) el.style.right = Math.max(8, Math.round(dr.right - groupRight)) + 'px'
     if (dr.height > 0) {
       el.style.maxHeight = Math.max(120, Math.floor(room)) + 'px'
       el.style.overflowY = 'auto'
