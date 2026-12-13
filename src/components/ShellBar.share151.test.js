@@ -118,3 +118,15 @@ describe('ใบ#151 — แชร์ in the top bar', () => {
     expect(w.find('.sb-share-note').exists()).toBe(false)
   })
 })
+
+describe('🔍 only where there is no search box (พี่เอม 13 ธ.ค. 2569 · M3 Search)', () => {
+  it('home list (/) has the box at its top → no 🔍; a song page → 🔍 is there', async () => {
+    nav.path = '/'
+    mountBar()
+    expect(w.find('[data-test="sb-search"]').exists()).toBe(false)
+    w.unmount(); w = null
+    nav.path = '/song/abc'
+    mountBar()
+    expect(w.find('[data-test="sb-search"]').exists()).toBe(true)
+  })
+})

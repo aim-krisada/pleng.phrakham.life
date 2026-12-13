@@ -84,25 +84,29 @@ function openEdit() {
 /* ห่อ "ลิงก์แถว + ปุ่มแก้ไข" ให้เป็นพี่น้องกัน ⛔ ไม่ใช่ปุ่มซ้อนในลิงก์ (โครงที่ผิดกติกา).
    ตัวห่อไม่มีหน้าตาของตัวเอง — กรอบและพื้นยังเป็นของ .song-row เหมือนเดิมทุกประการ */
 .song-row-wrap { position: relative; display: flex; align-items: center; gap: var(--sp-2); width: 100%; min-width: 0; }
+/* แถวเรียบ ไม่มีกรอบการ์ด (พี่เอม 13 ธ.ค. 2569 "ทำ" · ตรวจกับ G: Material 3 Lists / Divider) —
+   เส้นบางคั่นใต้แถว เริ่มที่ตัวแถว ⇒ ในเพลงที่ชอบเส้นเริ่มหลังช่องติ๊ก (inset divider) · กดแล้วพื้นเข้มขึ้น (pressed state) */
 .song-row {
   display: flex;
   align-items: flex-start;
   gap: var(--sp-3);
   flex: 1 1 auto;
   min-width: 0;
-  background: var(--bg);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: var(--sp-3) var(--sp-4);
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  padding: var(--sp-3) var(--sp-2);
   cursor: pointer;
   color: var(--ink);
   text-decoration: none;
   min-height: var(--touch-min);
 }
 .song-row:hover { background: var(--cream-hover); }
-/* the song now playing (เพลงที่ชอบ): tinted row + title in the brand colour + moving bars — three cues,
+.song-row:active { background: var(--cream); }
+/* the song now playing (เพลงที่ชอบ): tinted row + title in the brand colour + moving bars — three cues, no frame,
    so it never rests on colour alone (WCAG 1.4.1) */
-.song-row[class*="now-"] { background: var(--cream); border-color: var(--brand); }
+.song-row[class*="now-"] { background: var(--cream); }
 .song-row[class*="now-"] .ttl { color: var(--brand); } /* colour only ⛔ not bold — bold is wider, the title rewraps and the row jumps when a song starts */
 .song-row .no { display: inline-flex; align-items: baseline; justify-content: flex-end; gap: 6px; }
 .song-row .eq { display: inline-flex; align-items: flex-end; gap: 2px; height: 0.8em; }
