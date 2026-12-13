@@ -81,7 +81,7 @@ function openSong() { if (!idle.value && current.value) router.push(`/song/${cur
 
 <template>
   <div v-if="show" class="fq-spacer" :style="{ height: H + 'px' }" aria-hidden="true" />
-  <div v-if="show" class="fq-mini" :class="{ prep: status === 'preparing' }" :data-idle="idle || null" role="region" :aria-label="t('ตัวเล่นเพลงที่ชอบ')" data-test="fq-mini">
+  <div v-if="show" class="fq-mini" :class="{ prep: status === 'preparing' }" :data-idle="idle || null" role="region" :aria-label="t('ตัวเล่นเพลง')" data-test="fq-mini">
     <div v-if="!idle" class="fq-prog" aria-hidden="true"><div :style="{ width: pct + '%' }" /></div>
     <div v-if="hasTop" class="fq-top">
       <button v-if="!idle" type="button" class="fq-info" :title="t('เปิดเพลง {title}', { title })" data-test="fq-info" @click="openSong">

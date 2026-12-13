@@ -515,4 +515,7 @@ export default {
   "ทั้งหมด 1 หน้า A4": "1 A4 page total",
   // หมายเหตุใต้ชื่อเพลงที่เว็บแปลเอง — คำจาก G (13 ธ.ค. 2569)
   "ชื่อเพลงนี้เว็บแปลเอง ยังไม่ใช่ชื่อจากหนังสือ": "This title was translated by the site; it is not from the hymnal.",
+  // เล่นทั้งเล่ม — คำจาก G (N ใส่ "hymnal" ซ้ำกับชื่อเล่ม) 13 ธ.ค. 2569
+  "ตัวเล่นเพลง": "Music player",
+  "เล่นเล่ม {book}": "Play {book}",
 }

@@ -89,6 +89,30 @@ export function setAllPicked(ids, on) {
   writeJson(PICK_KEY, [...next])
 }
 
+// ---- ติ๊กเลือกในเล่ม (พี่เปา · พี่เอม 13 ธ.ค. 2569) ----
+// หน้าแรกติ๊กเลือกเล่ม · ในเล่มติ๊กเลือกเพลง — แบบเดียวกับเพลงที่ชอบ: เริ่มติ๊กไว้ทุกอัน จำเฉพาะอันที่เอาติ๊กออก
+// แยกกล่องจากเพลงที่ชอบ ⇒ เอาติ๊กออกในเล่มไม่ไปกระทบหน้าเพลงที่ชอบ
+export function pickSet(key) {
+  const off = ref(new Set((readJson(key, []) || []).map(String)))
+  const save = (next) => { off.value = next; writeJson(key, [...next]) }
+  return {
+    off,
+    isPicked: (id) => !off.value.has(String(id)),
+    setPicked(id, on) {
+      const next = new Set(off.value)
+      if (on) next.delete(String(id)); else next.add(String(id))
+      save(next)
+    },
+    setAllPicked(ids, on) {
+      const next = new Set(off.value)
+      for (const id of ids) { if (on) next.delete(String(id)); else next.add(String(id)) }
+      save(next)
+    },
+  }
+}
+export const bookSongPicks = pickSet('pleng.bookQueue.skip')
+export const bookPicks = pickSet('pleng.bookQueue.skipBooks')
+
 // ---- โหมดวน / สลับ ----
 export const repeatMode = ref(REPEAT_MODES.includes(readJson(MODE_KEY, 'all')) ? readJson(MODE_KEY, 'all') : 'all')
 export function cycleRepeat() {
@@ -161,11 +185,12 @@ const metaOf = (song, opts) => ({ id: song.id, inst: opts.instrument || 'grand',
 
 // ---- เตรียมล่วงหน้า (พี่เอม 13 ธ.ค. 2569 "ระหว่างที่เล่นเพลงนึงก็เตรียมเพลงอื่นไปด้วย" · แบบที่พี่เอมอนุมัติ) ----
 // 'all' = every ticked song, one after another, each kept on the device · 'next' = only the next song ·
-// 'off' = none (each song is made when it is reached). Default 'all'.
+// 'off' = none (each song is made when it is reached). Default 'next' (was 'all' until 13 ธ.ค. 2569).
 // It stops by itself — never on the listener's word only — when the phone should be spared (G + N review):
 // Data Saver on, or the battery under 30% and not charging. A phone with ≤ 2 GB memory does 'next' only.
 export const AHEAD_MODES = ['all', 'next', 'off']
-export const aheadMode = ref(AHEAD_MODES.includes(readJson(AHEAD_KEY, 'all')) ? readJson(AHEAD_KEY, 'all') : 'all')
+// ค่าตั้งต้น = เตรียมแค่เพลงถัดไป (พี่เอม 13 ธ.ค. 2569 — เล่นทั้งเล่มได้แล้ว เตรียมทุกเพลงจะเยอะเกิน) · คนที่เลือกเองไว้ได้ตามที่เลือก
+export const aheadMode = ref(AHEAD_MODES.includes(readJson(AHEAD_KEY, 'next')) ? readJson(AHEAD_KEY, 'next') : 'next')
 export function setAheadMode(m) {
   if (!AHEAD_MODES.includes(m)) return
   aheadMode.value = m
@@ -390,7 +415,9 @@ function onEnded() {
 }
 
 // Start a list. Called from the button press itself, so the phone allows the sound.
-export function startQueue(songs) {
+let album = ''
+export function startQueue(songs, albumName = '') {
+  album = albumName
   if (!songs?.length) return
   window.dispatchEvent(new CustomEvent('pleng:queue-start')) // the song page stops its own playing
   const a = el()
@@ -467,7 +494,7 @@ function setMetadata(song) {
   s.metadata = new window.MediaMetadata({
     title: [song.number, shownTitle(song)].filter((x) => x != null && x !== '').join(' '),
     artist: t('เพลง.พระคำ.ชีวิต'),
-    album: t('เพลงที่ชอบ'),
+    album: album || t('เพลงที่ชอบ'),
     artwork: [
       { src: base + 'android-chrome-192x192.png', sizes: '192x192', type: 'image/png' },
       { src: base + 'android-chrome-512x512.png', sizes: '512x512', type: 'image/png' },

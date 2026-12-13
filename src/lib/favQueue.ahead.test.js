@@ -51,8 +51,12 @@ beforeEach(async () => {
 afterEach(() => { Q.stop(); delete navigator.connection })
 
 describe('เตรียมล่วงหน้า', () => {
-  it('ทุกเพลงในรายการ (ค่าเริ่มต้น): every ticked song is made once and kept', async () => {
-    expect(Q.aheadMode.value).toBe('all')
+  it('ค่าเริ่มต้นคือเตรียมแค่เพลงถัดไป (พี่เอม 13 ธ.ค. 2569 — เล่นทั้งเล่มได้แล้ว)', () => {
+    expect(Q.aheadMode.value).toBe('next')
+  })
+
+  it('ทุกเพลงในรายการ: every ticked song is made once and kept', async () => {
+    Q.setAheadMode('all')
     Q.startQueue(songs)
     await settle()
     expect(made.sort()).toEqual(['a:grand', 'b:grand', 'c:grand', 'd:grand'])
@@ -76,6 +80,7 @@ describe('เตรียมล่วงหน้า', () => {
 
   it('stops by itself when Data Saver is on, and says why', async () => {
     Object.defineProperty(navigator, 'connection', { value: { saveData: true }, configurable: true })
+    Q.setAheadMode('all')
     Q.startQueue(songs)
     await settle()
     expect(made.sort()).toEqual(['a:grand', 'b:grand']) // the next one still, so the list does not stall
@@ -101,6 +106,7 @@ describe('เตรียมล่วงหน้า', () => {
   })
 
   it('switching instrument mid-song: the new sound is made, the piano files stay', async () => {
+    Q.setAheadMode('all')
     Q.startQueue(songs)
     await settle()
     made.length = 0
