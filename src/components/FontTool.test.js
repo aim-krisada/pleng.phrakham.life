@@ -30,7 +30,7 @@ describe('ใบ#142 — the top-bar Aa', () => {
     const btn = w.find('.ft-btn')
     expect(btn.exists()).toBe(true)
     expect(btn.text()).toBe('Aa')
-    expect(btn.attributes('aria-label')).toBe('ขนาดตัวอักษร')
+    expect(btn.attributes('aria-label')).toBe('ขนาดตัวอักษรและภาษา')
     expect(btn.attributes('aria-expanded')).toBe('false')
     expect(w.find('.ft-menu').exists()).toBe(false)
     await openPop()
@@ -100,7 +100,7 @@ describe('ใบ#142 — the top-bar Aa', () => {
   it('AC4 — ไม่มีหัว / มีหัว sit in the same popup with ก ข ค samples; the pick applies at once and is remembered', async () => {
     mountT()
     await openPop()
-    const opts = w.findAll('.sb-font-opts')[0].findAll('button')
+    const opts = w.findAll('.sb-font-opts:not(.ft-lang-opts)')[0].findAll('button')
     expect(opts).toHaveLength(2)
     expect(w.find('.sb-font-opts').attributes('role')).toBe('radiogroup')
     expect(opts[0].text()).toContain('ไม่มีหัว')
@@ -131,7 +131,7 @@ describe('ใบ#142 — the top-bar Aa', () => {
   it('ความหนา — default ปกติ; หนา applies at once and is remembered', async () => {
     mountT()
     await openPop()
-    const g = w.findAll('.sb-font-opts')[1]
+    const g = w.findAll('.sb-font-opts:not(.ft-lang-opts)')[1]
     expect(g.attributes('aria-label')).toBe('ความหนาของเนื้อเพลง')
     const [normal, bold] = g.findAll('button')
     expect(normal.attributes('aria-checked')).toBe('true')
@@ -141,5 +141,23 @@ describe('ใบ#142 — the top-bar Aa', () => {
     await normal.trigger('click')
     expect(localStorage.getItem('pleng.fontBold')).toBe('0')
     expect(document.documentElement.hasAttribute('data-bold')).toBe(false)
+  })
+})
+
+describe('ภาษาของหน้าจอ in the Aa popup (พี่เอม 13 ธ.ค. 2569)', () => {
+  it('offers ไทย · English · 中文, each in its own script, and switches the whole screen', async () => {
+    const { uiLang, setUiLang } = await import('../lib/i18n.js')
+    setUiLang('th')
+    mountT()
+    await openPop()
+    const btns = w.findAll('.ft-lang-opts button')
+    expect(btns.map((b) => b.text())).toEqual(['ไทย', 'English', '中文'])
+    expect(btns[0].attributes('aria-checked')).toBe('true')
+    expect(w.find('.ft-step-txt').text()).toBe('ก−')
+    await btns[1].trigger('click')
+    expect(uiLang.value).toBe('en')
+    expect(w.findAll('.ft-lang-opts button')[1].attributes('aria-checked')).toBe('true')
+    expect(w.find('.ft-step-txt').text()).toBe('A−')
+    setUiLang('th')
   })
 })

@@ -3,6 +3,7 @@ import { ref, computed } from 'vue'
 import { currentSong, soundMode } from '../store.js'
 import { downloadSong } from '../lib/jsonIO.js'
 import { songBasename } from '../lib/songName.js'
+import { t } from '../lib/i18n.js'
 
 // Top-right navbar download tool (like phrakham.life2's) — shown only while a
 // song is open in the viewer.
@@ -23,7 +24,7 @@ function fmtDur(s) {
   s = Math.max(0, Math.round(s))
   const m = Math.floor(s / 60)
   const sec = s % 60
-  return m ? `${m} นาที ${sec} วิ` : `${sec} วิ`
+  return m ? t('{m} นาที {s} วิ', { m, s: sec }) : t('{s} วิ', { s: sec })
 }
 function fmtSize(bytes) {
   return bytes >= 1024 * 1024
@@ -100,7 +101,7 @@ function downloadJson() {
     <button
       class="pk-tool-btn"
       :aria-expanded="open"
-      aria-label="ดาวน์โหลดเพลงนี้"
+      :aria-label="t('ดาวน์โหลดเพลงนี้')"
       @click="open = !open"
       @keydown.esc="open = false"
     >
@@ -111,33 +112,34 @@ function downloadJson() {
       </svg>
     </button>
     <div v-if="open" class="pk-tool-menu" role="menu">
-      <button role="menuitem" @click="printPdf">🖨️ พิมพ์ / บันทึกเป็น PDF (A4)</button>
-      <button role="menuitem" @click="downloadJson">⬇️ ดาวน์โหลดข้อมูลเพลง (JSON)</button>
+      <button role="menuitem" @click="printPdf">🖨️ {{ t('พิมพ์ / บันทึกเป็น PDF (A4)') }}</button>
+      <button role="menuitem" @click="downloadJson">⬇️ {{ t('ดาวน์โหลดข้อมูลเพลง (JSON)') }}</button>
       <button role="menuitem" :disabled="mp3Busy" @click="downloadMp3">
-        <template v-if="!mp3Busy">⬇️ ดาวน์โหลดเสียง (MP3)</template>
-        <template v-else-if="mp3Stage === 'encode'">⏳ กำลังบีบอัด MP3 · {{ mp3Pct }}%</template>
-        <template v-else>⏳ กำลังเตรียมเสียง…</template>
+        <template v-if="!mp3Busy">⬇️ {{ t('ดาวน์โหลดเสียง (MP3)') }}</template>
+        <template v-else-if="mp3Stage === 'encode'">⏳ {{ t('กำลังบีบอัด MP3 · {pct}%', { pct: mp3Pct }) }}</template>
+        <template v-else>⏳ {{ t('กำลังเตรียมเสียง…') }}</template>
       </button>
       <!-- staged progress: up-front estimate → determinate bar + ETA while encoding -->
       <div v-if="mp3Busy" class="pk-mp3-prog" role="status" aria-live="polite">
         <p v-if="mp3Est" class="pk-mp3-est">
-          ไฟล์เสียง ~{{ fmtSize(mp3Est.bytes) }} · ยาว {{ fmtDur(mp3Est.seconds) }}
+          {{ t('ไฟล์เสียง ~{size} · ยาว {dur}', { size: fmtSize(mp3Est.bytes), dur: fmtDur(mp3Est.seconds) }) }}
         </p>
         <progress
           v-if="mp3Stage === 'encode'"
           :value="mp3Pct"
           max="100"
-          :aria-label="`บีบอัด MP3 ${mp3Pct}%`"
+          :aria-label="t('บีบอัด MP3 {pct}%', { pct: mp3Pct })"
         ></progress>
-        <progress v-else aria-label="กำลังเรนเดอร์เสียง"></progress>
+        <progress v-else :aria-label="t('กำลังเรนเดอร์เสียง')"></progress>
         <p class="pk-mp3-step">
           <template v-if="mp3Stage === 'encode'">
-            บีบอัด MP3 · {{ mp3Pct }}%<template v-if="mp3Eta != null"> · เหลือ ~{{ fmtDur(mp3Eta) }}</template>
+            <template v-if="mp3Eta != null">{{ t('บีบอัด MP3 · {pct}% · เหลือ ~{eta}', { pct: mp3Pct, eta: fmtDur(mp3Eta) }) }}</template>
+            <template v-else>{{ t('บีบอัด MP3 · {pct}%', { pct: mp3Pct }) }}</template>
           </template>
-          <template v-else>กำลังเรนเดอร์เสียง…</template>
+          <template v-else>{{ t('กำลังเรนเดอร์เสียง…') }}</template>
         </p>
       </div>
-      <p v-if="mp3Error" class="pk-tool-err" role="alert">{{ mp3Error }}</p>
+      <p v-if="mp3Error" class="pk-tool-err" role="alert">{{ t(mp3Error) }}</p>
     </div>
   </div>
 </template>

@@ -7,6 +7,7 @@
 //   - head line: only items the song HAS — no key, no meter, no refs → that item is simply left out, and a
 //     song with none of them gets no line at all (no blank, no dash).
 import { computed } from 'vue'
+import { t } from '../lib/i18n.js'
 
 const props = defineProps({
   title: { type: String, default: '' },
@@ -27,7 +28,7 @@ const hasHead = computed(() => props.head && !!(props.info.key || props.info.met
   <!-- ใบ v3/pleng#123 — the song's key and meter, once, at the top left above the first line of music
        (where a printed score and a โน้ตตัวเลข book put them). On screen and on paper. -->
   <p v-if="hasHead" class="sheet-head">
-    <span v-if="info.key" class="sheet-head-item">คีย์ <b>{{ info.key }}</b></span>{{ info.key && info.meter ? ' ' : '' }}<span v-if="info.meter" class="sheet-head-item">จังหวะ <b>{{ info.meter }}</b></span>{{ (info.key || info.meter) && info.refs ? ' ' : '' }}<span v-if="info.refs" class="sheet-head-item sheet-head-refs">อ้างอิง <b>{{ info.refs }}</b></span><span v-if="book" class="sheet-head-item sheet-head-book no-print" data-test="head-book">{{ book }}</span>
+    <span v-if="info.key" class="sheet-head-item">{{ t('คีย์') }} <b>{{ info.key }}</b></span>{{ info.key && info.meter ? ' ' : '' }}<span v-if="info.meter" class="sheet-head-item">{{ t('จังหวะ') }} <b>{{ info.meter }}</b></span>{{ (info.key || info.meter) && info.refs ? ' ' : '' }}<span v-if="info.refs" class="sheet-head-item sheet-head-refs">{{ t('อ้างอิง') }} <b>{{ info.refs }}</b></span><span v-if="book" class="sheet-head-item sheet-head-book no-print" data-test="head-book">{{ book }}</span>
   </p>
 </template>
 

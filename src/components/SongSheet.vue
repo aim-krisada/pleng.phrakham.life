@@ -12,6 +12,7 @@ import { layoutRect } from '../lib/layoutRect.js'
 import { openingKey, openingMeter, songHeadInfo } from '../lib/songHead.js'
 import NoteRow from './NoteRow.vue'
 import SongHead from './SongHead.vue'
+import { t, sectionName } from '../lib/i18n.js'
 
 const props = defineProps({
   content: { type: Object, required: true }, // { key, timeSignature, lines }
@@ -962,17 +963,17 @@ watch(
         <span v-if="pi === firstBar(row) && rowLabels(row.li)" class="stack-labels" aria-hidden="true"><span v-for="(lb, ri) in rowLabels(row.li)" :key="ri" class="stack-label">{{ lb }}</span></span>
         <!-- ใบ#116 — a long line written as two lyric lines: an empty full-width box that ends the row -->
         <span v-if="cutBefore(row.li, part)" class="lyric-cut" aria-hidden="true" />
-        <span v-if="part.type === 'section'" class="section-label">♦ {{ part.name }}<span v-if="part.rubric" class="section-rubric">({{ part.rubric }})</span><span v-if="part.key" class="section-key">คีย์ {{ part.key }}</span><span v-if="part.meter" class="section-meter" :aria-label="'จังหวะ ' + part.meter">{{ part.meter }}</span></span>
+        <span v-if="part.type === 'section'" class="section-label">♦ {{ sectionName(part.name) }}<span v-if="part.rubric" class="section-rubric">({{ t(part.rubric) }})</span><span v-if="part.key" class="section-key">{{ t('คีย์ {key}', { key: part.key }) }}</span><span v-if="part.meter" class="section-meter" :aria-label="t('จังหวะ {meter}', { meter: part.meter })">{{ part.meter }}</span></span>
         <!-- ใบ#159 (พี่เปา 14 พ.ย.) — its own row above the line, boxed like the "3/4" beside "♦ รับ", so the notes
              of this line start where every other line's do. `section-label` = a heading row, which fit-lines
              leaves out when it measures how wide the line is -->
-        <span v-else-if="part.type === 'meter'" v-show="noteOn(row.first)" class="section-label line-meter" :aria-label="'เปลี่ยนจังหวะเป็น ' + part.ts"><span class="section-meter">{{ part.ts }}</span></span>
+        <span v-else-if="part.type === 'meter'" v-show="noteOn(row.first)" class="section-label line-meter" :aria-label="t('เปลี่ยนจังหวะเป็น {ts}', { ts: part.ts })"><span class="section-meter">{{ part.ts }}</span></span>
         <span v-else-if="part.type === 'marker'" class="section-marker">{{ part.label }}</span>
         <span v-else-if="part.type === 'label'" class="line-label">{{ part.text }}</span>
         <span v-else-if="part.type === 'end'" v-show="noteOn(row.first)" class="bar-final" aria-hidden="true"><i class="bf-thin" /><i class="bf-thick" /></span>
-        <span v-else-if="part.type === 'repeat-start'" v-show="noteOn(row.first)" class="repeat-mark rep-start" aria-label="เริ่มเล่นซ้ำ"><i class="rep-bar" /><i class="rep-thin" /><i class="rep-dots" /></span>
-        <span v-else-if="part.type === 'repeat-end'" v-show="noteOn(row.first)" class="repeat-mark rep-end" aria-label="วนกลับไปเล่นซ้ำ"><i class="rep-dots" /><i class="rep-thin" /><i class="rep-bar" /></span>
-        <span v-else-if="part.type === 'repeat-both'" v-show="noteOn(row.first)" class="repeat-mark rep-both" aria-label="วนกลับไปเล่นซ้ำ แล้วเริ่มเล่นซ้ำท่อนต่อไป"><i class="rep-dots" /><i class="rep-thin" /><i class="rep-bar" /><i class="rep-thin" /><i class="rep-dots" /></span>
+        <span v-else-if="part.type === 'repeat-start'" v-show="noteOn(row.first)" class="repeat-mark rep-start" :aria-label="t('เริ่มเล่นซ้ำ')"><i class="rep-bar" /><i class="rep-thin" /><i class="rep-dots" /></span>
+        <span v-else-if="part.type === 'repeat-end'" v-show="noteOn(row.first)" class="repeat-mark rep-end" :aria-label="t('วนกลับไปเล่นซ้ำ')"><i class="rep-dots" /><i class="rep-thin" /><i class="rep-bar" /></span>
+        <span v-else-if="part.type === 'repeat-both'" v-show="noteOn(row.first)" class="repeat-mark rep-both" :aria-label="t('วนกลับไปเล่นซ้ำ แล้วเริ่มเล่นซ้ำท่อนต่อไป')"><i class="rep-dots" /><i class="rep-thin" /><i class="rep-bar" /><i class="rep-thin" /><i class="rep-dots" /></span>
         <span v-else-if="part.type === 'volta'" v-show="noteOn(row.first)" class="volta-tag">{{ part.num }}.</span>
         <!-- ใบ#100/#104/#110 — เนื้อล้วน written joined: the bars of the line flow as ONE run of words, each วรรค
              in its own box (.phrase) so it moves to the next line whole, or — wider than the line — wraps

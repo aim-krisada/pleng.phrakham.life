@@ -10,6 +10,7 @@
 import { ref, watch, nextTick, onBeforeUnmount } from 'vue'
 import Icon from './Icon.vue'
 import { installSheet, closeInstallSheet } from '../lib/pwaInstall.js'
+import { t } from '../lib/i18n.js'
 
 const panel = ref(null)
 
@@ -66,7 +67,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey, true))
             <template v-for="(p, j) in step" :key="j">
               <span v-if="p.k != null" class="is-key">
                 <Icon v-if="p.icon" :name="p.icon" :size="15" class="is-key-ico" />
-                <span v-if="p.icon && !p.k" class="sr-only">แชร์</span>{{ p.k }}
+                <span v-if="p.icon && !p.k" class="sr-only">{{ t('แชร์') }}</span>{{ p.k }}
               </span>
               <template v-else>{{ p.t }}</template>
             </template>
@@ -81,7 +82,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey, true))
       >{{ installSheet.action.label }}</a>
       <p v-if="installSheet.note" class="is-note">{{ installSheet.note }}</p>
 
-      <button type="button" class="is-btn is-close" @click="closeInstallSheet">เข้าใจแล้ว</button>
+      <button type="button" class="is-btn is-close" @click="closeInstallSheet">{{ t('เข้าใจแล้ว') }}</button>
     </div>
   </div>
 </template>

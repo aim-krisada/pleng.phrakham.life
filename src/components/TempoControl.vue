@@ -21,6 +21,7 @@
 import { ref, computed, watch, onBeforeUnmount } from 'vue'
 import Icon from './Icon.vue'
 import NumberEntry from './NumberEntry.vue'
+import { t } from '../lib/i18n.js'
 import { TEMPO_MARKS, TEMPO_MIN, TEMPO_MAX, TEMPO_STEP, clampTempo } from '../lib/midi.js'
 import { createTapper, TAP_MIN } from '../lib/tapTempo.js'
 
@@ -93,7 +94,7 @@ onBeforeUnmount(stopHold)
 const MARK_SHORT = { 40: 'Grave', 50: 'Largo', 60: 'Larghetto', 70: 'Adagio', 92: 'Andante', 110: 'Moderato', 130: 'Allegro', 150: 'Vivace', 180: 'Presto' }
 const chips = computed(() => {
   const out = []
-  if (props.songBpm) out.push({ value: clampTempo(props.songBpm), name: 'ตามเพลง' })
+  if (props.songBpm) out.push({ value: clampTempo(props.songBpm), name: 'ตามเพลง', song: true })
   for (const m of TEMPO_MARKS) {
     if (out.some((c) => c.value === m.value)) continue
     out.push({ value: m.value, name: MARK_SHORT[m.value] || '' })
@@ -132,11 +133,15 @@ const tapHint = computed(() => {
   const s = tapState.value
   // when a tap was read as a whole BAR we say so, so the singer can see the web understood
   // the waltz/6-8 the way they are counting it
-  if (s.ok) return `ได้ ♩=${s.bpm} แล้ว${s.perBar ? ' (นับ 1 เคาะ = 1 ห้อง)' : ''} — เคาะต่อได้เพื่อให้แม่นขึ้น`
-  if (s.reason === 'uneven') return 'เคาะไม่สม่ำเสมอ — เริ่มเคาะใหม่อีกครั้ง'
-  if (s.reason === 'range') return 'เร็วหรือช้าเกินกว่าจะร้องตามได้ — เริ่มเคาะใหม่'
+  if (s.ok) {
+    return s.perBar
+      ? t('ได้ ♩={bpm} แล้ว (นับ 1 เคาะ = 1 ห้อง) — เคาะต่อได้เพื่อให้แม่นขึ้น', { bpm: s.bpm })
+      : t('ได้ ♩={bpm} แล้ว — เคาะต่อได้เพื่อให้แม่นขึ้น', { bpm: s.bpm })
+  }
+  if (s.reason === 'uneven') return t('เคาะไม่สม่ำเสมอ — เริ่มเคาะใหม่อีกครั้ง')
+  if (s.reason === 'range') return t('เร็วหรือช้าเกินกว่าจะร้องตามได้ — เริ่มเคาะใหม่')
   const left = Math.max(1, TAP_MIN - s.taps)
-  return s.taps ? `เคาะอีก ${left} ครั้ง` : `แตะตามจังหวะที่ร้อง อย่างน้อย ${TAP_MIN} ครั้ง`
+  return s.taps ? t('เคาะอีก {n} ครั้ง', { n: left }) : t('แตะตามจังหวะที่ร้อง อย่างน้อย {n} ครั้ง', { n: TAP_MIN })
 })
 const tapBad = computed(() => !tapState.value.ok && (tapState.value.reason === 'uneven' || tapState.value.reason === 'range'))
 </script>
@@ -147,29 +152,29 @@ const tapBad = computed(() => !tapState.value.ok && (tapState.value.reason === '
     class="tc-trig"
     :class="{ on: open }"
     :aria-expanded="open"
-    :aria-label="`ความเร็ว ${bpm} ต่อนาที — แตะเพื่อปรับ`"
-    title="ความเร็ว — ปรับ หรือเคาะตามจังหวะที่ร้อง"
+    :aria-label="t('ความเร็ว {bpm} ต่อนาที — แตะเพื่อปรับ', { bpm })"
+    :title="t('ความเร็ว — ปรับ หรือเคาะตามจังหวะที่ร้อง')"
     @click.stop="emit('toggle')"
   >
     <Icon name="gauge" :size="17" /><b class="tc-num">{{ bpm }}</b>
   </button>
 
-  <div v-if="open" class="dk-pop tc-pop" role="group" aria-label="ความเร็ว" @click.stop>
-    <div class="tc-head">ความเร็ว</div>
+  <div v-if="open" class="dk-pop tc-pop" role="group" :aria-label="t('ความเร็ว')" @click.stop>
+    <div class="tc-head">{{ t('ความเร็ว') }}</div>
 
     <!-- ① ลด / เพิ่ม — one tap = 1, hold = keeps walking faster · 44px targets, reachable with a thumb -->
     <div class="tc-main">
       <button
-        class="tc-step" :disabled="atMin" aria-label="ช้าลง"
+        class="tc-step" :disabled="atMin" :aria-label="t('ช้าลง')"
         @pointerdown="holdStart(-1, $event)" @pointerup="stopHold" @pointerleave="stopHold" @pointercancel="stopHold"
         @click="onStepClick(-1)" @contextmenu.prevent
       ><Icon name="minus" :size="22" /></button>
       <div class="tc-read" aria-live="polite">
-        <b class="tc-big"><NumberEntry :value="bpm" :min="TEMPO_MIN" :max="TEMPO_MAX" label="ความเร็ว" @set="set" /></b>
-        <span class="tc-unit">ครั้ง/นาที</span>
+        <b class="tc-big"><NumberEntry :value="bpm" :min="TEMPO_MIN" :max="TEMPO_MAX" :label="t('ความเร็ว')" @set="set" /></b>
+        <span class="tc-unit">{{ t('ครั้ง/นาที') }}</span>
       </div>
       <button
-        class="tc-step" :disabled="atMax" aria-label="เร็วขึ้น"
+        class="tc-step" :disabled="atMax" :aria-label="t('เร็วขึ้น')"
         @pointerdown="holdStart(1, $event)" @pointerup="stopHold" @pointerleave="stopHold" @pointercancel="stopHold"
         @click="onStepClick(1)" @contextmenu.prevent
       ><Icon name="plus" :size="22" /></button>
@@ -179,12 +184,12 @@ const tapBad = computed(() => !tapState.value.ok && (tapState.value.reason === '
     <button
       class="tc-tap"
       :class="{ hit: tapFlash }"
-      aria-label="เคาะตามจังหวะ"
+      :aria-label="t('เคาะตามจังหวะ')"
       @click.stop="onTap"
-    >เคาะตามจังหวะ</button>
+    >{{ t('เคาะตามจังหวะ') }}</button>
     <div class="tc-taprow">
       <span class="tc-taphint" :class="{ bad: tapBad }" aria-live="polite">{{ tapHint }}</span>
-      <button v-if="tapState.taps" class="tc-tapreset" aria-label="เริ่มเคาะใหม่" @click.stop="resetTaps"><Icon name="undo-2" :size="14" /></button>
+      <button v-if="tapState.taps" class="tc-tapreset" :aria-label="t('เริ่มเคาะใหม่')" @click.stop="resetTaps"><Icon name="undo-2" :size="14" /></button>
     </div>
 
     <!-- ③ ค่าที่เลือกได้เร็ว ๆ — ของเดิมทุกค่ายังอยู่ครบ -->
@@ -193,10 +198,10 @@ const tapBad = computed(() => !tapState.value.ok && (tapState.value.reason === '
         v-for="c in chips"
         :key="c.value"
         class="tc-chip"
-        :class="{ on: bpm === c.value, song: c.name === 'ตามเพลง' && isSongBpm }"
+        :class="{ on: bpm === c.value, song: c.song && isSongBpm }"
         :aria-pressed="bpm === c.value"
         @click="set(c.value)"
-      >{{ c.value }}<i v-if="c.name">{{ c.name }}</i></button>
+      >{{ c.value }}<i v-if="c.name">{{ c.song ? t(c.name) : c.name }}</i></button>
     </div>
   </div>
 </template>

@@ -30,6 +30,7 @@ import { ref, computed, watch } from 'vue'
 import { readCatalog, catalogSavedAt, catalogSaveFailed } from './offlineSongs.js'
 import { isStandalone } from './pwaInstall.js'
 import { partsOf, PARTS, GROUPS, editGroup } from './changeLog.js'
+import { t, uiLang } from './i18n.js'
 
 // ---- the decision (pure — unit-tested) --------------------------------------------------------
 // state: 'none'          — nothing to say (dev build / browser without service workers)
@@ -64,10 +65,11 @@ export function offlineState(p = {}) {
   return { state: 'filling', percent, count, at }
 }
 
-// "8 พ.ย." — the day the songs were last saved (design figure 8).
+// "8 พ.ย." — the day the songs were last saved (design figure 8). Month name follows the screen language.
+const DATE_LOCALE = { th: 'th-TH', en: 'en-GB', zh: 'zh-CN' }
 export function shortDate(ms) {
   if (!ms) return ''
-  try { return new Date(ms).toLocaleDateString('th-TH', { day: 'numeric', month: 'short' }) } catch { return '' }
+  try { return new Date(ms).toLocaleDateString(DATE_LOCALE[uiLang.value] || 'th-TH', { day: 'numeric', month: 'short' }) } catch { return '' }
 }
 
 // The words on the line. `tone`: 'ok' (green) | 'wait' (amber).
@@ -78,24 +80,24 @@ export function statusText(s, news = null) {
     case 'ready': {
       if (news && news.changed) {
         // one count per kind of change, most important first (ใบ #179) — never one lump "แก้ N"
-        const parts = ['✓ อัปเดตเพลงแล้ว']
-        for (const g of GROUPS) if (news[g.key]) parts.push(`${g.label} ${news[g.key]} เพลง`)
-        if (news.removed) parts.push(`ถอนออก ${news.removed} เพลง`)
-        parts.push(`พร้อมใช้แบบไม่มีเน็ต ${s.count} เพลง`, shortDate(s.at))
+        const parts = [t('✓ อัปเดตเพลงแล้ว')]
+        for (const g of GROUPS) if (news[g.key]) parts.push(t('{label} {n} เพลง', { label: t(g.label), n: news[g.key] }))
+        if (news.removed) parts.push(t('ถอนออก {n} เพลง', { n: news.removed }))
+        parts.push(t('พร้อมใช้แบบไม่มีเน็ต {n} เพลง', { n: s.count }), shortDate(s.at))
         return { tone: 'ok', text: parts.join(' · ') }
       }
-      return { tone: 'ok', text: `✓ พร้อมใช้แบบไม่มีเน็ตแล้ว · ${s.count} เพลง · ${shortDate(s.at)}` }
+      return { tone: 'ok', text: t('✓ พร้อมใช้แบบไม่มีเน็ตแล้ว · {n} เพลง · {date}', { n: s.count, date: shortDate(s.at) }) }
     }
     case 'filling':
-      return { tone: 'wait', text: `กำลังเก็บเพลงไว้ในเครื่อง… ${s.percent}%` }
+      return { tone: 'wait', text: t('กำลังเก็บเพลงไว้ในเครื่อง… {n}%', { n: s.percent }) }
     case 'at-risk':
-      return { tone: 'wait', text: `เก็บ ${s.count} เพลงไว้แล้ว แต่เครื่องอาจลบทิ้งเองถ้าที่เก็บเหลือน้อย · เปิดแอพตอนมีเน็ตบ้าง เพลงจะกลับมาครบ` }
+      return { tone: 'wait', text: t('เก็บ {n} เพลงไว้แล้ว แต่เครื่องอาจลบทิ้งเองถ้าที่เก็บเหลือน้อย · เปิดแอพตอนมีเน็ตบ้าง เพลงจะกลับมาครบ', { n: s.count }) }
     case 'failed':
       return s.reason === 'full'
-        ? { tone: 'wait', text: 'ยังไม่พร้อมใช้แบบไม่มีเน็ต · ที่เก็บในเครื่องเต็ม ลบรูปหรือแอพที่ไม่ใช้ แล้วเปิดเว็บนี้อีกครั้งตอนมีเน็ต' }
-        : { tone: 'wait', text: 'ยังไม่พร้อมใช้แบบไม่มีเน็ต · เก็บเพลงไว้ไม่ครบ เปิดเว็บนี้อีกครั้งตอนมีเน็ต' }
+        ? { tone: 'wait', text: t('ยังไม่พร้อมใช้แบบไม่มีเน็ต · ที่เก็บในเครื่องเต็ม ลบรูปหรือแอพที่ไม่ใช้ แล้วเปิดเว็บนี้อีกครั้งตอนมีเน็ต') }
+        : { tone: 'wait', text: t('ยังไม่พร้อมใช้แบบไม่มีเน็ต · เก็บเพลงไว้ไม่ครบ เปิดเว็บนี้อีกครั้งตอนมีเน็ต') }
     case 'offline-empty':
-      return { tone: 'wait', text: 'ยังไม่ได้เก็บเพลงไว้ในเครื่อง · ต่อเน็ตแล้วเปิดเว็บนี้ 1 ครั้ง เพลงจะใช้ได้แม้ไม่มีเน็ต' }
+      return { tone: 'wait', text: t('ยังไม่ได้เก็บเพลงไว้ในเครื่อง · ต่อเน็ตแล้วเปิดเว็บนี้ 1 ครั้ง เพลงจะใช้ได้แม้ไม่มีเน็ต') }
     default:
       return null
   }

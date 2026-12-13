@@ -19,6 +19,7 @@ import DockKey from './DockKey.vue'
 import ExportTool from './ExportTool.vue'
 import SoundControl from './SoundControl.vue'
 import TempoControl from './TempoControl.vue'
+import { t, sectionName } from '../lib/i18n.js'
 
 const props = defineProps({
   // ใบ v3/pleng#160 — which face of the song page is showing: 'sing' (ฝึกร้อง) or 'sheet' (แผ่นเพลง)
@@ -63,7 +64,7 @@ const totalLabel = computed(() => fmt(props.totalSec)) // DS: show total time on
 const nowLabel = computed(() => {
   const n = props.nowPlaying
   if (!n || !n.name) return ''
-  return n.total > 1 ? `${n.name} • รอบ ${n.round}/${n.total}` : n.name
+  return n.total > 1 ? t('{name} • รอบ {round}/{total}', { name: sectionName(n.name), round: n.round, total: n.total }) : sectionName(n.name)
 })
 
 // The knob is INSET from both ends of the seek so at the very start/end it doesn't hug the
@@ -78,7 +79,7 @@ const widthOf = (w) => `calc(${Math.max(0, w)} * (100% - ${INSET * 2}px) - 4px)`
 const selCountLabel = computed(() => {
   const n = props.selected.size
   if (!n) return '·'
-  return n === props.tags.length ? 'ทั้งหมด' : `${n}/${props.tags.length}`
+  return n === props.tags.length ? t('ทั้งหมด') : `${n}/${props.tags.length}`
 })
 // a SUBSET of ท่อน is picked (not all · not none) → show the count badge + highlight the button
 const isSubset = computed(() => props.selected.size > 0 && props.selected.size < props.tags.length)
@@ -206,47 +207,47 @@ const items = computed(() => {
     // ใบ v3/pleng#160 — ฝึกร้อง | แผ่นเพลง, first on the bar: written as WORDS, never an icon (แผ่นเพลง hidden
     // behind the download icon is exactly why พี่เปา could not find it). It shares the row with เล่น, so the
     // bar is no taller than before.
-    { id: 'viewmode', kind: 'slot', name: 'ฝึกร้อง หรือ แผ่นเพลง', place: { anchor: 'left', row: 1 }, permanent: true },
-    { id: 'back', kind: 'btn', name: 'ท่อนก่อน', icon: 'skip-back', place: { anchor: instrOnPlayRow.value ? 'rightOf:instr' : 'rightOf:viewmode', row: 1 }, hidden: !props.hasSections, run: () => emit('prev') },
-    { id: 'play', kind: 'play', name: 'เล่น/หยุด', place: { anchor: 'rightOf:back', row: 1 }, control: { value: props.playing }, run: () => emit('toggle-play') },
-    { id: 'forward', kind: 'btn', name: 'ท่อนถัดไป', icon: 'skip-forward', place: { anchor: 'rightOf:play', row: 1 }, hidden: !props.hasSections, run: () => emit('next') },
+    { id: 'viewmode', kind: 'slot', name: t('ฝึกร้อง หรือ แผ่นเพลง'), place: { anchor: 'left', row: 1 }, permanent: true },
+    { id: 'back', kind: 'btn', name: t('ท่อนก่อน'), icon: 'skip-back', place: { anchor: instrOnPlayRow.value ? 'rightOf:instr' : 'rightOf:viewmode', row: 1 }, hidden: !props.hasSections, run: () => emit('prev') },
+    { id: 'play', kind: 'play', name: t('เล่น/หยุด'), place: { anchor: 'rightOf:back', row: 1 }, control: { value: props.playing }, run: () => emit('toggle-play') },
+    { id: 'forward', kind: 'btn', name: t('ท่อนถัดไป'), icon: 'skip-forward', place: { anchor: 'rightOf:play', row: 1 }, hidden: !props.hasSections, run: () => emit('next') },
     // พี่เอม 7 ธ.ค. 2569 — วนซ้ำ is part of playing, so it sits with ⏮ ▶ ⏭ (it lived under ⚙, then pinned).
-    { id: 'repeat', kind: 'toggle', name: 'วนซ้ำ', icon: 'repeat', place: { anchor: 'rightOf:forward', row: 1 }, permanent: true, control: { value: props.loop, onToggle: () => emit('toggle-loop') } },
+    { id: 'repeat', kind: 'toggle', name: t('วนซ้ำ'), icon: 'repeat', place: { anchor: 'rightOf:forward', row: 1 }, permanent: true, control: { value: props.loop, onToggle: () => emit('toggle-loop') } },
     // เครื่องดนตรี (พี่เอม 8 ธ.ค. 2569): one button showing what you hear (piano / guitar icon); tap → a list with
     // icon + name, tick on the one playing. A list, not a two-part switch, so เชลโล / ดูโอ้ join later as one more line.
     // Where it fits: right after ฝึกร้อง | แผ่นเพลง on the play row (พี่เอม 8 ธ.ค. 2569 — what you hear sits beside where you choose to sing) (a phone from 400px up has room there once buttons are 44px);
     // under 375px that row is full, so it leads the second row (ดาวน์โหลด then moves under ⚙ if เนื้อร้อง is there too).
-    { id: 'instr', kind: 'menu', name: 'เครื่องดนตรี', icon: INSTR_ICON[instrValue.value] || 'music', place: instrOnPlayRow.value ? { anchor: 'rightOf:viewmode', row: 1 } : { row: 2, col: 3.5, span: 1 }, narrowIcon: true, permanent: true, hidden: instrChoices.value.length < 2, control: instrCtl.value },
+    { id: 'instr', kind: 'menu', name: t('เครื่องดนตรี'), icon: INSTR_ICON[instrValue.value] || 'music', place: instrOnPlayRow.value ? { anchor: 'rightOf:viewmode', row: 1 } : { row: 2, col: 3.5, span: 1 }, narrowIcon: true, permanent: true, hidden: instrChoices.value.length < 2, control: instrCtl.value },
     // ดาวน์โหลด is not playing: it gave วนซ้ำ its seat on row 1 (a ~370px phone has room for one of them there)
     // the narrowest phones (under 375px) with เนื้อร้อง on the bar: eight buttons cannot fit the second row, so
     // ดาวน์โหลด moves under ⚙ — the instrument stays on the bar (พี่เอม 8 ธ.ค. 2569: "ยังไม่เห็นปุ่มเลือกเครื่องดนตรี")
     tinyCrowded.value
-      ? { id: 'export', kind: 'slot', name: 'ดาวน์โหลด', icon: 'download', default: 'inSetting' }
-      : { id: 'export', kind: 'slot', name: 'ดาวน์โหลด', place: { row: 2, col: 8 } },
+      ? { id: 'export', kind: 'slot', name: t('ดาวน์โหลด'), icon: 'download', default: 'inSetting' }
+      : { id: 'export', kind: 'slot', name: t('ดาวน์โหลด'), place: { row: 2, col: 8 } },
     // ใบ v3/pleng#145 — ✎ แก้เพลงนี้: the way into แก้ไข, where Aa used to sit (Aa moved to the top bar, ใบ#142).
     // Everyone sees it — the mission says anyone may edit; only where the work is kept differs (login).
     // ใบ v3/pleng#160 — on the second row, just before ⚙, so ฝึกร้อง | แผ่นเพลง fits the first row beside เล่น on a phone
-    { id: 'edit', kind: 'btn', name: 'แก้เพลงนี้', icon: 'pencil', place: { row: 2, col: 9 }, permanent: true, run: () => emit('edit') },
-    { id: 'setting', kind: 'gear', name: 'ตั้งค่า', place: { anchor: 'right', row: 1 } },
+    { id: 'edit', kind: 'btn', name: t('แก้เพลงนี้'), icon: 'pencil', place: { row: 2, col: 9 }, permanent: true, run: () => emit('edit') },
+    { id: 'setting', kind: 'gear', name: t('ตั้งค่า'), place: { anchor: 'right', row: 1 } },
     // `flex` = the ONE row-2 cell allowed to shrink: the rail gives up pixels on a narrow phone so
     // the row (now carrying ความเร็ว too, ใบ#102) can never overflow the dock.
-    { id: 'timeslide', kind: 'timeline', name: 'ไทม์ไลน์', place: { row: 2, col: 1, span: 3 }, flex: '1 1 auto' },
-    { id: 'key', kind: 'menu', name: 'คีย์', icon: 'key-round', place: { row: 2, col: 4, span: 1 }, control: keyCtl },
+    { id: 'timeslide', kind: 'timeline', name: t('ไทม์ไลน์'), place: { row: 2, col: 1, span: 3 }, flex: '1 1 auto' },
+    { id: 'key', kind: 'menu', name: t('คีย์'), icon: 'key-round', place: { row: 2, col: 4, span: 1 }, control: keyCtl },
     // ใบ v3/pleng#102 — ความเร็ว is a BAR cell now, not a ⚙ menu: the number must be readable at all
     // times (ข้อ 4) and a new speed must be ≤3 taps away from the song page (ข้อ 3 — here it is 2:
     // tap the button, tap +). TempoControl draws the button and its popover.
-    { id: 'speed', kind: 'slot', name: 'ความเร็ว', icon: 'gauge', place: { row: 2, col: 5, span: 1 }, permanent: true, hidden: !tempoSetting.value },
+    { id: 'speed', kind: 'slot', name: t('ความเร็ว'), icon: 'gauge', place: { row: 2, col: 5, span: 1 }, permanent: true, hidden: !tempoSetting.value },
     // พี่เอม 6 ธ.ค. 2569 (ใบ v3/pleng#189) — แสดงผล and เนื้อร้อง are used far more than ท่อน and เสียงดนตรี, so they
     // trade places: แสดงผล · เนื้อร้อง sit on the bar, ท่อน · เสียงดนตรี live under ⚙ (pin either back if wanted).
-    { id: 'layer', kind: 'menu', name: 'แสดงผล', icon: 'layers', place: { row: 2, col: 6, span: 1 }, narrowIcon: true, control: menuControl('display') },
+    { id: 'layer', kind: 'menu', name: t('แสดงผล'), icon: 'layers', place: { row: 2, col: 6, span: 1 }, narrowIcon: true, control: menuControl('display') },
     // ใบ v3/pleng#100 — เนื้อล้วน: แยกพยางค์ or ติดกันเป็นวรรค. The page supplies it only while แสดงผล = เนื้อล้วน,
     // so the filter below drops this button in every other display.
-    { id: 'lyricjoin', kind: 'menu', name: 'เนื้อร้อง', icon: 'file-text', place: { row: 2, col: 7, span: 1 }, narrowIcon: true, control: menuControl('lyricjoin') },
-    { id: 'tuan', kind: 'sel', name: 'เลือกท่อน', icon: 'list-music', default: 'inSetting', pinnable: true, hidden: !props.hasSections },
+    { id: 'lyricjoin', kind: 'menu', name: t('เนื้อร้อง'), icon: 'file-text', place: { row: 2, col: 7, span: 1 }, narrowIcon: true, control: menuControl('lyricjoin') },
+    { id: 'tuan', kind: 'sel', name: t('เลือกท่อน'), icon: 'list-music', default: 'inSetting', pinnable: true, hidden: !props.hasSections },
     // B107 step 9 — the ONE "เสียงดนตรี" button (audio-lines) → popover with all 4 sound axes.
     // On row 2 (with the collapsed ท่อน) so row 1's transport never overflows a narrow phone.
-    { id: 'soundctl', kind: 'slot', name: 'เสียงดนตรี', icon: 'audio-lines', default: 'inSetting', pinnable: true, hidden: !hasSound.value },
-    { id: 'chord', kind: 'menu', name: 'คอร์ด', icon: 'guitar', default: 'inSetting', pinnable: true, control: menuControl('chord') },
+    { id: 'soundctl', kind: 'slot', name: t('เสียงดนตรี'), icon: 'audio-lines', default: 'inSetting', pinnable: true, hidden: !hasSound.value },
+    { id: 'chord', kind: 'menu', name: t('คอร์ด'), icon: 'guitar', default: 'inSetting', pinnable: true, control: menuControl('chord') },
     // B107 step 9 — เสียงที่เล่น · การบรรเลง · เครื่องดนตรี · อารมณ์/สไตล์ moved into the single
     // "เสียงดนตรี" bar button + popover (soundctl above), so they're no longer separate ⚙ items.
     // ใบ#111 — โปร่งใส is gone: the bar is always solid.
@@ -258,7 +259,7 @@ const items = computed(() => {
 
 <template>
   <!-- ใบ#111 — a fixed full-width bar at the bottom at every width -->
-  <DockKey :items="items" store-key="sing" label="แถบเล่นเพลง">
+  <DockKey :items="items" store-key="sing" :label="t('แถบเล่นเพลง')">
     <!-- ===== ไทม์ไลน์ (col 1-3) — tap/drag = seek · เส้นท่อนเชื่อม selection · เวลารวม ===== -->
     <template #cell-timeslide>
       <span class="st-seekwrap">
@@ -266,12 +267,12 @@ const items = computed(() => {
           ref="seekEl"
           class="st-seek"
           role="slider"
-          aria-label="ตำแหน่งการเล่น — แตะเพื่อไป"
+          :aria-label="t('ตำแหน่งการเล่น — แตะเพื่อไป')"
           tabindex="0"
           :aria-valuenow="Math.round(frac * 100)"
           aria-valuemin="0"
           aria-valuemax="100"
-          :aria-valuetext="fmt(frac * totalSec) + ' จาก ' + totalLabel"
+          :aria-valuetext="t('{now} จาก {total}', { now: fmt(frac * totalSec), total: totalLabel })"
           @keydown="onSeekKey"
           @pointerdown="onSeekDown"
           @pointermove="onSeekMove"
@@ -313,15 +314,15 @@ const items = computed(() => {
         class="st-seltrig"
         :class="{ on: open, sub: isSubset }"
         :aria-expanded="open"
-        :aria-label="'เลือกท่อนที่จะฟัง — ' + selCountLabel"
-        title="เลือกท่อนที่จะฟัง"
+        :aria-label="t('เลือกท่อนที่จะฟัง — {count}', { count: selCountLabel })"
+        :title="t('เลือกท่อนที่จะฟัง')"
         @click.stop="toggle"
       ><Icon name="list-music" :size="17" /><b v-if="isSubset">{{ selCountLabel }}</b></button>
       <div v-if="open" class="dk-pop st-selpanel" role="menu" @click.stop>
-        <div class="st-sshead">เลือกท่อนที่จะฟัง</div>
+        <div class="st-sshead">{{ t('เลือกท่อนที่จะฟัง') }}</div>
         <div class="st-ssall">
-          <button class="st-ssallbtn" @click="emit('set-all', true)">ทั้งหมด</button>
-          <button class="st-ssallbtn" @click="emit('set-all', false)">ไม่เลือก</button>
+          <button class="st-ssallbtn" @click="emit('set-all', true)">{{ t('ทั้งหมด') }}</button>
+          <button class="st-ssallbtn" @click="emit('set-all', false)">{{ t('ไม่เลือก') }}</button>
         </div>
         <div class="st-sslist">
           <button
@@ -333,8 +334,8 @@ const items = computed(() => {
             @click="emit('toggle-section', s.name)"
           >
             <span class="st-cx"><Icon v-if="isSelected(s.name)" name="check" :size="14" /></span>
-            <span class="st-ssname">{{ s.name }}</span>
-            <span v-if="s.isHook" class="st-hk">ฮุก</span>
+            <span class="st-ssname">{{ sectionName(s.name) }}</span>
+            <span v-if="s.isHook" class="st-hk">{{ t('ฮุก') }}</span>
           </button>
         </div>
       </div>
@@ -342,21 +343,21 @@ const items = computed(() => {
 
     <!-- ===== ใบ v3/pleng#160 — ฝึกร้อง | แผ่นเพลง: two words, the one showing is filled ===== -->
     <template #cell-viewmode>
-      <span class="st-vm" role="group" aria-label="เลือกหน้า ฝึกร้อง หรือ แผ่นเพลง">
+      <span class="st-vm" role="group" :aria-label="t('เลือกหน้า ฝึกร้อง หรือ แผ่นเพลง')">
         <button
           type="button"
           class="st-vmbtn dk-ownsize"
           :class="{ on: viewMode !== 'sheet' }"
           :aria-pressed="viewMode !== 'sheet' ? 'true' : 'false'"
           @click="emit('view-mode', 'sing')"
-        ><span class="st-vmlbl">ฝึกร้อง</span></button>
+        ><span class="st-vmlbl">{{ t('ฝึกร้อง') }}</span></button>
         <button
           type="button"
           class="st-vmbtn dk-ownsize"
           :class="{ on: viewMode === 'sheet' }"
           :aria-pressed="viewMode === 'sheet' ? 'true' : 'false'"
           @click="emit('view-mode', 'sheet')"
-        ><span class="st-vmlbl">แผ่นเพลง</span></button>
+        ><span class="st-vmlbl">{{ t('แผ่นเพลง') }}</span></button>
       </span>
     </template>
 

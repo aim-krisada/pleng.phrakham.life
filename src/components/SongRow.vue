@@ -12,6 +12,7 @@ import { showVerifiedBadge, showUnverifiedBadge, songBookName } from '../lib/boo
 import { songRefLabels } from '../lib/bookCodes.js'
 import { WORK_WORDS as W } from '../i18n/workWords.js'
 import { noteOpenFrom } from '../lib/analytics.js'
+import { t } from '../lib/i18n.js'
 
 const props = defineProps({
   song: { type: Object, required: true },
@@ -62,7 +63,7 @@ function openEdit() {
           <span v-if="from !== 'book'" class="book">{{ songBookName(song) }}</span>
           <span v-for="r in songRefLabels(song)" :key="r" class="book">{{ r }}</span>
           <!-- last: the book comes first, as on every other row -->
-          <span v-if="kept" class="kept" data-test="row-kept"><Icon name="circle-arrow-down" :size="14" />ฟังได้ไม่มีเน็ต</span>
+          <span v-if="kept" class="kept" data-test="row-kept"><Icon name="circle-arrow-down" :size="14" />{{ t('ฟังได้ไม่มีเน็ต') }}</span>
         </span>
         <span v-if="note" class="row-note" data-test="row-note">{{ note }}</span>
       </span>

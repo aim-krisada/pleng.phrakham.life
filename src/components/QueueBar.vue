@@ -27,6 +27,7 @@ import {
   repeatMode, REPEAT_LABEL, cycleRepeat, shuffleOn, toggleShuffle, togglePause, next, prev, stop,
   swapping, soundChanged,
 } from '../lib/favQueue.js'
+import { t } from '../lib/i18n.js'
 
 const props = defineProps({ hidden: { type: Boolean, default: false } })
 const router = useRouter()
@@ -41,18 +42,18 @@ const onFavPage = computed(() => !!launcher.value)
 const prepText = computed(() => {
   if (idle.value) return ''
   if (errorText.value) return ` · ${errorText.value}` // a song that could not be made (skipped) — rare, says so here
-  if (swapping.value) return ` · เปลี่ยนเสียง ${prepPct.value}%`
+  if (swapping.value) return ` · ${t('เปลี่ยนเสียง {n}%', { n: prepPct.value })}`
   return status.value === 'preparing' && !onFavPage.value ? ` · ${prepPct.value}%` : ''
 })
 const playingNow = computed(() => status.value === 'playing')
-const mainLabel = computed(() => (idle.value ? `เล่น ${launcher.value?.picked || 0} เพลง` : playingNow.value ? 'หยุดชั่วคราว' : 'เล่นต่อ'))
+const mainLabel = computed(() => (idle.value ? t('เล่น {n} เพลง', { n: launcher.value?.picked || 0 }) : playingNow.value ? t('หยุดชั่วคราว') : t('เล่นต่อ')))
 const mainDisabled = computed(() => (idle.value ? !launcher.value?.picked : status.value === 'preparing'))
 function onMain() { if (idle.value) launcher.value?.play(); else togglePause() }
 
 // ---- เครื่องดนตรี ----
 const instOpts = INSTRUMENT_OPTS.filter((o) => !o.disabled)
 const showInst = instOpts.length > 1
-const instShort = (o) => `${o.label.split(' ')[0]} ${o.short}` // "🎸 กีตาร์"
+const instShort = (o) => `${o.label.split(' ')[0]} ${t(o.short)}` // "🎸 กีตาร์"
 const instNow = computed(() => instOpts.find((o) => o.value === leadInstrument.value) || instOpts[0])
 const sheetOpen = ref(false)
 const sheetEl = ref(null)
@@ -79,32 +80,32 @@ function openSong() { if (!idle.value && current.value) router.push(`/song/${cur
 
 <template>
   <div v-if="show" class="fq-spacer" :style="{ height: H + 'px' }" aria-hidden="true" />
-  <div v-if="show" class="fq-mini" :class="{ prep: status === 'preparing' }" :data-idle="idle || null" role="region" aria-label="ตัวเล่นเพลงที่ชอบ" data-test="fq-mini">
+  <div v-if="show" class="fq-mini" :class="{ prep: status === 'preparing' }" :data-idle="idle || null" role="region" :aria-label="t('ตัวเล่นเพลงที่ชอบ')" data-test="fq-mini">
     <div v-if="!idle" class="fq-prog" aria-hidden="true"><div :style="{ width: pct + '%' }" /></div>
     <div v-if="hasTop" class="fq-top">
-      <button v-if="!idle" type="button" class="fq-info" :title="`เปิดเพลง ${title}`" data-test="fq-info" @click="openSong">
+      <button v-if="!idle" type="button" class="fq-info" :title="t('เปิดเพลง {title}', { title })" data-test="fq-info" @click="openSong">
         <span class="fq-title">{{ title }}<span v-if="prepText" class="fq-prep">{{ prepText }}</span></span>
       </button>
       <span v-else class="fq-info" aria-hidden="true" />
       <button
         v-if="showInst" type="button" class="fq-inst" aria-haspopup="dialog" :aria-expanded="sheetOpen"
-        :aria-label="`เครื่องดนตรี: ${instNow.short} (กดเพื่อเปลี่ยน)`" data-test="fq-inst" @click="openSheet"
+        :aria-label="t('เครื่องดนตรี: {inst} (กดเพื่อเปลี่ยน)', { inst: t(instNow.short) })" data-test="fq-inst" @click="openSheet"
       >{{ instShort(instNow) }}<Icon name="chevron-down" :size="16" /></button>
-      <button v-if="!idle" type="button" class="fq-btn" aria-label="ปิดตัวเล่น" data-test="fq-close" @click="stop"><Icon name="x" :size="20" /></button>
+      <button v-if="!idle" type="button" class="fq-btn" :aria-label="t('ปิดตัวเล่น')" data-test="fq-close" @click="stop"><Icon name="x" :size="20" /></button>
     </div>
     <div class="fq-ctrls">
       <button
         type="button" class="fq-btn fq-mode" :class="{ on: shuffleOn }" :aria-pressed="shuffleOn"
-        aria-label="สลับลำดับเพลง" :title="shuffleOn ? 'สลับลำดับ: เปิด' : 'สลับลำดับ: ปิด'" data-test="fq-shuffle" @click="toggleShuffle"
+        :aria-label="t('สลับลำดับเพลง')" :title="shuffleOn ? t('สลับลำดับ: เปิด') : t('สลับลำดับ: ปิด')" data-test="fq-shuffle" @click="toggleShuffle"
       ><Icon name="shuffle" :size="22" /></button>
-      <button type="button" class="fq-btn" :disabled="idle" aria-label="เพลงก่อนหน้า" data-test="fq-prev" @click="prev"><Icon name="skip-back" :size="22" class="solid" /></button>
+      <button type="button" class="fq-btn" :disabled="idle" :aria-label="t('เพลงก่อนหน้า')" data-test="fq-prev" @click="prev"><Icon name="skip-back" :size="22" class="solid" /></button>
       <button type="button" class="fq-btn fq-main" :aria-label="mainLabel" :disabled="mainDisabled" data-test="fq-toggle" @click="onMain">
         <Icon :name="!idle && (playingNow || status === 'preparing') ? 'pause' : 'play-c'" :size="24" class="solid" />
       </button>
-      <button type="button" class="fq-btn" :disabled="idle" aria-label="เพลงถัดไป" data-test="fq-next" @click="next"><Icon name="skip-forward" :size="22" class="solid" /></button>
+      <button type="button" class="fq-btn" :disabled="idle" :aria-label="t('เพลงถัดไป')" data-test="fq-next" @click="next"><Icon name="skip-forward" :size="22" class="solid" /></button>
       <button
-        type="button" class="fq-btn fq-mode" :class="{ on: repeatMode !== 'off' }" :aria-label="`โหมดวน: ${REPEAT_LABEL[repeatMode]} (กดเพื่อเปลี่ยน)`"
-        :title="REPEAT_LABEL[repeatMode]" data-test="fq-repeat" @click="cycleRepeat"
+        type="button" class="fq-btn fq-mode" :class="{ on: repeatMode !== 'off' }" :aria-label="t('โหมดวน: {mode} (กดเพื่อเปลี่ยน)', { mode: t(REPEAT_LABEL[repeatMode]) })"
+        :title="t(REPEAT_LABEL[repeatMode])" data-test="fq-repeat" @click="cycleRepeat"
       ><Icon :name="repeatMode === 'one' ? 'repeat-1' : repeatMode === 'all' ? 'repeat-a' : 'repeat'" :size="22" /></button>
     </div>
   </div>
@@ -115,15 +116,15 @@ function openSong() { if (!idle.value && current.value) router.push(`/song/${cur
       data-test="fq-inst-sheet" @keydown.esc="closeSheet"
     >
       <div class="fq-grab" aria-hidden="true" />
-      <h2 id="fq-sheet-h" class="fq-sheet-h">เลือกเครื่องดนตรี</h2>
+      <h2 id="fq-sheet-h" class="fq-sheet-h">{{ t('เลือกเครื่องดนตรี') }}</h2>
       <label v-for="o in instOpts" :key="o.value" class="fq-opt" :data-test="`fq-inst-${o.value}`">
         <input type="radio" name="fq-inst" :value="o.value" :checked="o.value === leadInstrument" @change="pick(o.value)" />
         <span class="fq-opt-t">{{ instShort(o) }}
-          <small v-if="byInstrument[o.value]?.count">บันทึกไว้แล้ว {{ byInstrument[o.value].count }} เพลง</small>
+          <small v-if="byInstrument[o.value]?.count">{{ t('บันทึกไว้แล้ว {n} เพลง', { n: byInstrument[o.value].count }) }}</small>
         </span>
       </label>
-      <p class="fq-hint">เปลี่ยนแล้ว เพลงที่กำลังเล่นจะเปลี่ยนเสียงเมื่อเตรียมเสร็จ โดยเล่นต่อจากจุดเดิม · ใช้กับหน้าเพลงด้วย</p>
-      <button type="button" class="fq-link" data-test="fq-storage" @click="goStorage">จัดการพื้นที่ในเครื่อง<Icon name="chevron-down" :size="18" class="right" /></button>
+      <p class="fq-hint">{{ t('เปลี่ยนแล้ว เพลงที่กำลังเล่นจะเปลี่ยนเสียงเมื่อเตรียมเสร็จ โดยเล่นต่อจากจุดเดิม · ใช้กับหน้าเพลงด้วย') }}</p>
+      <button type="button" class="fq-link" data-test="fq-storage" @click="goStorage">{{ t('จัดการพื้นที่ในเครื่อง') }}<Icon name="chevron-down" :size="18" class="right" /></button>
     </div>
   </Teleport>
 </template>

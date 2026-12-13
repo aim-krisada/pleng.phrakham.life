@@ -8,6 +8,7 @@ import { computed } from 'vue'
 import { songLangChoice, setSongLangChoice, zhScript } from '../store.js'
 import { LANG_LABEL, EXTRA_LANGS, orderLangs, shownLangs, toggleLangChoice, missingLangText } from '../lib/songModel.js'
 import { trackFeature } from '../lib/analytics.js'
+import { t } from '../lib/i18n.js'
 
 const props = defineProps({
   has: { type: Array, default: () => ['th'] }, // the languages this song has (songModel.songLangs)
@@ -49,7 +50,7 @@ const markText = (l) => (Array.isArray(props.marks?.[l]) ? props.marks[l].join('
 </script>
 
 <template>
-  <div v-if="showRow" class="lang-row no-print" :class="{ center }" role="group" aria-label="ภาษาของเนื้อร้อง">
+  <div v-if="showRow" class="lang-row no-print" :class="{ center }" role="group" :aria-label="t('ภาษาของเนื้อร้อง')">
     <div class="lang-btns">
       <template v-if="hasList.length > 1">
         <button
@@ -62,7 +63,7 @@ const markText = (l) => (Array.isArray(props.marks?.[l]) ? props.marks[l].join('
           :data-lang="l"
           :aria-pressed="shown.includes(l) ? 'true' : 'false'"
           :aria-disabled="isLast(l) ? 'true' : null"
-          :title="isLast(l) ? 'ต้องเปิดไว้อย่างน้อย 1 ภาษา' : (shown.includes(l) ? 'ซ่อน' : 'แสดง') + 'เนื้อ ' + LANG_LABEL[l]"
+          :title="isLast(l) ? t('ต้องเปิดไว้อย่างน้อย 1 ภาษา') : (shown.includes(l) ? t('ซ่อนเนื้อ {lang}', { lang: LANG_LABEL[l] }) : t('แสดงเนื้อ {lang}', { lang: LANG_LABEL[l] }))"
           @click="tap(l)"
         >{{ LANG_LABEL[l] }}<small v-if="markText(l)" class="lang-mark" :data-mark-lang="l" lang="th">{{ markText(l) }}</small></button>
       </template>
@@ -76,8 +77,8 @@ const markText = (l) => (Array.isArray(props.marks?.[l]) ? props.marks[l].join('
         :class="{ on: zhScript === 'simp' }"
         data-zh-simp
         :aria-pressed="zhScript === 'simp' ? 'true' : 'false'"
-        aria-label="简 จีนตัวย่อ"
-        :title="zhScript === 'simp' ? 'กลับเป็นจีนเต็ม (ตามต้นฉบับ)' : 'แสดงเป็นจีนตัวย่อ'"
+        :aria-label="t('简 จีนตัวย่อ')"
+        :title="zhScript === 'simp' ? t('กลับเป็นจีนเต็ม (ตามต้นฉบับ)') : t('แสดงเป็นจีนตัวย่อ')"
         @click="pickScript(zhScript === 'simp' ? 'trad' : 'simp')"
       ><span lang="zh" aria-hidden="true">简</span></button>
       <button

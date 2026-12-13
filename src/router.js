@@ -14,6 +14,8 @@ const BookNumbers = () => import('./views/BookNumbers.vue')
 const BookManage = () => import('./views/BookManage.vue')
 const Storage = () => import('./views/Storage.vue')
 import { SITE_NAME } from './lib/songName.js'
+import { watch } from 'vue'
+import { t, uiLang } from './lib/i18n.js'
 
 // Hash history: works on GitHub Pages with zero server config (no 404 fallback needed)
 // A song opens in Studio — the single song surface (view or edit, gated by login).
@@ -44,14 +46,18 @@ const router = createRouter({
 // Name the tab after the page, so a printed PDF is called e.g. "เพลง.พระคำ.ชีวิต - สถิติ"
 // (the print dialog suggests document.title). A song page names itself after the song
 // (Studio.vue), so its routes are left alone here. P'Aim 18 พ.ย. 2569 (ใบ v3/pleng#163).
+// The page name (meta.title) stays Thai in the route table — it is the translation key; t() picks the
+// chosen language when the title is put on the tab, and a language change renames the tab at once.
 const SITE_TITLE = document.title
 export function pageTitle(route) {
-  return route.meta?.title ? `${SITE_NAME} - ${route.meta.title}` : SITE_TITLE
+  return route.meta?.title ? `${SITE_NAME} - ${t(route.meta.title)}` : t(SITE_TITLE)
 }
-router.afterEach((to) => {
+function nameTab(to) {
   if (to.path === '/studio' || to.path.startsWith('/song/')) return
   document.title = pageTitle(to)
-})
+}
+router.afterEach(nameTab)
+watch(uiLang, () => nameTab(router.currentRoute.value))
 
 // Warm the song page's file while the reader looks at the list (idle time, after the first page).
 router.isReady().then(() => {

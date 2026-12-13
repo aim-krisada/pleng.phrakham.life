@@ -9,6 +9,7 @@ import { ref, computed, onMounted } from 'vue'
 import Icon from './Icon.vue'
 import VolumePanel from './VolumePanel.vue'
 import { PIANO_ONLY, ENABLED_INSTRUMENTS } from '../lib/soundOptions.js'
+import { t } from '../lib/i18n.js'
 import { listenerVolume, playVolume, setListenerVolume, resetListenerVolume, loadSiteVolume } from '../store.js'
 
 // ใบ v3/pleng#135 — ระดับเสียง sits at the top of this popover on BOTH pages (ฝึกร้อง and แก้เพลง): it is one
@@ -16,7 +17,7 @@ import { listenerVolume, playVolume, setListenerVolume, resetListenerVolume, loa
 // makes it this listener's own setting (kept in this browser) and is heard at once; คืนค่าเริ่มต้น drops
 // it, and they follow the site's default again. The site default is read when the dock first appears.
 onMounted(() => { loadSiteVolume() })
-const volumeNote = computed(() => (listenerVolume.value ? 'ตั้งเองแล้ว · ใช้กับทุกเพลงในเครื่องนี้' : 'ตามค่าเริ่มต้นของเว็บ'))
+const volumeNote = computed(() => (listenerVolume.value ? t('ตั้งเองแล้ว · ใช้กับทุกเพลงในเครื่องนี้') : t('ตามค่าเริ่มต้นของเว็บ')))
 
 // "ปรับละเอียด" starts collapsed (2-layer UX: simple presets on top, advanced hidden until asked).
 const advOpen = ref(false)
@@ -44,7 +45,7 @@ const shown = (g) => (g.kind && g.kind !== 'menu') || (g.options?.filter((o) => 
 
 const labelOf = (g) => {
   const o = g.options.find((x) => x.value === g.value)
-  return o ? o.short || o.label : ''
+  return o ? t(o.short || o.label) : ''
 }
 function pick(g, o) {
   if (o.disabled) return
@@ -57,18 +58,18 @@ function pick(g, o) {
     class="sc-trig"
     :class="{ on: open }"
     :aria-expanded="open"
-    aria-label="เสียงดนตรี"
-    title="เสียงดนตรี — เลือกเครื่อง เสียง และสไตล์"
+    :aria-label="t('เสียงดนตรี')"
+    :title="t('เสียงดนตรี — เลือกเครื่อง เสียง และสไตล์')"
     @click.stop="emit('toggle')"
   >
     <Icon :name="icon" :size="19" />
   </button>
 
-  <div v-if="open" class="dk-pop sc-pop" role="group" aria-label="เสียงดนตรี" @click.stop>
-    <div class="sc-head">เสียงดนตรี</div>
+  <div v-if="open" class="dk-pop sc-pop" role="group" :aria-label="t('เสียงดนตรี')" @click.stop>
+    <div class="sc-head">{{ t('เสียงดนตรี') }}</div>
     <!-- its own classes: .sc-grp / .sc-glabel are the PAGE's choice groups (and what their tests count) -->
     <div class="sc-vol">
-      <div class="sc-vlabel"><Icon name="volume-2" :size="14" /> ระดับเสียง</div>
+      <div class="sc-vlabel"><Icon name="volume-2" :size="14" /> {{ t('ระดับเสียง') }}</div>
       <VolumePanel
         :value="playVolume"
         :note="volumeNote"
@@ -82,55 +83,55 @@ function pick(g, o) {
            so the listener switches each on/off to find what's the problem (P'Aim 14 ก.ค.) -->
       <template v-if="g.kind === 'advanced'">
         <button class="sc-advhead" :aria-expanded="advOpen" @click="advOpen = !advOpen">
-          <Icon v-if="g.icon" :name="g.icon" :size="14" /> {{ g.label }}
+          <Icon v-if="g.icon" :name="g.icon" :size="14" /> {{ t(g.label) }}
           <Icon :name="advOpen ? 'chevron-up' : 'chevron-down'" :size="15" class="sc-advchev" />
         </button>
         <div v-if="advOpen" class="sc-adv">
           <div v-for="row in g.rows" :key="row.key" class="sc-row">
-            <div class="sc-rowlabel" :title="row.hint">{{ row.label }}</div>
+            <div class="sc-rowlabel" :title="row.hint && t(row.hint)">{{ t(row.label) }}</div>
             <!-- toggle -->
             <button
               v-if="row.type === 'toggle'"
               class="sc-switch" :class="{ on: row.value }"
-              role="switch" :aria-checked="row.value" :aria-label="row.label"
+              role="switch" :aria-checked="row.value" :aria-label="t(row.label)"
               @click="g.onSet(row.key, !row.value)"
             ><span class="sc-knob" /></button>
             <!-- slider (0 = off) -->
             <div v-else-if="row.type === 'slider'" class="sc-rowslider">
               <input
                 type="range" :min="row.slider.min" :max="row.slider.max" :step="row.slider.step || 1"
-                :value="row.value" :aria-label="row.label"
+                :value="row.value" :aria-label="t(row.label)"
                 @input="g.onSet(row.key, Number($event.target.value))"
               />
-              <span class="sc-slval">{{ row.value ? row.value + '%' : 'ปิด' }}</span>
+              <span class="sc-slval">{{ row.value ? row.value + '%' : t('ปิด') }}</span>
             </div>
             <!-- choice chips -->
-            <div v-else class="sc-rowopts" role="radiogroup" :aria-label="row.label">
+            <div v-else class="sc-rowopts" role="radiogroup" :aria-label="t(row.label)">
               <button
                 v-for="o in row.options" :key="o.value"
                 class="sc-chip" :class="{ on: o.value === row.value }"
-                role="radio" :aria-checked="o.value === row.value" :title="o.label"
+                role="radio" :aria-checked="o.value === row.value" :title="t(o.label)"
                 @click="g.onSet(row.key, o.value)"
-              >{{ o.label }}</button>
+              >{{ t(o.label) }}</button>
             </div>
           </div>
-          <button v-if="g.canReset" class="sc-reset" @click="g.onReset()">คืนค่าเริ่มต้น</button>
+          <button v-if="g.canReset" class="sc-reset" @click="g.onReset()">{{ t('คืนค่าเริ่มต้น') }}</button>
         </div>
       </template>
       <template v-else>
-        <div class="sc-glabel"><Icon v-if="g.icon" :name="g.icon" :size="14" /> {{ g.label }}</div>
+        <div class="sc-glabel"><Icon v-if="g.icon" :name="g.icon" :size="14" /> {{ t(g.label) }}</div>
         <!-- slider group (e.g. ประกายเสียงสูง · B107 P2 ข้อ 3): a live-tune range instead of radios -->
         <div v-if="g.kind === 'slider'" class="sc-slider">
           <input
             type="range"
             :min="g.control.min" :max="g.control.max" :step="g.control.step || 1"
             :value="g.control.value"
-            :aria-label="g.label"
+            :aria-label="t(g.label)"
             @input="g.control.onInput(Number($event.target.value))"
           />
           <span class="sc-slval">{{ g.control.value }}%</span>
         </div>
-        <div v-else class="sc-opts" role="radiogroup" :aria-label="g.label">
+        <div v-else class="sc-opts" role="radiogroup" :aria-label="t(g.label)">
           <button
             v-for="o in g.options"
             :key="o.value"
@@ -139,9 +140,9 @@ function pick(g, o) {
             role="radio"
             :aria-checked="o.value === g.value"
             :disabled="o.disabled"
-            :title="o.label"
+            :title="t(o.label)"
             @click="pick(g, o)"
-          >{{ o.short || o.label }}</button>
+          >{{ t(o.short || o.label) }}</button>
         </div>
       </template>
     </div>
@@ -149,7 +150,7 @@ function pick(g, o) {
          เต็มวง would otherwise hunt for a control that silently vanished — one line answers it
          without giving back a picker that can't pick (P'Aim 2026-07-27). Goes away on its own
          when PIANO_ONLY flips back to false. -->
-    <p v-if="PIANO_ONLY && ENABLED_INSTRUMENTS.length === 1" class="sc-note">ตอนนี้เล่นด้วยเปียโนเดี่ยวอย่างเดียว · เครื่องดนตรีอื่นกำลังปรับเสียงให้เพราะก่อน</p>
+    <p v-if="PIANO_ONLY && ENABLED_INSTRUMENTS.length === 1" class="sc-note">{{ t('ตอนนี้เล่นด้วยเปียโนเดี่ยวอย่างเดียว · เครื่องดนตรีอื่นกำลังปรับเสียงให้เพราะก่อน') }}</p>
   </div>
 </template>
 

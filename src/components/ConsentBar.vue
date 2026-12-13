@@ -8,6 +8,7 @@
 // (styles.css). Hidden in print. The two answers are the same size and look the same — neither is pushed.
 import { ref, watch, onBeforeUnmount, nextTick } from 'vue'
 import { askConsent, setConsent } from '../lib/analytics.js'
+import { t } from '../lib/i18n.js'
 
 const bar = ref(null)
 let ro = null
@@ -46,14 +47,14 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section v-if="askConsent" ref="bar" class="consent-bar no-print" aria-label="นับการเปิดเพลง">
+  <section v-if="askConsent" ref="bar" class="consent-bar no-print" :aria-label="t('นับการเปิดเพลง')">
     <p class="cb-text">
-      เราขอใช้ Google Analytics นับว่าคนเปิดเพลงไหน ค้นคำอะไร และใช้ปุ่มไหน ไม่มีชื่อหรืออีเมลของคุณ
-      <router-link to="/about#stats" class="cb-more">อ่านเพิ่ม</router-link>
+      {{ t('เราขอใช้ Google Analytics นับว่าคนเปิดเพลงไหน ค้นคำอะไร และใช้ปุ่มไหน ไม่มีชื่อหรืออีเมลของคุณ') }}
+      <router-link to="/about#stats" class="cb-more">{{ t('อ่านเพิ่ม') }}</router-link>
     </p>
     <div class="cb-btns">
-      <button type="button" class="secondary" @click="setConsent('granted')">ยอมรับ</button>
-      <button type="button" class="secondary" @click="setConsent('denied')">ไม่ยอมรับ</button>
+      <button type="button" class="secondary" @click="setConsent('granted')">{{ t('ยอมรับ') }}</button>
+      <button type="button" class="secondary" @click="setConsent('denied')">{{ t('ไม่ยอมรับ') }}</button>
     </div>
   </section>
 </template>

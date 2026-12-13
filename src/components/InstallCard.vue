@@ -26,6 +26,7 @@ import {
 import { session } from '../store.js'
 import { RouterLink } from 'vue-router'
 import { GROUPS } from '../lib/changeLog.js'
+import { t } from '../lib/i18n.js'
 
 const showCard = computed(() => !isStandalone.value && !appInstalled.value && !installCardDismissed.value)
 const showInstalledNote = computed(() => !isStandalone.value && appInstalled.value && !installedNoteDismissed.value)
@@ -46,7 +47,9 @@ const groups = computed(() => {
     .filter((g) => g.items.length)
 })
 function partText(it) {
-  return it.kind === 'edited' && it.parts.length ? 'แก้' + it.parts.join(' · แก้') : ''
+  return it.kind === 'edited' && it.parts.length
+    ? it.parts.map((p) => t('แก้{part}', { part: t(p) })).join(' · ')
+    : ''
 }
 
 onMounted(() => watchOfflineStatus())
@@ -54,11 +57,11 @@ onMounted(() => watchOfflineStatus())
 
 <template>
   <section v-if="showCard" class="ic-card no-print" aria-labelledby="ic-title" data-test="install-card">
-    <button type="button" class="ic-x" aria-label="ปิดกล่องติดตั้งแอพ" @click="dismissInstallCard">
+    <button type="button" class="ic-x" :aria-label="t('ปิดกล่องติดตั้งแอพ')" @click="dismissInstallCard">
       <Icon name="x" :size="20" />
     </button>
-    <h2 id="ic-title" class="ic-title">ติดตั้งเป็นแอพ ใช้ได้แม้ไม่มีเน็ต</h2>
-    <p class="ic-sub">มีไอคอนบนหน้าจอ เปิดเพลงได้ในโบสถ์ที่ไม่มีสัญญาณ</p>
+    <h2 id="ic-title" class="ic-title">{{ t('ติดตั้งเป็นแอพ ใช้ได้แม้ไม่มีเน็ต') }}</h2>
+    <p class="ic-sub">{{ t('มีไอคอนบนหน้าจอ เปิดเพลงได้ในโบสถ์ที่ไม่มีสัญญาณ') }}</p>
     <p
       v-if="status"
       class="ic-status"
@@ -68,13 +71,13 @@ onMounted(() => watchOfflineStatus())
     >{{ status.text }}</p>
     <button type="button" class="ic-btn" @click="onInstall">
       <Icon name="smartphone" :size="20" />
-      <span>ติดตั้งแอพ</span>
+      <span>{{ t('ติดตั้งแอพ') }}</span>
     </button>
   </section>
   <template v-else>
     <div v-if="showInstalledNote" class="ic-line ic-note no-print" data-test="installed-note">
-      <p class="ic-line-text">ติดตั้งแอพในเครื่องนี้แล้ว · เปิดจากไอคอน เพลง.พระคำ บนหน้าจอ ใช้ได้แม้ไม่มีเน็ต</p>
-      <button type="button" class="ic-x ic-line-x" aria-label="ปิดข้อความติดตั้งแล้ว" @click="dismissInstalledNote">
+      <p class="ic-line-text">{{ t('ติดตั้งแอพในเครื่องนี้แล้ว · เปิดจากไอคอน เพลง.พระคำ บนหน้าจอ ใช้ได้แม้ไม่มีเน็ต') }}</p>
+      <button type="button" class="ic-x ic-line-x" :aria-label="t('ปิดข้อความติดตั้งแล้ว')" @click="dismissInstalledNote">
         <Icon name="x" :size="20" />
       </button>
     </div>
@@ -88,12 +91,12 @@ onMounted(() => watchOfflineStatus())
         aria-controls="ic-news"
         data-test="news-see"
         @click="newsOpen = !newsOpen"
-      >{{ newsOpen ? 'ซ่อน' : 'ดู' }}</button>
+      >{{ newsOpen ? t('ซ่อน') : t('ดู') }}</button>
       <button
         v-if="line.closable"
         type="button"
         class="ic-x ic-line-x"
-        aria-label="ปิดข้อความพร้อมใช้"
+        :aria-label="t('ปิดข้อความพร้อมใช้')"
         data-test="ready-close"
         @click="dismissReadyLine"
       >
@@ -101,21 +104,21 @@ onMounted(() => watchOfflineStatus())
       </button>
     </div>
     <div v-if="news && newsOpen" id="ic-news" class="ic-news no-print" data-test="news-list">
-      <p class="ic-news-head">เพลงที่เปลี่ยนตั้งแต่ครั้งก่อนที่ปิดข้อความนี้</p>
+      <p class="ic-news-head">{{ t('เพลงที่เปลี่ยนตั้งแต่ครั้งก่อนที่ปิดข้อความนี้') }}</p>
       <div class="ic-news-groups">
         <section v-for="g in groups" :key="g.key" class="ic-news-group" :data-test="'news-group-' + g.key">
-          <h3 class="ic-news-gh">{{ g.label }} {{ g.items.length }} เพลง</h3>
+          <h3 class="ic-news-gh">{{ t('{label} {n} เพลง', { label: t(g.label), n: g.items.length }) }}</h3>
           <ul class="ic-news-list">
             <li v-for="it in g.items" :key="it.id" data-test="news-item">
               <RouterLink :to="'/song/' + it.id" class="ic-news-song">
-                <span v-if="it.number != null" class="ic-news-num">{{ it.number }}</span>{{ it.title || 'เพลงไม่มีชื่อ' }}
+                <span v-if="it.number != null" class="ic-news-num">{{ it.number }}</span>{{ it.title || t('เพลงไม่มีชื่อ') }}
               </RouterLink>
               <span v-if="g.key === 'minor' && partText(it)" class="ic-news-kind">{{ partText(it) }}</span>
             </li>
           </ul>
         </section>
       </div>
-      <p v-if="news.removed" class="ic-news-removed" data-test="news-removed">ถอนออกจากคลัง {{ news.removed }} เพลง</p>
+      <p v-if="news.removed" class="ic-news-removed" data-test="news-removed">{{ t('ถอนออกจากคลัง {n} เพลง', { n: news.removed }) }}</p>
       <RouterLink v-if="loggedIn" to="/changes" class="ic-news-team" data-test="news-team">
         ดูว่าใครแก้อะไร (เฉพาะทีม)
       </RouterLink>

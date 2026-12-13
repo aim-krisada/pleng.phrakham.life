@@ -27,9 +27,10 @@
 // "ห้ามหาย" on paper while parking them at the bottom of a 242-row list, where nobody scrolls. As 0
 // they lead น้อยไปมาก and trail มากไปน้อย: always at an end the reader is looking at.
 //
-// This file carries plain Thai labels because this version of the app has no translation layer
-// (src/i18n/ holds only workWords.js, the work-status wordlist owned by พี่เปา — sort labels are
-// not work statuses, so they do not belong there).
+// The labels stay plain Thai here; they are the keys of lib/i18n.js t(), which the screen (and
+// dirLabel below) call when showing them, so they follow the language chosen in the Aa menu.
+
+import { t } from './i18n.js'
 
 // ---------- field readers (defensive: a row missing a column must never throw) ----------
 
@@ -149,7 +150,7 @@ export function isSortId(sortBy) {
 export function dirLabel(sortBy, dir) {
   const o = sortOption(sortBy)
   if (!o) return ''
-  return dir === DESC ? o.descLabel : o.ascLabel
+  return t(dir === DESC ? o.descLabel : o.ascLabel)
 }
 
 // The one entry point. Returns a NEW array (never mutates the caller's list) whose order is

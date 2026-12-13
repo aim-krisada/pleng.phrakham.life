@@ -25,7 +25,8 @@
  *   mounts. main.js imports this module at startup, so the listener is registered before
  *   createApp().mount() and the captured event survives until a button is tapped.
  */
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
+import { t, uiLang } from './i18n.js'
 
 // Android/Chrome/Edge/desktop captured a beforeinstallprompt we can replay via a button.
 export const canInstall = ref(false)
@@ -105,19 +106,34 @@ export function chromeIntentUrl(href) {
 // ---- the sheets ------------------------------------------------------------------------------
 // A step is a list of parts: plain text { t } or a key the reader looks for on screen { k }
 // (drawn as a small box). { icon: 'share' } draws Apple's share glyph inside the key box.
-const T = (t) => ({ t })
+const T = (text) => ({ t: text })
 const K = (k, icon) => (icon ? { k, icon } : { k })
+// One step = ONE whole sentence (one translation key); {a} {b} {c} mark where a key box sits.
+// S('แตะ {a} มุมขวาบน', { a: K('⋯') }) ⇒ [T('แตะ '), K('⋯'), T(' มุมขวาบน')] in the chosen language.
+function S(th, keys = {}) {
+  const s = t(th)
+  const parts = []
+  let last = 0
+  s.replace(/\{(\w+)\}/g, (m, k, i) => {
+    if (i > last) parts.push(T(s.slice(last, i)))
+    parts.push(keys[k] || T(m))
+    last = i + m.length
+    return m
+  })
+  if (last < s.length) parts.push(T(s.slice(last)))
+  return parts
+}
 
 function inAppSheet(b, href) {
   if (b.inApp === 'line') {
     return {
       id: 'line',
-      title: 'ติดตั้งจากใน LINE ไม่ได้',
-      intro: 'ต้องเปิดเว็บใน Chrome หรือ Safari ก่อน แล้วกด ติดตั้งแอพ อีกครั้ง',
-      action: { label: 'เปิดใน Chrome / Safari', href: lineExternalUrl(href) },
+      title: t('ติดตั้งจากใน LINE ไม่ได้'),
+      intro: t('ต้องเปิดเว็บใน Chrome หรือ Safari ก่อน แล้วกด ติดตั้งแอพ อีกครั้ง'),
+      action: { label: t('เปิดใน Chrome / Safari'), href: lineExternalUrl(href) },
       note: b.ios
-        ? 'ถ้าไม่เปิด แตะ ⋯ มุมขวาบน แล้วเลือก "เปิดในเบราว์เซอร์"'
-        : 'ถ้าไม่เปิด แตะ ⋮ มุมขวาบน แล้วเลือก "เปิดในเบราว์เซอร์"',
+        ? t('ถ้าไม่เปิด แตะ ⋯ มุมขวาบน แล้วเลือก "เปิดในเบราว์เซอร์"')
+        : t('ถ้าไม่เปิด แตะ ⋮ มุมขวาบน แล้วเลือก "เปิดในเบราว์เซอร์"'),
       steps: [],
     }
   }
@@ -125,22 +141,22 @@ function inAppSheet(b, href) {
   if (b.android) {
     return {
       id: 'meta-android',
-      title: `ติดตั้งจากใน ${b.app} ไม่ได้`,
-      intro: 'ต้องเปิดเว็บใน Chrome ก่อน แล้วกด ติดตั้งแอพ อีกครั้ง',
-      action: { label: 'เปิดใน Chrome', href: chromeIntentUrl(href) },
-      note: 'ถ้าไม่เปิด แตะ ⋮ มุมขวาบน แล้วเลือก "เปิดใน Chrome"',
+      title: t('ติดตั้งจากใน {app} ไม่ได้', { app: b.app }),
+      intro: t('ต้องเปิดเว็บใน Chrome ก่อน แล้วกด ติดตั้งแอพ อีกครั้ง'),
+      action: { label: t('เปิดใน Chrome'), href: chromeIntentUrl(href) },
+      note: t('ถ้าไม่เปิด แตะ ⋮ มุมขวาบน แล้วเลือก "เปิดใน Chrome"'),
       steps: [],
     }
   }
   // iPhone: a web page cannot hand itself to Safari — only words.
   return {
     id: 'meta-ios',
-    title: `ติดตั้งจากใน ${b.app} ไม่ได้`,
-    intro: 'ต้องเปิดเว็บใน Safari ก่อน',
+    title: t('ติดตั้งจากใน {app} ไม่ได้', { app: b.app }),
+    intro: t('ต้องเปิดเว็บใน Safari ก่อน'),
     steps: [
-      [T('แตะ '), K('⋯'), T(' มุมขวาบนหรือขวาล่าง')],
-      [T('แตะ '), K('เปิดใน Safari'), T(' หรือ '), K('เปิดในเบราว์เซอร์')],
-      [T('ใน Safari แตะ '), K('ติดตั้งแอพ'), T(' อีกครั้ง')],
+      S('แตะ {a} มุมขวาบนหรือขวาล่าง', { a: K('⋯') }),
+      S('แตะ {a} หรือ {b}', { a: K(t('เปิดใน Safari')), b: K(t('เปิดในเบราว์เซอร์')) }),
+      S('ใน Safari แตะ {a} อีกครั้ง', { a: K(t('ติดตั้งแอพ')) }),
     ],
   }
 }
@@ -151,15 +167,17 @@ function iosSafariSheet(b) {
   // iOS 26 Safari moved แชร์ into the ⋯ button (bottom right on iPhone). Older iPhones and iPads
   // show the share button itself (bottom bar on iPhone, top bar on iPad).
   const step1 = b.safariMajor >= 26 && !b.ipad
-    ? [T('แตะ '), K('⋯'), T(' มุมล่างขวา แล้วแตะ '), K('แชร์', 'share')]
-    : [T('แตะปุ่มแชร์ '), K('', 'share'), T(b.ipad ? ' ด้านบน' : ' ด้านล่าง')]
+    ? S('แตะ {a} มุมล่างขวา แล้วแตะ {b}', { a: K('⋯'), b: K(t('แชร์'), 'share') })
+    : b.ipad
+      ? S('แตะปุ่มแชร์ {a} ด้านบน', { a: K('', 'share') })
+      : S('แตะปุ่มแชร์ {a} ด้านล่าง', { a: K('', 'share') })
   return {
     id: 'ios-safari',
-    title: `ติดตั้งบน ${device(b)} · 3 ขั้น`,
+    title: t('ติดตั้งบน {device} · 3 ขั้น', { device: device(b) }),
     steps: [
       step1,
-      [T('เลื่อนลง แตะ '), K('เพิ่มไปยังหน้าจอโฮม')],
-      [T('เปิด "เปิดเป็นเว็บแอป" ทิ้งไว้ แล้วแตะ '), K('เพิ่ม')],
+      S('เลื่อนลง แตะ {a}', { a: K(t('เพิ่มไปยังหน้าจอโฮม')) }),
+      S('เปิด "เปิดเป็นเว็บแอป" ทิ้งไว้ แล้วแตะ {a}', { a: K(t('เพิ่ม')) }),
     ],
   }
 }
@@ -168,10 +186,10 @@ const IOS_NAMES = { 'chrome-ios': 'Chrome', 'edge-ios': 'Edge', 'firefox-ios': '
 function iosOtherSheet(b) {
   return {
     id: 'ios-other',
-    title: `ติดตั้งจาก ${IOS_NAMES[b.browser]} บน ${device(b)} · 2 ขั้น`,
+    title: t('ติดตั้งจาก {browser} บน {device} · 2 ขั้น', { browser: IOS_NAMES[b.browser], device: device(b) }),
     steps: [
-      [T('แตะ '), K('', 'share'), T(' ปุ่มแชร์ ข้างที่อยู่เว็บด้านบน')],
-      [T('แตะ '), K('เพิ่มไปยังหน้าจอโฮม'), T(' แล้วแตะ '), K('เพิ่ม')],
+      S('แตะ {a} ปุ่มแชร์ ข้างที่อยู่เว็บด้านบน', { a: K('', 'share') }),
+      S('แตะ {a} แล้วแตะ {b}', { a: K(t('เพิ่มไปยังหน้าจอโฮม')), b: K(t('เพิ่ม')) }),
     ],
   }
 }
@@ -184,11 +202,10 @@ function iosOtherSheet(b) {
 function samsungSheet(href) {
   return {
     id: 'android-samsung-chrome',
-    title: 'ติดตั้งผ่าน Chrome',
-    intro: 'ถ้าติดตั้งจาก Samsung Internet เครื่องจะขึ้นเตือนว่าแอพไม่ปลอดภัย ทั้งที่ไม่มีอันตราย'
-      + ' ให้เปิดใน Chrome แล้วกด ติดตั้งแอพ อีกครั้ง',
-    action: { label: 'เปิดใน Chrome เพื่อติดตั้ง', href: chromeIntentUrl(href) },
-    note: 'ถ้าเครื่องยังไม่มี Chrome ให้ลง Chrome จาก Play Store ก่อน',
+    title: t('ติดตั้งผ่าน Chrome'),
+    intro: t('ถ้าติดตั้งจาก Samsung Internet เครื่องจะขึ้นเตือนว่าแอพไม่ปลอดภัย ทั้งที่ไม่มีอันตราย ให้เปิดใน Chrome แล้วกด ติดตั้งแอพ อีกครั้ง'),
+    action: { label: t('เปิดใน Chrome เพื่อติดตั้ง'), href: chromeIntentUrl(href) },
+    note: t('ถ้าเครื่องยังไม่มี Chrome ให้ลง Chrome จาก Play Store ก่อน'),
     steps: [],
   }
 }
@@ -197,19 +214,19 @@ function androidSheet(b) {
   if (b.browser === 'firefox') {
     return {
       id: 'android-firefox',
-      title: 'ติดตั้งบน Android · 2 ขั้น',
+      title: t('ติดตั้งบน Android · 2 ขั้น'),
       steps: [
-        [T('แตะเมนู '), K('⋮'), T(' ของเบราว์เซอร์')],
-        [T('แตะ '), K('ติดตั้ง'), T(' หรือ '), K('เพิ่มแอปไปยังหน้าจอหลัก')],
+        S('แตะเมนู {a} ของเบราว์เซอร์', { a: K('⋮') }),
+        S('แตะ {a} หรือ {b}', { a: K(t('ติดตั้ง')), b: K(t('เพิ่มแอปไปยังหน้าจอหลัก')) }),
       ],
     }
   }
   return {
     id: 'android',
-    title: 'ติดตั้งบน Android · 2 ขั้น',
+    title: t('ติดตั้งบน Android · 2 ขั้น'),
     steps: [
-      [T('แตะเมนู '), K('⋮'), T(' หรือ '), K('≡'), T(' ของเบราว์เซอร์')],
-      [T('แตะ '), K('ติดตั้งแอป'), T(' หรือ '), K('เพิ่มไปยังหน้าจอหลัก')],
+      S('แตะเมนู {a} หรือ {b} ของเบราว์เซอร์', { a: K('⋮'), b: K('≡') }),
+      S('แตะ {a} หรือ {b}', { a: K(t('ติดตั้งแอป')), b: K(t('เพิ่มไปยังหน้าจอหลัก')) }),
     ],
   }
 }
@@ -217,10 +234,10 @@ function androidSheet(b) {
 function genericSheet() {
   return {
     id: 'generic',
-    title: 'ติดตั้งเป็นแอพ · 2 ขั้น',
+    title: t('ติดตั้งเป็นแอพ · 2 ขั้น'),
     steps: [
-      [T('เปิดเมนูของเบราว์เซอร์ มักเป็นปุ่ม '), K('⋮'), T(' '), K('⋯'), T(' หรือ '), K('≡')],
-      [T('เลือก '), K('ติดตั้งแอพ'), T(' หรือ '), K('เพิ่มไปยังหน้าจอหลัก')],
+      S('เปิดเมนูของเบราว์เซอร์ มักเป็นปุ่ม {a} {b} หรือ {c}', { a: K('⋮'), b: K('⋯'), c: K('≡') }),
+      S('เลือก {a} หรือ {b}', { a: K(t('ติดตั้งแอพ')), b: K(t('เพิ่มไปยังหน้าจอหลัก')) }),
     ],
   }
 }
@@ -245,19 +262,27 @@ export function installPlan({ ua = '', nav = {}, hasPrompt = false, standalone =
 // ---- the open sheet (one at a time, shown by InstallSheet.vue in App.vue) --------------------
 export const installSheet = ref(null)
 let returnFocusEl = null
+// what the open sheet was built from — rebuilt in the new language if the reader switches while it is open
+let sheetArgs = null
+watch(uiLang, () => {
+  if (!installSheet.value || !sheetArgs) return
+  const plan = installPlan(sheetArgs)
+  if (plan.kind === 'sheet') installSheet.value = plan.sheet
+})
 
 // Called by every "ติดตั้งแอพ" button. `trigger` = the element focus goes back to when the
 // sheet closes. Resolves to what happened: 'accepted' | 'dismissed' | 'sheet' | 'installed'.
 export async function startInstall(trigger) {
   const nav = typeof navigator !== 'undefined' ? navigator : {}
-  const plan = installPlan({
+  const args = {
     ua: nav.userAgent,
     nav,
     hasPrompt: !!deferredPrompt,
     standalone: isStandalone.value,
     installed: appInstalled.value,
     href: typeof location !== 'undefined' ? location.href : '',
-  })
+  }
+  const plan = installPlan(args)
   if (plan.kind === 'installed') return 'installed'
   if (plan.kind === 'native') {
     const outcome = await promptInstall()
@@ -265,6 +290,7 @@ export async function startInstall(trigger) {
     return outcome || 'dismissed'
   }
   returnFocusEl = trigger || (typeof document !== 'undefined' ? document.activeElement : null)
+  sheetArgs = args
   installSheet.value = plan.sheet
   return 'sheet'
 }

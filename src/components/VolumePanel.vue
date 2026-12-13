@@ -9,6 +9,7 @@
 // The link button keeps the RATIO between the two (lib/volume.js moveVolume), never the difference.
 import { watch } from 'vue'
 import Icon from './Icon.vue'
+import { t } from '../lib/i18n.js'
 import { VOL_MIN, VOL_MAX, VOL_STEP, moveVolume } from '../lib/volume.js'
 
 const props = defineProps({
@@ -45,15 +46,15 @@ function toggleLink() {
 </script>
 
 <template>
-  <div class="vp" role="group" aria-label="ระดับเสียง">
+  <div class="vp" role="group" :aria-label="t('ระดับเสียง')">
     <!-- the label WRAPS its slider (no id), so the panel can sit twice on one page — popover and profile menu -->
-    <label v-for="r in ROWS" :key="r.key" class="vp-row" :title="r.hint">
-      <span class="vp-label">{{ r.label }}</span>
+    <label v-for="r in ROWS" :key="r.key" class="vp-row" :title="t(r.hint)">
+      <span class="vp-label">{{ t(r.label) }}</span>
       <input
         type="range"
         :min="VOL_MIN" :max="VOL_MAX" :step="VOL_STEP"
         :value="value[r.key]"
-        :aria-valuetext="value[r.key] + ' เปอร์เซ็นต์'"
+        :aria-valuetext="t('{n} เปอร์เซ็นต์', { n: value[r.key] })"
         @input="move(r.key, $event.target.value)"
         @change="release"
       />
@@ -65,13 +66,13 @@ function toggleLink() {
         class="vp-link"
         :class="{ on: value.linked }"
         :aria-pressed="value.linked"
-        :title="value.linked ? 'ขยับไปด้วยกัน — กดเพื่อปรับแยก' : 'ปรับแยกกันอยู่ — กดเพื่อให้ขยับไปด้วยกัน'"
+        :title="value.linked ? t('ขยับไปด้วยกัน — กดเพื่อปรับแยก') : t('ปรับแยกกันอยู่ — กดเพื่อให้ขยับไปด้วยกัน')"
         @click="toggleLink"
       >
         <Icon :name="value.linked ? 'link' : 'unlink'" :size="15" />
-        {{ value.linked ? 'ขยับไปด้วยกัน' : 'ปรับแยก' }}
+        {{ value.linked ? t('ขยับไปด้วยกัน') : t('ปรับแยก') }}
       </button>
-      <button type="button" class="vp-reset" :disabled="!canReset" @click="emit('reset')">คืนค่าเริ่มต้น</button>
+      <button type="button" class="vp-reset" :disabled="!canReset" @click="emit('reset')">{{ t('คืนค่าเริ่มต้น') }}</button>
     </div>
     <p v-if="note" class="vp-note">{{ note }}</p>
   </div>
