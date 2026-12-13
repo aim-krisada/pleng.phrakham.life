@@ -68,6 +68,8 @@ const favList = computed(() => favoriteSongs(shownSongs.value, favorites.value, 
 const favCount = computed(() => favList.value.length)
 // ▶ เล่นเพลงที่ชอบ — the ticked favorites, in the list's own order (lib/favQueue.js)
 const pickedSongs = computed(() => { void skipped.value; return favList.value.filter((s) => isPicked(s.id)) })
+// "เล่น" when every song is ticked (the header already says how many) · "เล่น 2" when only some are
+const playLabel = computed(() => (pickedSongs.value.length === favCount.value ? 'เล่น' : `เล่น ${pickedSongs.value.length}`))
 function pickAll(on) { setAllPicked(favList.value.map((s) => s.id), on) }
 // ↕ จัดลำดับ (พี่เอม 13 ธ.ค. 2569) — ▲ ▼ beside each row while ordering. Keyboard and screen readers get the
 // same buttons (no drag needed, WCAG 2.5.7); focus stays on the button just pressed as the row moves.
@@ -908,43 +910,40 @@ onMounted(async () => {
       <!-- ▶ เล่นเพลงที่ชอบต่อกัน (พี่เอม 13 ธ.ค. 2569) — ติ๊กเลือกเพลง · วน 3 แบบ · สลับ · เล่นต่อตอนปิดจอ
            (lib/favQueue.js). ช่องติ๊กเป็นพี่น้องของแถว ⛔ ไม่อยู่ในลิงก์ — กดติ๊กไม่เปิดเพลง -->
       <!-- แถวเดียวบนสุด (พี่เอม 13 ธ.ค. 2569): ☑ ทั้งหมด · วน · สลับ · ▶ เล่น — แล้วบรรทัดใต้บอกว่าเลือกกี่เพลง และวนแบบไหน -->
+      <!-- มินิมอล (พี่เอม 13 ธ.ค. 2569 "แสดงซ้ำซ้อน ... ทำยังไงถึงจะมินิมอลที่สุด"): แถวเดียว ไม่มีบรรทัดสถานะ
+           · จำนวนเพลงทั้งหมดอยู่ที่หัวข้อที่เดียว · ปุ่มเล่นบอกจำนวนเฉพาะเมื่อเลือกไม่ครบ ("เล่น 2")
+           · โหมดวน/สลับ/จัดลำดับ บอกด้วยไอคอน + กรอบสีเมื่อเปิด (แบบแอปเพลงทั่วไป) ชื่อเต็มอยู่ในป้ายของปุ่ม
+           · ช่อง ☑ เลือกทั้งหมด อยู่แนวเดียวกับช่องติ๊กของทุกแถว (คอลัมน์ 32px เดียวกัน) -->
       <div v-if="favCount" class="fq-bar" data-test="fq-bar">
-        <div class="fq-tools">
-          <label class="fq-all">
-            <input
-              type="checkbox"
-              :checked="pickedSongs.length === favCount"
-              :indeterminate.prop="pickedSongs.length > 0 && pickedSongs.length < favCount"
-              aria-label="เลือกทุกเพลง"
-              data-test="fq-all"
-              @change="pickAll($event.target.checked)"
-            >
-            <span>ทั้งหมด</span>
-          </label>
-          <button
-            type="button" class="fq-mode" :class="{ on: repeatMode !== 'off' }"
-            :aria-label="`โหมดวน: ${REPEAT_LABEL[repeatMode]} (กดเพื่อเปลี่ยน)`" :title="REPEAT_LABEL[repeatMode]"
-            data-test="fq-repeat" @click="cycleRepeat"
-          ><Icon :name="repeatMode === 'one' ? 'repeat-1' : 'repeat'" :size="22" /></button>
-          <button
-            type="button" class="fq-mode" :class="{ on: shuffleOn }" :aria-pressed="shuffleOn"
-            aria-label="สลับลำดับเพลง" title="สลับลำดับเพลง" data-test="fq-shuffle" @click="toggleShuffle"
-          ><Icon name="shuffle" :size="22" /></button>
-          <button type="button" class="fq-play" :disabled="!pickedSongs.length" data-test="fq-play" @click="playPicked">
-            <Icon name="play-c" :size="18" class="fq-play-icn" /><span>เล่น {{ pickedSongs.length }} เพลง</span>
-          </button>
-        </div>
-        <div class="fq-status-row">
-          <p class="fq-status" aria-live="polite" data-test="fq-status">
-            {{ pickedSongs.length ? `เลือก ${pickedSongs.length} จาก ${favCount} เพลง` : 'ยังไม่ได้เลือกเพลง ติ๊กเพลงที่อยากเล่น' }}
-            · {{ REPEAT_LABEL[repeatMode] }}<template v-if="shuffleOn"> · สลับลำดับ</template>
-          </p>
-          <!-- ↕ อยู่ท้ายบรรทัดนี้ ⛔ ไม่ใส่ในแถวหัวข้อ — ที่จอ 360px แถวหัวข้อเต็มแล้ว ปุ่มจะตกบรรทัดใหม่ -->
-          <button
-            v-if="favCount > 1" type="button" class="facet-chip fq-order" :class="{ on: ordering }" :aria-pressed="ordering"
-            data-test="fq-order" @click="ordering = !ordering"
-          ><Icon :name="ordering ? 'check' : 'arrow-up-down'" :size="16" /><span>{{ ordering ? 'เสร็จ' : 'จัดลำดับ' }}</span></button>
-        </div>
+        <label class="fq-all" :title="pickedSongs.length === favCount ? 'ไม่เลือกทุกเพลง' : 'เลือกทุกเพลง'">
+          <input
+            type="checkbox"
+            :checked="pickedSongs.length === favCount"
+            :indeterminate.prop="pickedSongs.length > 0 && pickedSongs.length < favCount"
+            aria-label="เลือกทุกเพลง"
+            data-test="fq-all"
+            @change="pickAll($event.target.checked)"
+          >
+        </label>
+        <button
+          type="button" class="fq-mode" :class="{ on: repeatMode !== 'off' }"
+          :aria-label="`โหมดวน: ${REPEAT_LABEL[repeatMode]} (กดเพื่อเปลี่ยน)`" :title="REPEAT_LABEL[repeatMode]"
+          data-test="fq-repeat" @click="cycleRepeat"
+        ><Icon :name="repeatMode === 'one' ? 'repeat-1' : 'repeat'" :size="22" /></button>
+        <button
+          type="button" class="fq-mode" :class="{ on: shuffleOn }" :aria-pressed="shuffleOn"
+          aria-label="สลับลำดับเพลง" title="สลับลำดับเพลง" data-test="fq-shuffle" @click="toggleShuffle"
+        ><Icon name="shuffle" :size="22" /></button>
+        <button
+          v-if="favCount > 1" type="button" class="fq-mode" :class="{ on: ordering }" :aria-pressed="ordering"
+          aria-label="จัดลำดับเพลง" :title="ordering ? 'จัดลำดับเสร็จ' : 'จัดลำดับเพลง'" data-test="fq-order" @click="ordering = !ordering"
+        ><Icon name="arrow-up-down" :size="22" /></button>
+        <button
+          type="button" class="fq-play" :disabled="!pickedSongs.length" :aria-label="`เล่น ${pickedSongs.length} เพลง`"
+          data-test="fq-play" @click="playPicked"
+        >
+          <Icon name="play-c" :size="18" class="fq-play-icn" /><span>{{ playLabel }}</span>
+        </button>
       </div>
       <div class="song-list">
         <div v-for="(s, i) in favList" :key="s.id" class="fq-row">
@@ -1324,12 +1323,10 @@ onMounted(async () => {
    title and left it out of line with the search box. */
 .song-list { display: flex; flex-direction: column; gap: var(--sp-2); width: 100%; }
 /* ▶ เล่นเพลงที่ชอบ — แถวปุ่มบนสุด + ช่องติ๊กหน้าแถว (32px กว้าง สูง 44 — WCAG 2.5.8 ขอ 24px) */
-.fq-bar { margin-bottom: var(--sp-2); }
-.fq-tools { display: flex; align-items: center; gap: var(--sp-2); }
-.fq-all { display: flex; align-items: center; gap: 6px; min-height: var(--touch-min); cursor: pointer; font-size: var(--fs-md); white-space: nowrap; }
+.fq-bar { display: flex; align-items: center; gap: var(--sp-2); margin-bottom: var(--sp-2); }
+/* same 32px column as .fq-tick below, so the ☑ sits exactly over the row ticks */
+.fq-all { flex: 0 0 32px; width: 32px; display: flex; align-items: center; min-height: var(--touch-min); cursor: pointer; }
 .fq-all input, .fq-tick input { width: 22px; height: 22px; margin: 0; accent-color: var(--brand); cursor: pointer; }
-/* ไอคอนอยู่กลางปุ่มเป๊ะ (พี่เอม 13 ธ.ค. 2569 "pixel perfect"): ไอคอนเส้น SVG แทนอีโมจิ (อีโมจิมีที่ว่างใต้ฐานไม่เท่ากัน
-   ทุกเครื่อง) · ปุ่ม flex จัดกลางทั้งสองแกน padding 0 · วัดแล้วกึ่งกลางไอคอนตรงกึ่งกลางปุ่ม */
 .fq-mode {
   flex: 0 0 auto; width: var(--touch-min); height: var(--touch-min); padding: 0;
   display: inline-flex; align-items: center; justify-content: center;
@@ -1345,14 +1342,10 @@ onMounted(async () => {
 /* the ▶ triangle drawn solid; its own box is centred (the triangle's weight sits left, see QueueBar) */
 .fq-play-icn { fill: currentColor; }
 .fq-play:disabled { background: var(--line); color: var(--ink); cursor: default; }
-.fq-status-row { display: flex; align-items: center; gap: var(--sp-2); margin-top: 4px; }
-.fq-status { flex: 1 1 auto; min-width: 0; margin: 0; font-size: var(--fs-sm); color: var(--muted); }
-.fq-row { display: flex; align-items: stretch; gap: 0; }
+.fq-row { display: flex; align-items: stretch; gap: var(--sp-2); }
 .fq-row > :last-child { flex: 1 1 auto; min-width: 0; }
-.fq-order { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px; }
-.fq-order.on { background: var(--cream); border-color: var(--brand); color: var(--brand); }
 /* ▲ ▼ beside the row while ordering — two 44×40 buttons stacked (WCAG 2.5.8) */
-.fq-move { flex: 0 0 auto; display: flex; flex-direction: column; justify-content: center; gap: 2px; margin-left: 4px; }
+.fq-move { flex: 0 0 auto; display: flex; flex-direction: column; justify-content: center; gap: 2px; }
 .fq-move button {
   width: var(--touch-min); height: 40px; padding: 0; display: inline-flex; align-items: center; justify-content: center;
   border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--brand); cursor: pointer;
