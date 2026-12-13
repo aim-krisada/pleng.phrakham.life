@@ -32,22 +32,26 @@ function openEdit() {
     <FavStar :id="song.id" :title="song.title_th" class="in-card" />
     <router-link :to="`/song/${song.id}`" class="song-row" @click="noteOpenFrom(from)">
       <span class="no">{{ song.number != null ? song.number : '–' }}</span>
-      <span class="ttl">{{ song.title_th }}</span>
-      <span v-if="showVerifiedBadge(song, loggedIn)" class="badge ok row-status" :title="W.done">✓ {{ W.done }}</span>
-      <span v-else-if="showUnverifiedBadge(song, loggedIn)" class="badge pending row-status" :title="W.unfinished">{{ W.unfinished }}</span>
-      <!-- book_refs = reference tag ("เล่มเล็ก 282"). Kept title-first: shown only where
-           the row is wide enough (≥640px) so it never crushes the title into a sliver on
-           a phone. Full list also lives on the search card + the song page. -->
-      <span
-        v-if="songRefLabels(song).length"
-        class="ref"
-        :title="'อ้างอิง: ' + songRefLabels(song).join(' · ')"
-      >{{ songRefLabels(song).join(' · ') }}</span>
-      <!-- a phone row is narrow: short names there so the title is not squeezed (ui-standards: list row) -->
-      <span v-if="songLangNames(song)" class="lang" :aria-label="'ภาษา ' + songLangNames(song)" :title="songLangNames(song)"
-        ><span class="lang-full" aria-hidden="true">{{ songLangNames(song) }}</span
-        ><span class="lang-short" aria-hidden="true">{{ songLangNames(song, true) }}</span></span>
-      <span v-if="song.content && song.content.key" class="key">คีย์ {{ song.content.key }}</span>
+      <!-- พี่เอม 13 ธ.ค. 2569 (Android, ภาพหน้าจอ): ชื่อเพลงถูกบีบเป็นคอลัมน์แคบ ตัดคำละบรรทัด แถวเดียวสูงเกือบเต็มจอ
+           ⇒ ชื่อเต็มความกว้างแถว แล้วป้ายทั้งหมด (สถานะ · เล่ม · ภาษา · คีย์) ลงไปอยู่บรรทัดใต้ชื่อ -->
+      <span class="row-main">
+        <span class="ttl">{{ song.title_th }}</span>
+        <span class="row-tags">
+          <span v-if="showVerifiedBadge(song, loggedIn)" class="badge ok row-status" :title="W.done">✓ {{ W.done }}</span>
+          <span v-else-if="showUnverifiedBadge(song, loggedIn)" class="badge pending row-status" :title="W.unfinished">{{ W.unfinished }}</span>
+          <!-- book_refs = reference tag ("เล่มเล็ก 282") — on the tag line now, so shown on phones too -->
+          <span
+            v-if="songRefLabels(song).length"
+            class="ref"
+            :title="'อ้างอิง: ' + songRefLabels(song).join(' · ')"
+          >{{ songRefLabels(song).join(' · ') }}</span>
+          <!-- short names on a phone (ไทย · EN · 中), full names from 640px -->
+          <span v-if="songLangNames(song)" class="lang" :aria-label="'ภาษา ' + songLangNames(song)" :title="songLangNames(song)"
+            ><span class="lang-full" aria-hidden="true">{{ songLangNames(song) }}</span
+            ><span class="lang-short" aria-hidden="true">{{ songLangNames(song, true) }}</span></span>
+          <span v-if="song.content && song.content.key" class="key">คีย์ {{ song.content.key }}</span>
+        </span>
+      </span>
     </router-link>
     <!-- เห็นเฉพาะเมื่อล็อกอิน · เปิดเพลงนี้ในหน้าแก้ไขทันที (ไม่ต้องแวะหน้าฝึกร้อง)
          ป้ายชื่อบอกชื่อเพลงด้วย เพราะในรายการมีปุ่มนี้เป็นสิบ ๆ ปุ่มที่หน้าตาเหมือนกัน
@@ -117,6 +121,11 @@ function openEdit() {
 .song-row .lang,
 .song-row .key,
 .song-row .row-status { align-self: flex-start; }
+/* ชื่อเต็มบรรทัด · ป้ายอยู่ใต้ชื่อ (พี่เอม 13 ธ.ค. 2569) — the title takes the whole row width, so it
+   wraps only where a real phrase is long; the tags wrap among themselves on the line below */
+.song-row .row-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.song-row .row-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--sp-2); }
+.song-row .row-tags:empty { display: none; }
 .song-row .no {
   min-width: 2.4em;
   text-align: right;
@@ -134,24 +143,19 @@ function openEdit() {
 /* book_refs reference tag ("เล่มเล็ก 282") — the paper-book number people know. Secondary
    to the title: hidden on phones (would crush the title into a sliver — the ref is on the
    search card + song page there) and shown from 640px up, where the row is wide enough. */
-.song-row .ref { display: none; }
+.song-row .ref {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+}
 .song-row .lang-full { display: none; }
 @media (min-width: 640px) {
   .song-row .lang-full { display: inline; }
   .song-row .lang-short { display: none; }
-}
-@media (min-width: 640px) {
-  .song-row .ref {
-    display: inline;
-    flex: 0 4 auto;
-    min-width: 0;
-    max-width: 45%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    color: var(--muted);
-    font-size: var(--fs-xs);
-  }
 }
 .song-row .lang,
 .song-row .key {
@@ -163,19 +167,10 @@ function openEdit() {
   white-space: nowrap;
   flex: 0 0 auto;
 }
-/* ป้ายสถานะในแถวเพลง (ทีมเท่านั้น · v-if loggedIn) — ซ่อนบนจอแคบ แสดงตั้งแต่ 640px ขึ้นไป
-   ตามแบบเดียวกับป้ายอ้างอิง .ref ข้างบน ("แสดงเฉพาะที่แถวกว้างพอ").
-   ⭐ ทำไมต้องซ่อน — วัดจริงที่จอ 360px เล่มใหญ่ 152 เพลง (ความสูงรวมของรายการ):
-      ของเดิมวันนี้ (มีป้าย ไม่มีปุ่ม ✏️)      = 17,744px
-      ใส่ปุ่ม ✏️ เข้าไปโดยยังคงป้ายไว้           = 33,381px  (ยาวขึ้นเกือบเท่าตัว ⛔)
-      ใส่ปุ่ม ✏️ แล้วซ่อนป้ายบนจอแคบ (แบบนี้)  = 14,922px  (สั้นกว่าของเดิม)
-   เหตุ: ปุ่มกินความกว้างแถวไป 52px จาก 336 เหลือ 284 ⇒ ชื่อเพลงตัดบรรทัดถี่ขึ้นมาก.
-   ข้อมูลที่หายไปบนจอแคบยังหาได้: เลข "ยังทำไม่เสร็จ N" ต่อเล่มที่หน้าแรก ซึ่งเป็นสิ่งที่
-   พี่เปาขอไว้ตรง ๆ (บรรทัด 227) และป้ายกลับมาเองตั้งแต่ 640px ขึ้นไป. */
-.song-row .row-status { display: none; }
-@media (min-width: 640px) {
-  .song-row .row-status { display: inline; flex: 0 0 auto; }
-}
+/* ป้ายสถานะในแถวเพลง (ทีมเท่านั้น · v-if loggedIn) — เคยซ่อนบนจอแคบเพราะบีบชื่อเพลง
+   (วัด 360px เล่มใหญ่: ใส่ป้ายข้างชื่อ = รายการยาวเกือบเท่าตัว). ตอนนี้ป้ายอยู่บรรทัดใต้ชื่อแล้ว
+   ไม่บีบชื่ออีก จึงแสดงทุกขนาดจอ (พี่เอม 13 ธ.ค. 2569) */
+.song-row .row-status { flex: 0 0 auto; }
 /* ป้าย "✓ ตรวจแล้ว" สีเขียว · "ยังทำไม่เสร็จ" สีเทา — ต้องอยู่ที่นี่ ⛔ ไม่ใช่ที่หน้าแรกอย่างเดียว:
    สีของป้ายในหน้าแรกเป็นแบบ scoped จึงไม่ถึงแถวที่ย้ายมาเป็นชิ้นนี้ (ใบ v3/pleng#158, 18 พ.ย. 2569)
    ⇒ ป้ายในแถวขึ้นเป็นตัวดำไม่มีพื้น พี่เปาทัก 20 พ.ย. 2569 ว่าอยากได้สีเขียวเหมือนเดิม.
