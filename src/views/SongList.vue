@@ -30,6 +30,7 @@ import { favorites, favoriteSongs, storageOk, addFavorites } from '../lib/favori
 import { favListLink, parseFavParam } from '../lib/favLink.js'
 import { isPicked, setPicked, setAllPicked, skipped, repeatMode, REPEAT_LABEL, cycleRepeat, shuffleOn, toggleShuffle, startQueue, setSoundOptions } from '../lib/favQueue.js'
 import { queueSoundFor } from '../lib/favQueueSound.js'
+import Icon from '../components/Icon.vue'
 import { siteRoot } from '../lib/share.js'
 import InstallCard from '../components/InstallCard.vue'
 import { SITE_NAME } from '../lib/songName.js'
@@ -910,13 +911,13 @@ onMounted(async () => {
             type="button" class="fq-mode" :class="{ on: repeatMode !== 'off' }"
             :aria-label="`โหมดวน: ${REPEAT_LABEL[repeatMode]} (กดเพื่อเปลี่ยน)`" :title="REPEAT_LABEL[repeatMode]"
             data-test="fq-repeat" @click="cycleRepeat"
-          ><span aria-hidden="true">{{ repeatMode === 'one' ? '🔂' : '🔁' }}</span></button>
+          ><Icon :name="repeatMode === 'one' ? 'repeat-1' : 'repeat'" :size="22" /></button>
           <button
             type="button" class="fq-mode" :class="{ on: shuffleOn }" :aria-pressed="shuffleOn"
             aria-label="สลับลำดับเพลง" title="สลับลำดับเพลง" data-test="fq-shuffle" @click="toggleShuffle"
-          ><span aria-hidden="true">🔀</span></button>
+          ><Icon name="shuffle" :size="22" /></button>
           <button type="button" class="fq-play" :disabled="!pickedSongs.length" data-test="fq-play" @click="playPicked">
-            ▶ เล่น {{ pickedSongs.length }} เพลง
+            <Icon name="play-c" :size="18" class="fq-play-icn" /><span>เล่น {{ pickedSongs.length }} เพลง</span>
           </button>
         </div>
         <p class="fq-status" aria-live="polite" data-test="fq-status">
@@ -1296,16 +1297,22 @@ onMounted(async () => {
 .fq-tools { display: flex; align-items: center; gap: var(--sp-2); }
 .fq-all { display: flex; align-items: center; gap: 6px; min-height: var(--touch-min); cursor: pointer; font-size: var(--fs-md); white-space: nowrap; }
 .fq-all input, .fq-tick input { width: 22px; height: 22px; margin: 0; accent-color: var(--brand); cursor: pointer; }
+/* ไอคอนอยู่กลางปุ่มเป๊ะ (พี่เอม 13 ธ.ค. 2569 "pixel perfect"): ไอคอนเส้น SVG แทนอีโมจิ (อีโมจิมีที่ว่างใต้ฐานไม่เท่ากัน
+   ทุกเครื่อง) · ปุ่ม flex จัดกลางทั้งสองแกน padding 0 · วัดแล้วกึ่งกลางไอคอนตรงกึ่งกลางปุ่ม */
 .fq-mode {
-  flex: 0 0 auto; width: var(--touch-min); height: var(--touch-min); font-size: 1.15rem; line-height: 1;
-  border: 1px solid var(--line); border-radius: 10px; background: var(--bg); cursor: pointer;
+  flex: 0 0 auto; width: var(--touch-min); height: var(--touch-min); padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--muted); cursor: pointer;
 }
-.fq-mode.on { background: var(--cream); border-color: var(--brand); }
-.fq-mode:not(.on) > span { opacity: 0.4; }
+.fq-mode.on { background: var(--cream); border-color: var(--brand); color: var(--brand); }
 .fq-play {
-  flex: 1 1 auto; min-width: 0; min-height: var(--touch-min); font: inherit; font-size: var(--fs-md); white-space: nowrap;
+  flex: 1 1 auto; min-width: 0; min-height: var(--touch-min); padding: 0 var(--sp-3);
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  font: inherit; font-size: var(--fs-md); line-height: 1; white-space: nowrap;
   border: none; border-radius: 10px; background: var(--brand); color: #fff; cursor: pointer;
 }
+/* the ▶ triangle drawn solid; its own box is centred (the triangle's weight sits left, see QueueBar) */
+.fq-play-icn { fill: currentColor; }
 .fq-play:disabled { background: var(--line); color: var(--ink); cursor: default; }
 .fq-status { margin: 4px 0 0; font-size: var(--fs-sm); color: var(--muted); }
 .fq-row { display: flex; align-items: stretch; gap: 0; }

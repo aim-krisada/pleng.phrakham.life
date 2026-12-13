@@ -5,6 +5,7 @@
 // controls still work there.
 import { computed, watch, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
+import Icon from './Icon.vue'
 import { active, current, index, queue, status, position, duration, errorText, repeatMode, REPEAT_LABEL, cycleRepeat, togglePause, next, prev, stop } from '../lib/favQueue.js'
 
 const props = defineProps({ hidden: { type: Boolean, default: false } })
@@ -34,17 +35,17 @@ function openSong() { if (current.value) router.push(`/song/${current.value.id}`
           <template v-if="errorText"> · {{ errorText }}</template>
         </span>
       </button>
-      <button type="button" class="fq-btn" aria-label="เพลงก่อนหน้า" data-test="fq-prev" @click="prev">⏮</button>
+      <button type="button" class="fq-btn" aria-label="เพลงก่อนหน้า" data-test="fq-prev" @click="prev"><Icon name="skip-back" :size="20" class="solid" /></button>
       <button
         type="button" class="fq-btn fq-main" :aria-label="playingNow ? 'หยุดชั่วคราว' : 'เล่นต่อ'"
         :disabled="status === 'preparing'" data-test="fq-toggle" @click="togglePause"
-      >{{ playingNow || status === 'preparing' ? '⏸' : '▶' }}</button>
-      <button type="button" class="fq-btn" aria-label="เพลงถัดไป" data-test="fq-next" @click="next">⏭</button>
+      ><Icon :name="playingNow || status === 'preparing' ? 'pause' : 'play-c'" :size="20" class="solid" /></button>
+      <button type="button" class="fq-btn" aria-label="เพลงถัดไป" data-test="fq-next" @click="next"><Icon name="skip-forward" :size="20" class="solid" /></button>
       <button
         type="button" class="fq-btn fq-rep" :class="{ on: repeatMode !== 'off' }" :aria-label="`โหมดวน: ${REPEAT_LABEL[repeatMode]} (กดเพื่อเปลี่ยน)`"
         :title="REPEAT_LABEL[repeatMode]" data-test="fq-mini-repeat" @click="cycleRepeat"
-      >{{ repeatMode === 'one' ? '🔂' : '🔁' }}</button>
-      <button type="button" class="fq-btn" aria-label="ปิดตัวเล่น" data-test="fq-close" @click="stop">✕</button>
+      ><Icon :name="repeatMode === 'one' ? 'repeat-1' : 'repeat'" :size="20" /></button>
+      <button type="button" class="fq-btn" aria-label="ปิดตัวเล่น" data-test="fq-close" @click="stop"><Icon name="x" :size="20" /></button>
     </div>
   </div>
 </template>
@@ -67,13 +68,15 @@ function openSong() { if (current.value) router.push(`/song/${current.value.id}`
 .fq-title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fq-sub { font-size: var(--fs-sm); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fq-btn {
-  flex: 0 0 auto; width: var(--touch-min); height: var(--touch-min); font-size: 1.2rem; line-height: 1;
+  flex: 0 0 auto; width: var(--touch-min); height: var(--touch-min); padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
   background: none; border: none; border-radius: 50%; color: var(--ink); cursor: pointer;
 }
+.fq-btn :deep(.solid) { fill: currentColor; }
 .fq-btn.fq-main { background: var(--brand); color: #fff; }
 .fq-btn.on { color: var(--brand); }
 /* โหมด "เล่นจบแล้วหยุด" = ปุ่มวนจาง (แบบแอปเพลงทั่วไป) — ชื่อโหมดเต็มอยู่ในป้ายของปุ่ม */
-.fq-btn.fq-rep:not(.on) { opacity: 0.4; }
+.fq-btn.fq-rep:not(.on) { color: var(--muted); }
 .fq-btn:disabled { opacity: 0.6; cursor: default; }
 @media print { .fq-mini, .fq-spacer { display: none; } }
 </style>
