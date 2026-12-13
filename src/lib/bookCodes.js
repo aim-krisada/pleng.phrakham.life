@@ -3,6 +3,9 @@
 // display names below are P'Aim-authoritative (docs/pm/book-codes.md — all 9 confirmed
 // 10 ก.ค.). Change a name here and every card / label follows. `anuchon` (the current
 // category) = the Thai-youth 120-song set; ล/ย/สอ/… point at the SAME song in other books.
+import { t } from './i18n.js'
+import { scriptureText } from './scripture.js'
+
 export const BOOK_NAMES = {
   ล: 'เล่มเล็ก',
   ย: 'เล่มเยอรมัน',
@@ -24,8 +27,9 @@ export function bookName(code) {
 // One book reference → a human label: { book: 'ล', no: 282 } -> "เล่มเล็ก 282".
 export function bookRefLabel(ref) {
   if (!ref || !ref.book) return ''
-  const name = bookName(ref.book)
-  return ref.no != null ? `${name} ${ref.no}` : name
+  const name = t(bookName(ref.book))
+  // บางเพลงนำเข้ามามีข้อพระคัมภีร์ปนในช่องเล่มอ้างอิง (เช่น "ลก.5:" · "บพส") ⇒ ให้ชื่อย่อพระธรรมแปลตามภาษาด้วย
+  return scriptureText(ref.no != null ? `${name} ${ref.no}` : name)
 }
 
 // A song's book references as labels, order preserved:

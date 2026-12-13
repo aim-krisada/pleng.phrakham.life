@@ -50,6 +50,14 @@ let drawer = null
 const desktopMq = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
   ? window.matchMedia('(min-width: 992px)') : null
 
+function relabelShared() {
+  const set = (el, label) => { if (el) { el.setAttribute('aria-label', label); el.title = label } }
+  set(drawerPanel.value?.querySelector('.pk-drawer__close'), t('ปิดเมนู'))
+  const [up, down] = document.querySelectorAll('.pk-scrollnav .pk-sn-btn')
+  set(up, t('เลื่อนขึ้นบนสุด'))
+  set(down, t('เลื่อนลงล่างสุด'))
+}
+
 onMounted(() => {
   if (!window.PKDrawer || !burgerBtn.value || !drawerPanel.value) return
   drawer = window.PKDrawer.create({
@@ -67,6 +75,8 @@ onMounted(() => {
   if (desktopMq) desktopMq.addEventListener('change', onDesktop)
   // the core sets the panel's name once — follow a language change (Aa ⇒ ภาษา)
   watch(uiLang, () => { if (drawerPanel.value && drawer) drawerPanel.value.setAttribute('aria-label', t('เมนู')) })
+  // ปุ่มปิดเมนู กับปุ่มเลื่อนขึ้น/ลง สร้างจากไฟล์กลางที่ใช้ร่วมกับ phrakham.life ⇒ ไม่แก้ไฟล์นั้น เปลี่ยนป้ายจากที่นี่
+  watch(uiLang, relabelShared, { immediate: true })
 })
 
 function onDesktop(e) { if (e.matches && drawer && drawer.isOpen()) drawer.close() }

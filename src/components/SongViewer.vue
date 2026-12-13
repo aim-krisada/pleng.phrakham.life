@@ -1,4 +1,5 @@
 <script setup>
+import { scriptureText } from '../lib/scripture.js'
 // The read/listen surface for one song — same engine as the old SongView (play,
 // transpose, tempo, loop, font size, display layers, play-by-section + follow-along
 // highlight = the karaoke feel). The controls are a bottom "music player" built on the
@@ -872,7 +873,7 @@ function onSeek({ li, si, syk }) {
       <FavStar v-if="favId" class="sv-fav" :id="favId" :title="song.title_th || ''" />
       <SongHead :title="headTitle" :subtitle="headSubtitle" :info="headInfo" :book="headBook" screen-title />
       <div v-if="song.scripture" class="song-refs">
-        <div class="scripture-tag muted">📖 {{ song.scripture }}</div>
+        <div class="scripture-tag muted">📖 {{ scriptureText(song.scripture) }}</div>
       </div>
     </header>
 

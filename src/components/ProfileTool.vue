@@ -6,6 +6,7 @@ import {
   canApprove, siteVolume, loadSiteVolume, previewSiteVolume, saveSiteVolume, shellMenu,
 } from '../store.js'
 import Icon from './Icon.vue'
+import { t } from '../lib/i18n.js'
 import VolumePanel from './VolumePanel.vue'
 import { VOL_DEFAULT, normalizeVolume } from '../lib/volume.js'
 
@@ -241,8 +242,8 @@ async function submitChangePassword() {
       <span class="avatar">{{ initial }}</span>
     </button>
     <!-- logged out: sign-in button — icon + label on desktop, icon-only on mobile (S4) -->
-    <button v-else ref="btnEl" class="secondary signin-btn" :aria-expanded="open" aria-label="เข้าสู่ระบบ" @click.stop="toggle">
-      <Icon name="circle-user" :size="18" /><span class="signin-label">เข้าสู่ระบบ</span>
+    <button v-else ref="btnEl" class="secondary signin-btn" :aria-expanded="open" :aria-label="t('เข้าสู่ระบบ')" @click.stop="toggle">
+      <Icon name="circle-user" :size="18" /><span class="signin-label">{{ t('เข้าสู่ระบบ') }}</span>
     </button>
 
     <div v-if="open" class="pk-tool-menu profile-menu" @click.stop>
