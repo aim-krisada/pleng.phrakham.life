@@ -15,13 +15,13 @@ describe('แถบเล่นล่างจอ', () => {
     expect(w.find('[data-test="fq-mini"]').exists()).toBe(false)
   })
 
-  it('on the favorites page before playing: says how many are ticked, ▶ starts them, ⏮ ⏭ off, no ✕', async () => {
+  it('on the favorites page before playing: buttons only (the page already says how many), ▶ starts the ticked songs', async () => {
     const started = []
     setLauncher({ picked: 2, total: 5, play: () => started.push(1) })
     const w = mount(QueueBar)
     await nextTick()
-    expect(w.find('[data-test="fq-sub"]').text()).toBe('เลือกไว้ 2 เพลง')
-    expect(w.find('.fq-title').exists()).toBe(false) // no second "เพลงที่ชอบ" under the page heading
+    expect(w.find('.fq-top').exists()).toBe(false) // no text row at all — nothing to repeat
+    expect(w.find('.fq-prog').exists()).toBe(false)
     const main = w.find('[data-test="fq-toggle"]')
     expect(main.attributes('aria-label')).toBe('เล่น 2 เพลง')
     await main.trigger('click')
@@ -31,12 +31,11 @@ describe('แถบเล่นล่างจอ', () => {
     expect(w.find('[data-test="fq-close"]').exists()).toBe(false)
   })
 
-  it('nothing ticked → ▶ is off and the line says to tick', async () => {
+  it('nothing ticked → ▶ is off', async () => {
     setLauncher({ picked: 0, total: 5, play: () => {} })
     const w = mount(QueueBar)
     await nextTick()
     expect(w.find('[data-test="fq-toggle"]').attributes('disabled')).toBeDefined()
-    expect(w.find('[data-test="fq-sub"]').text()).toBe('ติ๊กเพลงที่อยากเล่น')
   })
 
   it('controls in music-app order: shuffle · prev · play · next · repeat', async () => {

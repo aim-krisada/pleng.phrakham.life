@@ -26,9 +26,9 @@ import { bookSortState, chooseSort } from '../lib/sortPref.js'
 import { WORK_WORDS } from '../i18n/workWords.js'
 import { session, canApprove, pageShare } from '../store.js'
 import { readCatalog, saveCatalog, offlineSince, savedDateLabel } from '../lib/offlineSongs.js'
-import { favorites, favoriteSongs, storageOk, addFavorites, favOrder, moveFavorite } from '../lib/favorites.js'
+import { favorites, favoriteSongs, storageOk, addFavorites, favOrder, moveFavorite, toggleFavorite } from '../lib/favorites.js'
 import { favListLink, parseFavParam } from '../lib/favLink.js'
-import { isPicked, setPicked, setAllPicked, skipped, startQueue, setSoundOptions, setLauncher } from '../lib/favQueue.js'
+import { isPicked, setPicked, setAllPicked, skipped, startQueue, setSoundOptions, setLauncher, current as qCurrent, status as qStatus, prepPct } from '../lib/favQueue.js'
 import { queueSoundFor } from '../lib/favQueueSound.js'
 import Icon from '../components/Icon.vue'
 import { siteRoot } from '../lib/share.js'
@@ -82,6 +82,22 @@ function moveSong(i, d) {
   const want = d < 0 && to > 0 ? 'up' : d > 0 && to < ids.length - 1 ? 'down' : d < 0 ? 'down' : 'up'
   nextTick(() => document.querySelector(`[data-move="${want}-${ids[i]}"]`)?.focus())
 }
+// ⊖ in แก้ไข mode — the row goes at once; focus moves to the next row's ⊖ (or the previous at the end)
+function removeSong(s) {
+  const i = favList.value.findIndex((x) => x.id === s.id)
+  toggleFavorite(s.id)
+  moveNote.value = `เอา ${s.title_th || ''} ออกจากเพลงที่ชอบแล้ว`
+  nextTick(() => {
+    const btns = document.querySelectorAll('[data-test="fq-remove"]')
+    ;(btns[Math.min(i, btns.length - 1)] || document.querySelector('[data-test="fq-order"]'))?.focus()
+  })
+}
+// the row of the song the player is on — highlighted in the list, so the bottom bar need not repeat it
+function nowOf(s) {
+  if (!qCurrent.value || qCurrent.value.id !== s.id || qStatus.value === 'idle') return ''
+  return qStatus.value
+}
+function noteOf(s) { return nowOf(s) === 'preparing' ? `กำลังเตรียมเพลง ${prepPct.value}%` : '' }
 function playPicked() {
   if (!pickedSongs.value.length) return
   trackAction('fav_play') // หน้าสถิติ
@@ -536,6 +552,7 @@ watch(
   },
   { immediate: true, flush: 'post' },
 )
+watch(favCount, (n) => { if (!n) ordering.value = false }) // the last song taken out ends แก้ไข mode
 // the bottom play bar's ▶ starts the ticked songs (components/QueueBar.vue) — only while this list is on screen
 // (same test as the template's view chain: the fav <section> shows only when no search / drafts list is up)
 const favOnScreen = computed(() => level.value === 'fav' && !showDrafts.value && !showList.value)
@@ -918,7 +935,7 @@ onMounted(async () => {
            ข้างบนออก เอาชัฟเฟิลมารวมข้างล่างหมด") · ข้างบนเหลือ 2 อย่างที่เป็นเรื่องของรายการเอง: ☑ เลือกทั้งหมด · ↕ จัดลำดับ
            · ☑ อยู่คอลัมน์ 32px เดียวกับช่องติ๊กของทุกแถว -->
       <div v-if="favCount" class="fq-bar" data-test="fq-bar">
-        <label class="fq-all">
+        <label v-if="!ordering" class="fq-all">
           <input
             type="checkbox"
             :checked="pickedSongs.length === favCount"
@@ -930,13 +947,19 @@ onMounted(async () => {
           <span>ทั้งหมด</span>
         </label>
         <button
-          v-if="favCount > 1" type="button" class="facet-chip fq-order" :class="{ on: ordering }" :aria-pressed="ordering"
+          type="button" class="facet-chip fq-order" :class="{ on: ordering }" :aria-pressed="ordering"
           data-test="fq-order" @click="ordering = !ordering"
-        ><Icon :name="ordering ? 'check' : 'arrow-up-down'" :size="16" /><span>{{ ordering ? 'เสร็จ' : 'จัดลำดับ' }}</span></button>
+        ><Icon :name="ordering ? 'check' : 'pencil'" :size="16" /><span>{{ ordering ? 'เสร็จ' : 'แก้ไข' }}</span></button>
       </div>
       <div class="song-list">
+        <!-- ปกติ: ☑ เลือกว่าเล่นเพลงไหน · แก้ไข: ⊖ เอาออกจากเพลงที่ชอบ + ▲ ▼ ย้าย (แบบโหมดแก้ไขของ iPhone — ระหว่างแก้ไข
+             ช่องติ๊กพักไว้ ชื่อเพลงจึงยังกว้างพอ) · ไม่มี ★ ทุกแถว เพราะทุกเพลงในหน้านี้เป็นเพลงที่ชอบอยู่แล้ว -->
         <div v-for="(s, i) in favList" :key="s.id" class="fq-row">
-          <label class="fq-tick" :title="`เล่นเพลง ${s.title_th}`">
+          <button
+            v-if="ordering" type="button" class="fq-remove" :aria-label="`เอา ${s.title_th} ออกจากเพลงที่ชอบ`"
+            :title="`เอาออกจากเพลงที่ชอบ`" data-test="fq-remove" @click="removeSong(s)"
+          ><Icon name="minus-circle" :size="24" /></button>
+          <label v-else class="fq-tick" :title="`เล่นเพลง ${s.title_th}`">
             <input
               type="checkbox"
               :checked="isPicked(s.id)"
@@ -945,7 +968,7 @@ onMounted(async () => {
               @change="setPicked(s.id, $event.target.checked)"
             >
           </label>
-          <SongRow :song="s" :logged-in="loggedIn" from="fav" />
+          <SongRow :song="s" :logged-in="loggedIn" from="fav" :star="false" :now="nowOf(s)" :note="noteOf(s)" />
           <div v-if="ordering" class="fq-move">
             <button
               type="button" :disabled="i === 0" :aria-label="`ย้าย ${s.title_th} ขึ้น`" :data-move="`up-${s.id}`"
@@ -1315,8 +1338,13 @@ onMounted(async () => {
 
 .fq-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); margin-bottom: var(--sp-2); }
 .fq-all { display: inline-flex; align-items: center; gap: 10px; min-height: var(--touch-min); cursor: pointer; }
-.fq-order { display: inline-flex; align-items: center; gap: 6px; }
-.fq-order.on { border-color: var(--brand); color: var(--brand); }
+.fq-order { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; } /* stays right while ☑ rests in แก้ไข */
+/* ⊖ เอาออก — same 32px column as the tick it replaces while editing, 44px tall (WCAG 2.5.8) */
+.fq-remove {
+  flex: 0 0 32px; width: 32px; min-height: var(--touch-min); padding: 0; align-self: center;
+  display: inline-flex; align-items: center; justify-content: flex-start;
+  background: none; border: none; color: var(--red); cursor: pointer;
+}
 .fq-all input, .fq-tick input { flex: 0 0 22px; width: 22px; height: 22px; margin: 0; accent-color: var(--brand); cursor: pointer; }
 .fq-row { display: flex; align-items: stretch; gap: var(--sp-2); }
 .fq-row > :last-child { flex: 1 1 auto; min-width: 0; }

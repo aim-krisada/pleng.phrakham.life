@@ -9,7 +9,8 @@ const ICONS = {
   menu: '<line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="18" y2="18"/>',
   search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
   'chevron-down': '<path d="m6 9 6 6 6-6"/>',
-  'chevron-up': '<path d="m18 15-6-6-6 6"/>', // ↕ จัดลำดับเพลงที่ชอบ
+  'chevron-up': '<path d="m18 15-6-6-6 6"/>', // ▲ ย้ายเพลงที่ชอบขึ้น
+  'minus-circle': '<circle cx="12" cy="12" r="10"/><path d="M8 12h8"/>', // ⊖ เอาออกจากเพลงที่ชอบ (โหมดแก้ไข)
   'arrow-up-down': '<path d="m21 16-4 4-4-4"/><path d="M17 20V4"/><path d="m3 8 4-4 4 4"/><path d="M7 4v16"/>',
   music: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
   // B107 step 9 — the "เสียงดนตรี" dock button + the per-instrument/mode glyphs (P'Aim 13 ก.ค.)

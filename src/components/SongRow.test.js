@@ -58,3 +58,27 @@ describe('one song row for every list', () => {
     expect(css).toMatch(/\.song-row \.badge\.pending \{[^}]*background: #eef0f2/)
   })
 })
+
+describe('แถวเพลงที่กำลังเล่น · ไม่มีดาว (เพลงที่ชอบ · G + N 13 ธ.ค. 2569)', () => {
+  const s = { id: 'x1', number: 66, title_th: 'นามพระเยซู', category: 'ก' }
+  const mk = (props) => mount(SongRow, { props: { song: s, ...props }, global: { stubs: { RouterLink, 'router-link': RouterLink } } })
+  it('star off → no ★ and no star padding', () => {
+    const w = mk({ star: false })
+    expect(w.find('[data-test="fav-star"]').exists()).toBe(false)
+    expect(w.find('.song-row-wrap').classes()).not.toContain('has-star')
+  })
+  it('the playing song: marked current, moving bars, nothing on other rows', () => {
+    const w = mk({ now: 'playing' })
+    expect(w.find('.song-row').classes()).toContain('now-playing')
+    expect(w.find('.song-row').attributes('aria-current')).toBe('true')
+    expect(w.find('.eq.live').exists()).toBe(true)
+    const other = mk({})
+    expect(other.find('.eq').exists()).toBe(false)
+    expect(other.find('.song-row').attributes('aria-current')).toBeUndefined()
+  })
+  it('preparing: still bars and the % line on the row', () => {
+    const w = mk({ now: 'preparing', note: 'กำลังเตรียมเพลง 45%' })
+    expect(w.find('.eq').classes()).not.toContain('live')
+    expect(w.find('[data-test="row-note"]').text()).toBe('กำลังเตรียมเพลง 45%')
+  })
+})
