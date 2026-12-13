@@ -31,7 +31,7 @@ describe('actions and visitors', () => {
     const a = actions(b)
     expect(a.total).toBe(17)
     expect(Object.fromEntries(a.rows.map((r) => [r.key, r.n]))).toEqual({
-      star: 7, fav_send: 2, fav_take: 1, share_song: 4, share_site: 0, font_up: 3, font_down: 0,
+      star: 7, fav_send: 2, fav_take: 1, fav_play: 0, share_song: 4, share_site: 0, font_up: 3, font_down: 0,
     })
   })
   it('new devices and coming back', () => {

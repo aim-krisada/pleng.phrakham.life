@@ -9,6 +9,7 @@
 import { ref, computed, onMounted, onUnmounted, watch, watchEffect, nextTick } from 'vue'
 import { trackFeature, trackKeyChange, trackPlayTempo } from '../lib/analytics.js'
 import { songPref, setSongPref } from '../lib/songPrefs.js'
+import { pauseQueue } from '../lib/favQueue.js'
 import { KEYS } from '../lib/chords.js'
 import {
   playSong, playEnsemble, stopPlayback, setTranspose, keyTranspose, songToNotes, TEMPO_MARKS,
@@ -555,6 +556,7 @@ function stopPlay() {
 // Play the current order (selection, or the whole song) from a note index. All playback
 // paths route through here so `order` stays the single source of what plays.
 async function startPlay(startIndex = 0) {
+  pauseQueue() // a เพลงที่ชอบ list playing in the background (lib/favQueue.js) gives way to this song
   cancelTempoSettle() // a restart now already uses the newest bpm — drop any pending one (ใบ#103)
   stopPlayback()
   const gen = ++playGen
@@ -834,8 +836,11 @@ onMounted(() => {
   window.addEventListener('wheel', onUserScroll, { passive: true })
   window.addEventListener('touchmove', onUserScroll, { passive: true })
   window.addEventListener('keydown', onSpaceKey)
+  window.addEventListener('pleng:queue-start', onQueueStart) // a เพลงที่ชอบ list starts → this song stops
 })
+function onQueueStart() { if (playing.value) stopPlay() }
 onUnmounted(() => {
+  window.removeEventListener('pleng:queue-start', onQueueStart)
   window.removeEventListener('wheel', onUserScroll)
   window.removeEventListener('touchmove', onUserScroll)
   window.removeEventListener('keydown', onSpaceKey)
