@@ -12,6 +12,7 @@ const Stats = () => import('./views/Stats.vue')
 const Changes = () => import('./views/Changes.vue')
 const BookNumbers = () => import('./views/BookNumbers.vue')
 const BookManage = () => import('./views/BookManage.vue')
+const Storage = () => import('./views/Storage.vue')
 import { SITE_NAME } from './lib/songName.js'
 
 // Hash history: works on GitHub Pages with zero server config (no 404 fallback needed)
@@ -27,6 +28,7 @@ const router = createRouter({
     { path: '/about', component: About, meta: { title: 'เกี่ยวกับเรา' } },
     { path: '/stats', component: Stats, meta: { title: 'สถิติ' } }, // ใบ v3/pleng#163 — team only, the page itself checks the login
     { path: '/changes', component: Changes, meta: { title: 'ประวัติการแก้เพลง' } }, // ใบ v3/pleng#179 — team only, same
+    { path: '/storage/:inst?', component: Storage, meta: { title: 'เก็บไว้ในเครื่อง' } }, // พี่เอม 13 ธ.ค. 2569 — what this site keeps on the phone
     { path: '/books', component: BookManage, meta: { title: 'จัดการเล่ม' } }, // ใบ v3/pleng#184 — approvers only, the page itself checks
     { path: '/numbers/:book', component: BookNumbers, meta: { title: 'ใส่เลขเพลง' } }, // ใบ v3/pleng#182 — approvers only, the page itself checks
   ],

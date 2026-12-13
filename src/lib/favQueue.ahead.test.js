@@ -1,0 +1,114 @@
+// เตรียมล่วงหน้า (พี่เอม 13 ธ.ค. 2569 · แบบที่อนุมัติ): every ticked song is made and kept while the list plays;
+// 'next' only the next; 'off' none; it stops by itself on Data Saver / low battery; a sound change keeps the old files.
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+
+const made = []
+vi.mock('./audioExport.js', () => ({
+  renderSongToBuffer: async (content, opts) => {
+    made.push(`${opts.songId}:${opts.instrument}`)
+    opts.onProgress?.({ stage: 'render', fraction: 1 })
+    return { sampleRate: 8000, getChannelData: () => new Float32Array(8) }
+  },
+  floatToInt16: (f) => new Int16Array(f.length),
+  encodePcmToMp3: async () => new Blob([new Uint8Array(1000)]),
+}))
+
+function fakeCaches() {
+  const m = new Map()
+  const c = {
+    async match(k) { const r = m.get(typeof k === 'string' ? k : k.url); return r ? r.clone() : undefined },
+    async put(k, res) { m.set(k, res) },
+    async delete(k) { return m.delete(typeof k === 'string' ? k : k.url) },
+    async keys() { return [...m.keys()].map((url) => ({ url })) },
+  }
+  return { async open() { return c }, async delete() { return true } }
+}
+class FakeAudio extends EventTarget {
+  constructor() { super(); this.paused = true; this.currentTime = 0; this.duration = 60; this.readyState = 4; this.src = '' }
+  play() { this.paused = false; this.dispatchEvent(new Event('play')); return Promise.resolve() }
+  pause() { this.paused = true }
+  load() {}
+  removeAttribute() { this.src = '' }
+}
+
+const songs = ['a', 'b', 'c', 'd'].map((id, i) => ({ id, number: i + 1, title_th: 'เพลง ' + id, content: { id } }))
+let Q, S, inst
+const settle = async () => { for (let i = 0; i < 40; i++) await new Promise((r) => setTimeout(r, 0)) }
+
+beforeEach(async () => {
+  vi.resetModules()
+  made.length = 0
+  localStorage.clear()
+  globalThis.caches = fakeCaches()
+  globalThis.Audio = FakeAudio
+  globalThis.URL.createObjectURL = () => 'blob:' + Math.random()
+  globalThis.URL.revokeObjectURL = () => {}
+  Q = await import('./favQueue.js')
+  S = await import('./favAudioStore.js')
+  inst = 'grand'
+  Q.setSoundOptions(() => ({ instrument: inst }))
+})
+afterEach(() => { Q.stop(); delete navigator.connection })
+
+describe('เตรียมล่วงหน้า', () => {
+  it('ทุกเพลงในรายการ (ค่าเริ่มต้น): every ticked song is made once and kept', async () => {
+    expect(Q.aheadMode.value).toBe('all')
+    Q.startQueue(songs)
+    await settle()
+    expect(made.sort()).toEqual(['a:grand', 'b:grand', 'c:grand', 'd:grand'])
+    expect(Object.values(S.stored.value).map((e) => e.id).sort()).toEqual(['a', 'b', 'c', 'd'])
+    expect(Object.values(S.stored.value).find((e) => e.id === 'c')).toMatchObject({ inst: 'grand', number: 3, title: 'เพลง c' })
+  })
+
+  it('แค่เพลงถัดไป: only the playing song and the next', async () => {
+    Q.setAheadMode('next')
+    Q.startQueue(songs)
+    await settle()
+    expect(made.sort()).toEqual(['a:grand', 'b:grand'])
+  })
+
+  it('ไม่เตรียม: only the song being played', async () => {
+    Q.setAheadMode('off')
+    Q.startQueue(songs)
+    await settle()
+    expect(made).toEqual(['a:grand'])
+  })
+
+  it('stops by itself when Data Saver is on, and says why', async () => {
+    Object.defineProperty(navigator, 'connection', { value: { saveData: true }, configurable: true })
+    Q.startQueue(songs)
+    await settle()
+    expect(made.sort()).toEqual(['a:grand', 'b:grand']) // the next one still, so the list does not stall
+    expect(Q.aheadPaused.value).toBe('เปิดโหมดประหยัดเน็ตอยู่')
+  })
+
+  it('low battery and not charging → stops; charging → goes on', async () => {
+    expect(await Q.spareReason({ getBattery: async () => ({ charging: false, level: 0.2 }) })).toBe('แบตเหลือน้อยและไม่ได้ชาร์จ')
+    expect(await Q.spareReason({ getBattery: async () => ({ charging: true, level: 0.2 }) })).toBe('')
+    expect(Q.lowSpec({ deviceMemory: 2 })).toBe(true)
+    expect(Q.lowSpec({ deviceMemory: 4 })).toBe(false)
+    expect(Q.lowSpec({})).toBe(false)
+  })
+
+  it('a kept song is not made again', async () => {
+    Q.startQueue(songs)
+    await settle()
+    made.length = 0
+    Q.stop()
+    Q.startQueue(songs)
+    await settle()
+    expect(made).toEqual([])
+  })
+
+  it('switching instrument mid-song: the new sound is made, the piano files stay', async () => {
+    Q.startQueue(songs)
+    await settle()
+    made.length = 0
+    inst = 'nylon'
+    await Q.soundChanged()
+    await settle()
+    expect(made.sort()).toEqual(['a:nylon', 'b:nylon', 'c:nylon', 'd:nylon'])
+    expect(S.byInstrument.value).toMatchObject({ grand: { count: 4 }, nylon: { count: 4 } })
+    expect(Q.status.value).toBe('playing')
+  })
+})
