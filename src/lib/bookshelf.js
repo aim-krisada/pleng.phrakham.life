@@ -132,7 +132,7 @@ export function categoryName(code) {
 // เล่มไหน" — a search runs across every book, and "30." alone is in each of them).
 export function songBookName(song) {
   const c = songCategory(song)
-  return c ? categoryName(c) : t('ยังไม่จัดเล่ม')
+  return c ? t(categoryName(c)) : t('ยังไม่จัดเล่ม')
 }
 
 // Tally songs per category + count the unclassified ones. Returns { counts: Map<code,n>,
@@ -180,7 +180,7 @@ export function orderedBooks(songs, { includeEmpty = false } = {}) {
     .sort((a, b) => a.localeCompare(b, 'th'))
   const shelf = [...known, ...extra].map((c) => ({
     code: c,
-    name: categoryName(c),
+    name: t(categoryName(c)),
     count: counts.get(c) || 0,
     unfinished: unfinished.get(c) || 0,
     fallback: false,

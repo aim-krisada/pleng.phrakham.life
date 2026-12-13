@@ -1,4 +1,5 @@
 <script setup>
+import { scriptureText } from '../lib/scripture.js'
 import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { supabase } from '../supabase.js'
@@ -829,7 +830,7 @@ onMounted(async () => {
           <div v-if="songRefLabels(s).length" class="src-tag muted">
             {{ t('แหล่งเพลง: {refs}', { refs: songRefLabels(s).join(' · ') }) }}
           </div>
-          <div v-if="s.scripture" class="scripture-tag muted">📖 {{ s.scripture }}</div>
+          <div v-if="s.scripture" class="scripture-tag muted">📖 {{ scriptureText(s.scripture) }}</div>
         </router-link>
         <button
           v-if="loggedIn"

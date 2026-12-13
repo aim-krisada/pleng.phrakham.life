@@ -50,6 +50,8 @@ const SECTION_FORMS = [
   [/^รับ$/, 'รับ'],
   [/^รับ\s*(\d+)$/, 'รับ {n}'],
   [/^ร้อง\s*(\d+)$/, 'ร้อง {n}'],
+  [/^ท่อน\s*(\d+)$/, 'ท่อน {n}'],
+  [/^ซ้ำต้น$/, 'ซ้ำต้น'],
 ]
 export function sectionName(name) {
   if (uiLang.value === 'th' || !name) return name

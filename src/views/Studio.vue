@@ -19,6 +19,7 @@ import { KEYS } from '../lib/chords.js'
 import { noteBook } from '../lib/currentBook.js'
 import { tier, canStore, canApprove, initAuth, shellMenu, currentSong, sheetLyricJoin, newSongRequest, songLangChoice, zhScript } from '../store.js'
 import { loadT2S, t2sReady, isTrad, zhTextOf, simpContent } from '../lib/zhScript.js'
+import { t } from '../lib/i18n.js'
 import { trackPage, songPageTitle, trackFeature, trackDeadEnd, songParts } from '../lib/analytics.js'
 import { songBookRefs } from '../lib/bookCodes.js'
 import Icon from '../components/Icon.vue'
@@ -748,11 +749,11 @@ function printSheet() {
         <button v-if="previewFrom === 'edit'" type="button" class="ed-back-btn pv-back" :aria-label="previewBackLabel" :title="previewBackLabel" @click="mode = previewFrom">
           <Icon name="arrow-left" :size="20" /> ก่อนพิมพ์
         </button>
-        <div class="pv-zoom" role="group" aria-label="ซูมแผ่นเพลง">
-          <button type="button" class="pv-zbtn" aria-label="ย่อ" :disabled="!canZoomOut" @click="zoomOut"><Icon name="minus" :size="18" /></button>
-          <span class="pv-zval" aria-live="polite"><NumberEntry :value="Math.round(scale * 100)" :min="25" :max="200" suffix="%" label="ซูมแผ่นเพลง" @set="(v) => (zoom = v / 100)" /></span>
-          <button type="button" class="pv-zbtn" aria-label="ขยาย" :disabled="!canZoomIn" @click="zoomIn"><Icon name="plus" :size="18" /></button>
-          <button type="button" class="pv-zfit" :aria-pressed="zoom === null ? 'true' : 'false'" @click="zoom = null">เต็มแผ่น</button>
+        <div class="pv-zoom" role="group" :aria-label="t('ซูมแผ่นเพลง')">
+          <button type="button" class="pv-zbtn" :aria-label="t('ย่อ')" :disabled="!canZoomOut" @click="zoomOut"><Icon name="minus" :size="18" /></button>
+          <span class="pv-zval" aria-live="polite"><NumberEntry :value="Math.round(scale * 100)" :min="25" :max="200" suffix="%" :label="t('ซูมแผ่นเพลง')" @set="(v) => (zoom = v / 100)" /></span>
+          <button type="button" class="pv-zbtn" :aria-label="t('ขยาย')" :disabled="!canZoomIn" @click="zoomIn"><Icon name="plus" :size="18" /></button>
+          <button type="button" class="pv-zfit" :aria-pressed="zoom === null ? 'true' : 'false'" @click="zoom = null">{{ t('เต็มแผ่น') }}</button>
         </div>
       </div>
       <!-- ใบ v1#158 — ไทย · English · 中文 (only for a song with words in more than one language) -->
@@ -765,27 +766,27 @@ function printSheet() {
           <div ref="paperEl" class="card pv-paper" data-layout-scale :style="{ transform: `scale(${scale})`, '--k': scale }">
             <!-- ใบ v3/pleng#105 — ตามต้นฉบับ: say plainly when the book has no phrasing for this
                  song, so the reader knows the spacing fell back to the tune. Never printed. -->
-            <p v-if="sheetBookNote" class="book-note no-print" role="status">{{ sheetBookNote }}</p>
+            <p v-if="sheetBookNote" class="book-note no-print" role="status">{{ t(sheetBookNote) }}</p>
             <!-- B059: แผ่นเพลง prints like a hymn book — each melody once, reused verses as
                  lyrics only (songbook). The settings beside it tune what prints. -->
             <SongSheet v-bind="paperSheetProps" song-head screen-title fit-lines @measured="schedulePages" />
             <!-- ใบ#146 ข้อ 6 — where each new page starts (screen only) -->
             <div v-for="(y, i) in breaks" :key="i" class="pv-break no-print" :style="{ top: y + 'px' }" aria-hidden="true">
-              <span>หน้า {{ i + 2 }}</span>
+              <span>{{ t('หน้า {n}', { n: i + 2 }) }}</span>
             </div>
           </div>
           </div>
         </div>
-        <aside class="pv-set no-print" aria-label="ตั้งค่าแผ่นเพลง">
+        <aside class="pv-set no-print" :aria-label="t('ตั้งค่าแผ่นเพลง')">
           <label v-for="s in printSettings" :key="s.id" class="pv-row" :data-setting="s.id">
-            <span class="pv-lbl">{{ s.name }}</span>
+            <span class="pv-lbl">{{ t(s.name) }}</span>
             <select class="pv-sel" :value="s.value" @change="s.set($event.target.value)">
-              <option v-for="o in s.options" :key="o.value" :value="o.value">{{ o.label }}</option>
+              <option v-for="o in s.options" :key="o.value" :value="o.value">{{ t(o.label) }}</option>
             </select>
           </label>
-          <p class="pv-pages" role="status">ทั้งหมด {{ pageCount }} หน้า A4</p>
+          <p class="pv-pages" role="status">{{ pageCount === 1 ? t('ทั้งหมด 1 หน้า A4') : t('ทั้งหมด {n} หน้า A4', { n: pageCount }) }}</p>
           <button type="button" class="pv-print" @click="printSheet">
-            <Icon name="printer" :size="20" /> พิมพ์ / บันทึก PDF
+            <Icon name="printer" :size="20" /> {{ t('พิมพ์ / บันทึก PDF') }}
           </button>
         </aside>
       </div>
