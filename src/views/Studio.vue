@@ -20,6 +20,7 @@ import { noteBook } from '../lib/currentBook.js'
 import { tier, canStore, canApprove, initAuth, shellMenu, currentSong, sheetLyricJoin, newSongRequest, songLangChoice, zhScript } from '../store.js'
 import { loadT2S, t2sReady, isTrad, zhTextOf, simpContent } from '../lib/zhScript.js'
 import { t } from '../lib/i18n.js'
+import { withUiTitle } from '../lib/songTitle.js'
 import { trackPage, songPageTitle, trackFeature, trackDeadEnd, songParts } from '../lib/analytics.js'
 import { songBookRefs } from '../lib/bookCodes.js'
 import Icon from '../components/Icon.vue'
@@ -313,8 +314,8 @@ const titleText = computed(() => {
 const sheetHeads = computed(() => {
   const s = liveSong.value
   if (!s) return { main: '', sub: '' }
-  const song = { title_en: s.title_en ?? loadedSong.value?.title_en, content: zhView(s.content) }
-  return headTitles(song, sheetLangs.value)
+  const song = { title_en: s.title_en ?? loadedSong.value?.title_en, title_th: s.title_th, content: zhView(s.content) }
+  return withUiTitle(headTitles(song, sheetLangs.value), song)
 })
 const sheetPrintTitle = computed(() => {
   let t = titleText.value

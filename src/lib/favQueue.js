@@ -1,3 +1,4 @@
+import { shownTitle } from './songTitle.js'
 // ▶ เล่นเพลงที่ชอบต่อกันเป็นรายการ — และเล่นต่อได้ตอนปิดจอ (พี่เอม 13 ธ.ค. 2569, มือถือ Android:
 // "ถึงแม้ปิด app แล้วก็ยังเล่นเพลงได้ ... ติ๊กเลือกว่าเล่นเพลงไหนบ้าง แล้วก็เลือกวนเล่นได้").
 //
@@ -360,7 +361,7 @@ async function playAt(i) {
   let url
   try { url = await renderUrl(song) } catch {
     if (my !== gen) return
-    errorText.value = t('เตรียมเพลง {title} ไม่สำเร็จ — ข้ามไปเพลงถัดไป', { title: song.title_th || '' })
+    errorText.value = t('เตรียมเพลง {title} ไม่สำเร็จ — ข้ามไปเพลงถัดไป', { title: shownTitle(song) })
     const n = nextAfterEnd(i, queue.value.length, repeatMode.value === 'one' ? 'all' : repeatMode.value)
     return n == null || n === i ? stop() : playAt(n)
   }
@@ -464,7 +465,7 @@ function setMetadata(song) {
   if (!s || typeof window.MediaMetadata !== 'function') return
   const base = import.meta.env?.BASE_URL || '/'
   s.metadata = new window.MediaMetadata({
-    title: [song.number, song.title_th].filter((x) => x != null && x !== '').join(' '),
+    title: [song.number, shownTitle(song)].filter((x) => x != null && x !== '').join(' '),
     artist: t('เพลง.พระคำ.ชีวิต'),
     album: t('เพลงที่ชอบ'),
     artwork: [
