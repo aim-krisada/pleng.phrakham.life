@@ -28,7 +28,7 @@ import { session, canApprove, pageShare } from '../store.js'
 import { readCatalog, saveCatalog, offlineSince, savedDateLabel } from '../lib/offlineSongs.js'
 import { favorites, favoriteSongs, storageOk, addFavorites, favOrder, moveFavorite } from '../lib/favorites.js'
 import { favListLink, parseFavParam } from '../lib/favLink.js'
-import { isPicked, setPicked, setAllPicked, skipped, repeatMode, REPEAT_LABEL, cycleRepeat, shuffleOn, toggleShuffle, startQueue, setSoundOptions } from '../lib/favQueue.js'
+import { isPicked, setPicked, setAllPicked, skipped, startQueue, setSoundOptions, setLauncher } from '../lib/favQueue.js'
 import { queueSoundFor } from '../lib/favQueueSound.js'
 import Icon from '../components/Icon.vue'
 import { siteRoot } from '../lib/share.js'
@@ -68,8 +68,6 @@ const favList = computed(() => favoriteSongs(shownSongs.value, favorites.value, 
 const favCount = computed(() => favList.value.length)
 // ▶ เล่นเพลงที่ชอบ — the ticked favorites, in the list's own order (lib/favQueue.js)
 const pickedSongs = computed(() => { void skipped.value; return favList.value.filter((s) => isPicked(s.id)) })
-// "เล่น" when every song is ticked (the header already says how many) · "เล่น 2" when only some are
-const playLabel = computed(() => (pickedSongs.value.length === favCount.value ? 'เล่น' : `เล่น ${pickedSongs.value.length}`))
 function pickAll(on) { setAllPicked(favList.value.map((s) => s.id), on) }
 // ↕ จัดลำดับ (พี่เอม 13 ธ.ค. 2569) — ▲ ▼ beside each row while ordering. Keyboard and screen readers get the
 // same buttons (no drag needed, WCAG 2.5.7); focus stays on the button just pressed as the row moves.
@@ -538,6 +536,13 @@ watch(
   },
   { immediate: true, flush: 'post' },
 )
+// the bottom play bar's ▶ starts the ticked songs (components/QueueBar.vue) — only while this list is on screen
+// (same test as the template's view chain: the fav <section> shows only when no search / drafts list is up)
+const favOnScreen = computed(() => level.value === 'fav' && !showDrafts.value && !showList.value)
+watch(() => (favOnScreen.value && favCount.value ? pickedSongs.value.length : -1), (n) => {
+  setLauncher(n < 0 ? null : { picked: n, total: favCount.value, play: playPicked })
+}, { immediate: true })
+onUnmounted(() => setLauncher(null))
 onUnmounted(() => { pageShare.value = null })
 // a เล่ม link whose เล่ม is not on this site (renamed, emptied, or not open to this reader) → the shelf,
 // never an empty page titled with nothing. Only judged once the catalog has loaded.
@@ -909,13 +914,11 @@ onMounted(async () => {
       </p>
       <!-- ▶ เล่นเพลงที่ชอบต่อกัน (พี่เอม 13 ธ.ค. 2569) — ติ๊กเลือกเพลง · วน 3 แบบ · สลับ · เล่นต่อตอนปิดจอ
            (lib/favQueue.js). ช่องติ๊กเป็นพี่น้องของแถว ⛔ ไม่อยู่ในลิงก์ — กดติ๊กไม่เปิดเพลง -->
-      <!-- แถวเดียวบนสุด (พี่เอม 13 ธ.ค. 2569): ☑ ทั้งหมด · วน · สลับ · ▶ เล่น — แล้วบรรทัดใต้บอกว่าเลือกกี่เพลง และวนแบบไหน -->
-      <!-- มินิมอล (พี่เอม 13 ธ.ค. 2569 "แสดงซ้ำซ้อน ... ทำยังไงถึงจะมินิมอลที่สุด"): แถวเดียว ไม่มีบรรทัดสถานะ
-           · จำนวนเพลงทั้งหมดอยู่ที่หัวข้อที่เดียว · ปุ่มเล่นบอกจำนวนเฉพาะเมื่อเลือกไม่ครบ ("เล่น 2")
-           · โหมดวน/สลับ/จัดลำดับ บอกด้วยไอคอน + กรอบสีเมื่อเปิด (แบบแอปเพลงทั่วไป) ชื่อเต็มอยู่ในป้ายของปุ่ม
-           · ช่อง ☑ เลือกทั้งหมด อยู่แนวเดียวกับช่องติ๊กของทุกแถว (คอลัมน์ 32px เดียวกัน) -->
+      <!-- ปุ่มเล่น สลับ วน อยู่ที่แถบเล่นล่างจอที่เดียว (components/QueueBar.vue · พี่เอม 13 ธ.ค. 2569 "เอาปุ่ม play
+           ข้างบนออก เอาชัฟเฟิลมารวมข้างล่างหมด") · ข้างบนเหลือ 2 อย่างที่เป็นเรื่องของรายการเอง: ☑ เลือกทั้งหมด · ↕ จัดลำดับ
+           · ☑ อยู่คอลัมน์ 32px เดียวกับช่องติ๊กของทุกแถว -->
       <div v-if="favCount" class="fq-bar" data-test="fq-bar">
-        <label class="fq-all" :title="pickedSongs.length === favCount ? 'ไม่เลือกทุกเพลง' : 'เลือกทุกเพลง'">
+        <label class="fq-all">
           <input
             type="checkbox"
             :checked="pickedSongs.length === favCount"
@@ -924,26 +927,12 @@ onMounted(async () => {
             data-test="fq-all"
             @change="pickAll($event.target.checked)"
           >
+          <span>ทั้งหมด</span>
         </label>
         <button
-          type="button" class="fq-mode" :class="{ on: repeatMode !== 'off' }"
-          :aria-label="`โหมดวน: ${REPEAT_LABEL[repeatMode]} (กดเพื่อเปลี่ยน)`" :title="REPEAT_LABEL[repeatMode]"
-          data-test="fq-repeat" @click="cycleRepeat"
-        ><Icon :name="repeatMode === 'one' ? 'repeat-1' : 'repeat'" :size="22" /></button>
-        <button
-          type="button" class="fq-mode" :class="{ on: shuffleOn }" :aria-pressed="shuffleOn"
-          aria-label="สลับลำดับเพลง" title="สลับลำดับเพลง" data-test="fq-shuffle" @click="toggleShuffle"
-        ><Icon name="shuffle" :size="22" /></button>
-        <button
-          v-if="favCount > 1" type="button" class="fq-mode" :class="{ on: ordering }" :aria-pressed="ordering"
-          aria-label="จัดลำดับเพลง" :title="ordering ? 'จัดลำดับเสร็จ' : 'จัดลำดับเพลง'" data-test="fq-order" @click="ordering = !ordering"
-        ><Icon name="arrow-up-down" :size="22" /></button>
-        <button
-          type="button" class="fq-play" :disabled="!pickedSongs.length" :aria-label="`เล่น ${pickedSongs.length} เพลง`"
-          data-test="fq-play" @click="playPicked"
-        >
-          <Icon name="play-c" :size="18" class="fq-play-icn" /><span>{{ playLabel }}</span>
-        </button>
+          v-if="favCount > 1" type="button" class="facet-chip fq-order" :class="{ on: ordering }" :aria-pressed="ordering"
+          data-test="fq-order" @click="ordering = !ordering"
+        ><Icon :name="ordering ? 'check' : 'arrow-up-down'" :size="16" /><span>{{ ordering ? 'เสร็จ' : 'จัดลำดับ' }}</span></button>
       </div>
       <div class="song-list">
         <div v-for="(s, i) in favList" :key="s.id" class="fq-row">
@@ -1323,25 +1312,12 @@ onMounted(async () => {
    title and left it out of line with the search box. */
 .song-list { display: flex; flex-direction: column; gap: var(--sp-2); width: 100%; }
 /* ▶ เล่นเพลงที่ชอบ — แถวปุ่มบนสุด + ช่องติ๊กหน้าแถว (32px กว้าง สูง 44 — WCAG 2.5.8 ขอ 24px) */
-.fq-bar { display: flex; align-items: center; gap: var(--sp-2); margin-bottom: var(--sp-2); }
-/* same 32px column as .fq-tick below, so the ☑ sits exactly over the row ticks */
-.fq-all { flex: 0 0 32px; width: 32px; display: flex; align-items: center; min-height: var(--touch-min); cursor: pointer; }
-.fq-all input, .fq-tick input { width: 22px; height: 22px; margin: 0; accent-color: var(--brand); cursor: pointer; }
-.fq-mode {
-  flex: 0 0 auto; width: var(--touch-min); height: var(--touch-min); padding: 0;
-  display: inline-flex; align-items: center; justify-content: center;
-  border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--muted); cursor: pointer;
-}
-.fq-mode.on { background: var(--cream); border-color: var(--brand); color: var(--brand); }
-.fq-play {
-  flex: 1 1 auto; min-width: 0; min-height: var(--touch-min); padding: 0 var(--sp-3);
-  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  font: inherit; font-size: var(--fs-md); line-height: 1; white-space: nowrap;
-  border: none; border-radius: 10px; background: var(--brand); color: #fff; cursor: pointer;
-}
-/* the ▶ triangle drawn solid; its own box is centred (the triangle's weight sits left, see QueueBar) */
-.fq-play-icn { fill: currentColor; }
-.fq-play:disabled { background: var(--line); color: var(--ink); cursor: default; }
+
+.fq-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); margin-bottom: var(--sp-2); }
+.fq-all { display: inline-flex; align-items: center; gap: 10px; min-height: var(--touch-min); cursor: pointer; }
+.fq-order { display: inline-flex; align-items: center; gap: 6px; }
+.fq-order.on { border-color: var(--brand); color: var(--brand); }
+.fq-all input, .fq-tick input { flex: 0 0 22px; width: 22px; height: 22px; margin: 0; accent-color: var(--brand); cursor: pointer; }
 .fq-row { display: flex; align-items: stretch; gap: var(--sp-2); }
 .fq-row > :last-child { flex: 1 1 auto; min-width: 0; }
 /* ▲ ▼ beside the row while ordering — two 44×40 buttons stacked (WCAG 2.5.8) */
