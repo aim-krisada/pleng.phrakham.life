@@ -12,6 +12,8 @@ vi.mock('./audioExport.js', () => ({
     return { sampleRate: 8000, getChannelData: () => new Float32Array(8) }
   },
   floatToInt16: (f) => new Int16Array(f.length),
+  exportPlayNotes: () => [],
+  notesDurationSec: () => 100,
   encodePcmToMp3: async () => new Blob([new Uint8Array(1000)]),
 }))
 
@@ -267,5 +269,29 @@ describe('ความยาวการเล่น: ท่อน 1 + ท่อ
     await settle()
     expect(parts).toEqual([2])
     expect(localStorage.getItem(Q.LENGTH_KEY)).toBe('"v1"')
+  })
+})
+
+describe('เตรียมเสียงทุกเพลงทีเดียว (พี่เอม 13 ธ.ค. 2569)', () => {
+  it('estimates only the songs not kept yet: count, size and making time', async () => {
+    const e = await Q.estimateList(songs)
+    expect(e.n).toBe(4)
+    expect(e.bytes).toBe(4 * 101 * 12000)
+    expect(e.makeSec).toBeGreaterThan(0)
+  })
+  it('makes every song once, keeps them, and the estimate then says all ready', async () => {
+    await Q.prepareList(songs)
+    await settle()
+    expect(Q.bulk.value).toMatchObject({ done: 4, total: 4, finished: true })
+    expect(made.sort()).toEqual(['a:grand', 'b:grand', 'c:grand', 'd:grand'])
+    expect((await Q.estimateList(songs)).n).toBe(0)
+  })
+  it('หยุด stops before the next song', async () => {
+    const run = Q.prepareList(songs)
+    Q.stopPrepare()
+    await run
+    await settle()
+    expect(Q.bulk.value).toBe(null)
+    expect(made.length).toBeLessThan(4)
   })
 })

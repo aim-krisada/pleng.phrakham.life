@@ -33,6 +33,7 @@ import { favListLink, parseFavParam } from '../lib/favLink.js'
 import { isPicked, setPicked, setAllPicked, skipped, bookSongPicks, bookPicks, startQueue, updateQueue, queueSource, setSoundOptions, setLauncher, current as qCurrent, status as qStatus, prepPct, prep, keyFor } from '../lib/favQueue.js'
 import { stored } from '../lib/favAudioStore.js'
 import { queueSoundFor } from '../lib/favQueueSound.js'
+import PrepareAll from '../components/PrepareAll.vue'
 import Icon from '../components/Icon.vue'
 import { siteRoot } from '../lib/share.js'
 import InstallCard from '../components/InstallCard.vue'
@@ -941,6 +942,8 @@ onMounted(async () => {
           <span>{{ t('ทั้งหมด') }}</span>
         </label>
       </div>
+      <!-- เตรียมเสียงทุกเพลงที่ติ๊กในเล่มนี้ทีเดียว (พี่เอม 13 ธ.ค. 2569 · N + G) -->
+      <PrepareAll v-if="inBook.length" :songs="pickedInBook" :sound-for="queueSoundFor" />
       <div class="song-list">
         <!-- one row piece for every list of songs (SongRow.vue · พี่เอม 18 พ.ย. 2569) -->
         <div v-for="s in inBook" :key="s.id" class="fq-row">
@@ -1028,6 +1031,7 @@ onMounted(async () => {
           data-test="fq-order" @click="ordering = !ordering"
         ><Icon :name="ordering ? 'check' : 'pencil'" :size="16" /><span>{{ ordering ? t('เสร็จ') : t('แก้ไข') }}</span></button>
       </div>
+      <PrepareAll v-if="favCount && !ordering" :songs="pickedSongs" :sound-for="queueSoundFor" />
       <div class="song-list">
         <!-- ปกติ: ☑ เลือกว่าเล่นเพลงไหน · แก้ไข: ⊖ เอาออกจากเพลงที่ชอบ + ▲ ▼ ย้าย (แบบโหมดแก้ไขของ iPhone — ระหว่างแก้ไข
              ช่องติ๊กพักไว้ ชื่อเพลงจึงยังกว้างพอ) · ไม่มี ★ ทุกแถว เพราะทุกเพลงในหน้านี้เป็นเพลงที่ชอบอยู่แล้ว -->
@@ -1069,6 +1073,8 @@ onMounted(async () => {
            ⛔ ไม่ใช่ปุ่มซ้อนปุ่ม (ผิดกติกา + แป้นพิมพ์กดปุ่มข้างในไม่ได้เลย)
            หน้าตาไม่เปลี่ยน: ย้าย กรอบ/สันสีน้ำตาล/ความโค้ง/พื้น ไปไว้ที่ตัวการ์ด `.book-row-wrap`
            แล้วให้ปุ่มทั้งสองใสไม่มีพื้นของตัวเอง ⇒ ตายังเห็นแถวเดียวแบบ v1 เดิมทุกประการ -->
+      <!-- เตรียมเสียงทุกเพลงของเล่มที่ติ๊กไว้ทีเดียว (พี่เอม 13 ธ.ค. 2569 · N + G) -->
+      <PrepareAll v-if="shelf.length" :songs="shelfSongs" :sound-for="queueSoundFor" />
       <div class="book-list">
         <!-- ★ เพลงที่ชอบ — first on the shelf, styled as a book (one card language), always there so
              people find it before they have starred anything (the list itself explains how). -->

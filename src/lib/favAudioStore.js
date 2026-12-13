@@ -22,7 +22,8 @@ const OLD_CACHES = ['fav-audio-v1'] // v1 kept one file per song (no instrument)
 export const INDEX_KEY = 'pleng.favAudio.index'
 export const LIMIT_KEY = 'pleng.favAudio.limit'
 export const MB = 1024 * 1024
-export const LIMITS = [100 * MB, 300 * MB, 1024 * MB]
+// 2 GB / 4 GB: เตรียมเสียงทั้งเล่มใหญ่ได้ (ประมาณ 1.5 GB ต่อเครื่องดนตรี · พี่เอม 13 ธ.ค. 2569)
+export const LIMITS = [100 * MB, 300 * MB, 1024 * MB, 2048 * MB, 4096 * MB]
 export const DEFAULT_LIMIT = 300 * MB
 
 // "0.8 MB" · "35 MB" · "1 GB" — sizes the way the storage page says them
@@ -45,7 +46,8 @@ export function fingerprint(value) {
 export function storeKey(song, opts) {
   const { songId, onProgress, ...how } = opts || {} // eslint-disable-line no-unused-vars
   const base = (typeof location !== 'undefined' ? location.origin : 'http://localhost') + (import.meta.env?.BASE_URL || '/')
-  const inst = encodeURIComponent(String(how.instrument || 'grand'))
+  // ท่อน 1 + ท่อนรับ เก็บแยกช่องจากทั้งเพลง ไม่ทับกัน (part = 'v1' · lib/oneVerse.js)
+  const inst = encodeURIComponent(String(how.instrument || 'grand')) + (how.part ? '~' + encodeURIComponent(String(how.part)) : '')
   return `${base}fav-audio/${encodeURIComponent(String(song.id))}/${inst}/${fingerprint({ c: song.content, how })}.mp3`
 }
 // everything before the fingerprint: one song on one instrument
