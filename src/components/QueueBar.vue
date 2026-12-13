@@ -72,7 +72,12 @@ watch(leadInstrument, () => soundChanged())
 // row 1 is there whenever the bar is (idle on เพลงที่ชอบ it holds the instrument chip only), so the
 // bar never changes height when a list starts. Without an instrument to choose, idle is the button row only.
 const hasTop = computed(() => !idle.value || showInst)
-const H = computed(() => (hasTop.value ? 110 : 62)) // measured at 360px: 109.7 · 60.7
+// พี่เอม 13 ธ.ค. 2569: "ถ้าจอใหญ่ toolbar ควรมี row เดียว" ⇒ จอกว้างตั้งแต่ 768px แถบเหลือแถวเดียว
+// ชื่อเพลงซ้าย · ปุ่มเล่นกลางจอ · เครื่องดนตรี + ปิดขวา (แบบตัวเล่นเพลงบนจอคอม เช่น Spotify, YouTube Music)
+const wideMq = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(min-width: 768px)') : null
+const wide = ref(!!wideMq?.matches)
+wideMq?.addEventListener?.('change', (e) => { wide.value = e.matches })
+const H = computed(() => (wide.value ? 64 : hasTop.value ? 110 : 62)) // measured: 360px 109.7 · 60.7 · wide 63.x
 watch([show, H], ([v, h]) => document.documentElement.style.setProperty('--fq-mini-h', v ? h + 'px' : '0px'), { immediate: true })
 onBeforeUnmount(() => document.documentElement.style.setProperty('--fq-mini-h', '0px'))
 
@@ -88,11 +93,13 @@ function openSong() { if (!idle.value && current.value) router.push(`/song/${cur
         <span class="fq-title">{{ title }}<span v-if="prepText" class="fq-prep">{{ prepText }}</span></span>
       </button>
       <span v-else class="fq-info" aria-hidden="true" />
+      <span class="fq-right">
       <button
         v-if="showInst" type="button" class="fq-inst" aria-haspopup="dialog" :aria-expanded="sheetOpen"
         :aria-label="t('เครื่องดนตรี: {inst} (กดเพื่อเปลี่ยน)', { inst: t(instNow.short) })" data-test="fq-inst" @click="openSheet"
       >{{ instShort(instNow) }}<Icon name="chevron-down" :size="16" /></button>
       <button v-if="!idle" type="button" class="fq-btn" :aria-label="t('ปิดตัวเล่น')" data-test="fq-close" @click="stop"><Icon name="x" :size="20" /></button>
+      </span>
     </div>
     <div class="fq-ctrls">
       <button
@@ -186,5 +193,17 @@ function openSong() { if (!idle.value && current.value) router.push(`/song/${cur
   border-top: 1px solid var(--line); cursor: pointer; text-align: left;
 }
 .fq-link :deep(.right) { transform: rotate(-90deg); color: var(--muted); }
+/* inst + close sit together on the right of row 1 (phone) */
+.fq-right { display: inline-flex; align-items: center; flex: 0 0 auto; }
+/* จอกว้าง: แถวเดียว — ชื่อเพลง | ปุ่มเล่น (กลางจอพอดี) | เครื่องดนตรี + ปิด */
+@media (min-width: 768px) {
+  .fq-mini { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; column-gap: 12px; padding-left: max(8px, calc((100% - var(--container)) / 2)); padding-right: max(8px, calc((100% - var(--container)) / 2)); }
+  .fq-mini:not([data-idle]) { padding-top: 3px; }
+  .fq-prog { position: absolute; top: 0; left: 0; right: 0; }
+  .fq-top { display: contents; }
+  .fq-info { grid-column: 1; grid-row: 1; }
+  .fq-ctrls { grid-column: 2; grid-row: 1; margin: 0; padding: 4px 0; }
+  .fq-right { grid-column: 3; grid-row: 1; justify-self: end; }
+}
 @media print { .fq-mini, .fq-spacer { display: none; } }
 </style>
