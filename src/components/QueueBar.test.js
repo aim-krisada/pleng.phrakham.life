@@ -71,3 +71,17 @@ describe('แถบเล่นล่างจอ', () => {
     expect(w.find('[data-test="fq-mini"]').exists()).toBe(false)
   })
 })
+
+describe('ไอคอนวนบอกโหมดเอง (พี่เอม 13 ธ.ค. 2569 — ไม่ใช้จุด)', () => {
+  it('A = วนทั้งรายการ · 1 = วนเพลงเดียว · ไอคอนธรรมดา = เล่นจบแล้วหยุด', async () => {
+    setLauncher({ picked: 1, total: 1, play: () => {} })
+    const w = mount(QueueBar, { global: { stubs: { Icon: { props: ['name'], template: '<i :data-icon="name" />' } } } })
+    await nextTick()
+    const icon = () => w.find('[data-test="fq-repeat"] i').attributes('data-icon')
+    expect(icon()).toBe('repeat-a')
+    await w.find('[data-test="fq-repeat"]').trigger('click')
+    expect(icon()).toBe('repeat-1')
+    await w.find('[data-test="fq-repeat"]').trigger('click')
+    expect(icon()).toBe('repeat')
+  })
+})
