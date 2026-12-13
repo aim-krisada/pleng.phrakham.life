@@ -75,7 +75,11 @@ export function estimateMp3(content, { bpm, kbps = 128 } = {}) {
 //                    invisible for 19 deploys. Don't restate parity here; extend that test instead.)
 //   arranger:false — the legacy plain path (melody + block chords), unchanged, for callers that don't
 //                    opt in (print/editor default).
-export async function renderSongToBuffer(content, { bpm, transpose = 0, sampleRate = 44100, voices = 'melody', chordGain = 0.055, arranger = false, arrangeCfg = {}, instrument = 'synth', songId } = {}) {
+// onProgress (optional) — ({ stage: 'load' | 'render', fraction: 0..1 }) for a "กำลังเตรียมเพลง 45%" line
+// (เพลงที่ชอบ · lib/favQueue.js). 'load' = the instrument's samples; 'render' = the offline render, told by
+// pausing it at 20 points along the song (OfflineAudioContext.suspend) — an offline render has no progress
+// event of its own.
+export async function renderSongToBuffer(content, { bpm, transpose = 0, sampleRate = 44100, voices = 'melody', chordGain = 0.055, arranger = false, arrangeCfg = {}, instrument = 'synth', songId, onProgress } = {}) {
   const playable = playableContent(content)
   const useBpm = Number(bpm) || playable.bpm || 92
   const notes = exportPlayNotes(content)
@@ -118,12 +122,14 @@ export async function renderSongToBuffer(content, { bpm, transpose = 0, sampleRa
     // fall through to the synth voice below so the export never hard-fails.
     let sampler = null
     if (isSampledInstrument(instrument)) {
-      try { sampler = await loadInstrument(instrument, ctx) } catch { sampler = null }
+      try {
+        sampler = await loadInstrument(instrument, ctx, { onProgress: (f) => onProgress?.({ stage: 'load', fraction: f }) })
+      } catch { sampler = null }
     }
     if (sampler) {
       sampler.setDestination(busIn) // whole instrument → reverb room (no chord bus; velocity sets balance)
       for (const e of perf) sampler.fire(e.midi + transpose, onset(e), perNoteDur(e), e.gain)
-      return await ctx.startRendering()
+      return await renderWithProgress(ctx, frames, sampleRate, onProgress)
     }
 
     // SYNTH fallback — mirror playSong's synth graph: reverb room + one chord bus (pad under the tune)
@@ -134,7 +140,7 @@ export async function renderSongToBuffer(content, { bpm, transpose = 0, sampleRa
       const dest = isMel ? busIn : (chordBus || busIn)
       scheduleNote(ctx, dest, e.midi, onset(e), perNoteDur(e), transpose * 100, e.gain, e.attack, e.decayTo)
     }
-    return await ctx.startRendering()
+    return await renderWithProgress(ctx, frames, sampleRate, onProgress)
   }
 
   // ---- legacy plain path (unchanged) ----
@@ -163,6 +169,23 @@ export async function renderSongToBuffer(content, { bpm, transpose = 0, sampleRa
     }
   }
   return await ctx.startRendering()
+}
+
+// Render an offline context, reporting how far along it is (see renderSongToBuffer). Without a listener,
+// or where suspend() is missing, it is a plain startRendering().
+export async function renderWithProgress(ctx, frames, sampleRate, onProgress, steps = 20) {
+  onProgress?.({ stage: 'render', fraction: 0 })
+  if (onProgress && typeof ctx.suspend === 'function') {
+    const total = frames / sampleRate
+    for (let k = 1; k < steps; k++) {
+      try {
+        ctx.suspend((total * k) / steps).then(() => { onProgress({ stage: 'render', fraction: k / steps }); ctx.resume() })
+      } catch { break } // a time past the end, or not allowed here — just render without the rest
+    }
+  }
+  const buf = await ctx.startRendering()
+  onProgress?.({ stage: 'render', fraction: 1 })
+  return buf
 }
 
 // Float32 [-1,1] PCM → Int16 PCM (what the MP3 encoder consumes).
