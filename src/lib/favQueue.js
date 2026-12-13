@@ -10,7 +10,7 @@
 // next song is ready sooner; it only lives in memory for this listening.
 //
 // Nothing leaves the device. Which favorites are ticked, the repeat mode and shuffle stay in localStorage.
-import { ref, computed } from 'vue'
+import { ref, computed, shallowRef } from 'vue'
 import { storeKey, getStored, putStored } from './favAudioStore.js'
 
 export const PICK_KEY = 'pleng.favQueue.skip' // the favorites NOT ticked (so a new ★ starts ticked)
@@ -97,10 +97,28 @@ export const shuffleOn = ref(readJson(SHUFFLE_KEY, false) === true)
 export function toggleShuffle() {
   shuffleOn.value = !shuffleOn.value
   writeJson(SHUFFLE_KEY, shuffleOn.value)
+  // while a list is playing, it takes effect at once: the song now playing stays, the ones still to come
+  // are shuffled (on) or put back in the page's order (off)
+  if (!queue.value.length || !original.length) return
+  const cur = queue.value[index.value]
+  if (shuffleOn.value) {
+    const rest = original.filter((s) => s !== cur)
+    queue.value = [cur, ...shuffled(rest)]
+    index.value = 0
+  } else {
+    queue.value = [...original]
+    index.value = Math.max(0, original.indexOf(cur))
+  }
+  trimCacheSoon()
 }
 
 // ---- ตัวเล่น ----
 export const queue = ref([]) // song objects, in play order
+let original = [] // the list as the page gave it (to undo a shuffle)
+// The favorites page hands the bar what ▶ should start before anything plays (components/QueueBar.vue):
+// { picked, total, play } — or null on every other page.
+export const launcher = shallowRef(null)
+export function setLauncher(v) { launcher.value = v }
 export const index = ref(0)
 export const status = ref('idle') // 'idle' | 'preparing' | 'playing' | 'paused'
 export const errorText = ref('')
@@ -177,6 +195,12 @@ function trimCache() {
     if (!keep.has(k)) { cache.delete(k); Promise.resolve(p).then((u) => URL.revokeObjectURL(u)).catch(() => {}) }
   }
 }
+// the songs after this one changed (shuffle) — drop a "next" that is no longer next, ready the new one
+function trimCacheSoon() {
+  trimCache()
+  const n = peekNext()
+  if (n >= 0 && queue.value[n] && status.value !== 'preparing') renderUrl(queue.value[n]).catch(() => {})
+}
 function peekNext() {
   const n = nextAfterEnd(index.value, queue.value.length, repeatMode.value === 'one' ? 'all' : repeatMode.value)
   return n == null ? -1 : n
@@ -230,6 +254,7 @@ export function startQueue(songs) {
   a.play().catch(() => {})
   for (const p of cache.values()) Promise.resolve(p).then((u) => URL.revokeObjectURL(u)).catch(() => {})
   cache.clear()
+  original = [...songs]
   queue.value = shuffleOn.value ? shuffled(songs) : [...songs]
   installMediaSession()
   playAt(0)
@@ -262,6 +287,7 @@ export function stop() {
   for (const p of cache.values()) Promise.resolve(p).then((u) => URL.revokeObjectURL(u)).catch(() => {})
   cache.clear()
   queue.value = []
+  original = []
   index.value = 0
   status.value = 'idle'
   position.value = 0

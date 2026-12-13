@@ -1,4 +1,5 @@
-// ▶ เล่นเพลงที่ชอบต่อกัน (พี่เอม 13 ธ.ค. 2569) — ติ๊กเลือก · ปุ่มวน · ปุ่มเล่น บนหน้าเพลงที่ชอบ, mounted.
+// ▶ เล่นเพลงที่ชอบต่อกัน (พี่เอม 13 ธ.ค. 2569) — ติ๊กเลือก · จัดลำดับ บนหน้าเพลงที่ชอบ, mounted. ▶ วน สลับ อยู่ที่แถบล่าง
+// (components/QueueBar.vue · its own test) — here we press ▶ through what the page hands that bar: `launcher`.
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { nextTick } from 'vue'
@@ -34,6 +35,8 @@ vi.mock('../supabase.js', () => ({
 
 import SongList from './SongList.vue'
 import { _reloadFavorites, toggleFavorite } from '../lib/favorites.js'
+import { launcher } from '../lib/favQueue.js'
+const play = () => launcher.value.play()
 
 const RouterLink = { name: 'RouterLink', props: ['to'], template: '<a :href="to"><slot /></a>' }
 const song = (id, number, title) => ({
@@ -68,12 +71,13 @@ describe('เพลงที่ชอบ — เล่นต่อกัน', ()
     const ticks = w.findAll('[data-test="fq-tick"]')
     expect(ticks).toHaveLength(3)
     expect(ticks.every((t) => t.element.checked)).toBe(true)
-    // all ticked → just "เล่น" (the header already says 3 เพลง); the button's name still has the count
-    expect(w.find('[data-test="fq-play"]').text()).toBe('เล่น')
-    expect(w.find('[data-test="fq-play"]').attributes('aria-label')).toBe('เล่น 3 เพลง')
-    expect(w.find('[data-test="fq-status"]').exists()).toBe(false)
+    expect(launcher.value).toMatchObject({ picked: 3, total: 3 })
+    // the top holds only ☑ ทั้งหมด and ↕ จัดลำดับ — play / repeat / shuffle are in the bottom bar
+    expect(w.find('[data-test="fq-play"]').exists()).toBe(false)
+    expect(w.find('[data-test="fq-repeat"]').exists()).toBe(false)
+    expect(w.find('[data-test="fq-shuffle"]').exists()).toBe(false)
     expect(w.find('[data-test="fq-all"]').element.checked).toBe(true)
-    await w.find('[data-test="fq-play"]').trigger('click')
+    play()
     expect(q.started).toEqual([['s1', 's2', 's3']])
   })
 
@@ -82,40 +86,36 @@ describe('เพลงที่ชอบ — เล่นต่อกัน', ()
     const ticks = w.findAll('[data-test="fq-tick"]')
     ticks[1].element.checked = false
     await ticks[1].trigger('change')
-    expect(w.find('[data-test="fq-play"]').text()).toBe('เล่น 2')
+    expect(launcher.value.picked).toBe(2)
     expect(w.find('[data-test="fq-all"]').element.indeterminate).toBe(true)
-    await w.find('[data-test="fq-play"]').trigger('click')
+    play()
     expect(q.started).toEqual([['s1', 's3']])
     expect(JSON.parse(localStorage.getItem('pleng.favQueue.skip'))).toEqual(['s2'])
   })
 
-  it('the ทั้งหมด box un-ticks every song (play turns off, the line says to tick) and ticks them all back', async () => {
+  it('the ทั้งหมด box un-ticks every song (nothing to play) and ticks them all back', async () => {
     const w = await openFav()
     const all = w.find('[data-test="fq-all"]')
     all.element.checked = false
     await all.trigger('change')
-    expect(w.find('[data-test="fq-play"]').attributes('disabled')).toBeDefined()
+    expect(launcher.value.picked).toBe(0)
     all.element.checked = true
     await all.trigger('change')
-    expect(w.find('[data-test="fq-play"]').text()).toBe('เล่น')
-  })
-
-  it('the repeat button steps through the three modes', async () => {
-    const w = await openFav()
-    const rep = () => w.find('[data-test="fq-repeat"]').attributes('aria-label')
-    expect(rep()).toContain('วนทั้งรายการ')
-    await w.find('[data-test="fq-repeat"]').trigger('click')
-    expect(rep()).toContain('วนเพลงเดียว')
-    await w.find('[data-test="fq-repeat"]').trigger('click')
-    expect(rep()).toContain('เล่นจบแล้วหยุด')
-    await w.find('[data-test="fq-repeat"]').trigger('click')
-    expect(rep()).toContain('วนทั้งรายการ')
+    expect(launcher.value.picked).toBe(3)
   })
 
   it('no favorites → no play bar', async () => {
     const w = await mountList()
     await w.find('[data-test="fav-open"]').trigger('click')
     expect(w.find('[data-test="fq-bar"]').exists()).toBe(false)
+    expect(launcher.value).toBeNull()
+  })
+
+  it('leaving the page takes ▶ away from the bottom bar', async () => {
+    const w = await openFav()
+    expect(launcher.value).not.toBeNull()
+    w.unmount()
+    expect(launcher.value).toBeNull()
   })
 
   it('จัดลำดับ shows ▲ ▼ per song; ▼ on the first moves it down, and ▶ plays the new order', async () => {
@@ -127,7 +127,7 @@ describe('เพลงที่ชอบ — เล่นต่อกัน', ()
     await w.findAll('[data-test="fq-down"]')[0].trigger('click')
     const titles = w.findAll('[data-test="fav-view"] .song-row .ttl').map((t) => t.text())
     expect(titles).toEqual(['พระเจ้าทรงดี', 'กางเขน', 'สรรเสริญ'])
-    await w.find('[data-test="fq-play"]').trigger('click')
+    play()
     expect(q.started.at(-1)).toEqual(['s2', 's1', 's3'])
   })
 })
