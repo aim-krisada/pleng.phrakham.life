@@ -1,5 +1,5 @@
 <script setup>
-// หน้า "พื้นที่ในเครื่อง" (คำทุกคำบนหน้านี้มาจาก N — 13 ธ.ค. 2569, พี่เอม: "เก็บไว้ในเครื่อง ไม่ make sense … ปรึกษา ng ทุกครั้ง")
+// หน้า "พื้นที่ในเครื่อง" (คำทุกคำบนหน้านี้มาจาก N และ G — 13 ธ.ค. 2569, พี่เอม: "เก็บไว้ในเครื่อง ไม่ make sense … ปรึกษา ng ทุกครั้ง")
 // (พี่เอม 13 ธ.ค. 2569: "ควรมีอีกหน้านึงสำหรับจัดการ … ถ้าเครื่อง storage ไม่เยอะ เครื่องไม่แรง
 // ควรมีสิทธิ์จัดการได้" · แบบที่ปรึกษา G + N แล้วพี่เอมอนุมัติ). What this site keeps on the phone, in plain words:
 //   · how much it uses, made of what (one bar), and whether the phone may clear it by itself
@@ -103,7 +103,7 @@ function chooseLimit(b, e) {
   if (!n) return setLimit(b, protect())
   confirm({
     title: `จำกัดพื้นที่เสียงเพลงไม่เกิน ${fmtSize(b)}?`,
-    text: `ต้องลบไฟล์เสียงเพลงที่ไม่ได้ฟังนานที่สุด ${n} เพลง · ฟังครั้งหน้าจะเตรียมให้ใหม่เอง`,
+    text: `ต้องลบเสียงของเพลงที่ไม่ได้ฟังนานที่สุด ${n} เพลง · ฟังครั้งหน้าจะเตรียมให้ใหม่เอง`,
     ok: 'ลบ',
     run: () => setLimit(b, protect()),
   }, e)
@@ -129,8 +129,8 @@ function removeOne(e) {
 function removeAll(ev) {
   const n = items.value.length
   confirm({
-    title: `ยืนยันการลบเสียง${instOpts.find((o) => o.value === inst.value)?.short || ''}ทั้งหมด ${n} เพลง?`,
-    text: `จะได้รับพื้นที่ในเครื่องคืน ${fmtSize(instBytes.value)} · เนื้อเพลงและโน้ตเพลงยังอยู่ครบ · ฟังครั้งหน้าจะเตรียมเสียงใหม่ให้เอง`,
+    title: `ลบเสียง${instOpts.find((o) => o.value === inst.value)?.short || ''}ทั้งหมด ${n} เพลงใช่ไหม`,
+    text: `จะได้พื้นที่ในเครื่องคืน ${fmtSize(instBytes.value)} · เนื้อเพลงและโน้ตเพลงยังอยู่ครบ · ฟังครั้งหน้าจะเตรียมเสียงใหม่ให้เอง`,
     ok: 'ลบ',
     run: async () => { await removeStored(keysOfInstrument(inst.value)); router.replace('/storage') },
   }, ev)
@@ -142,11 +142,11 @@ function removeAll(ev) {
     <!-- ======== one instrument ======== -->
     <template v-if="inst">
       <router-link to="/storage" class="st-back"><Icon name="arrow-left" :size="18" />พื้นที่ในเครื่อง</router-link>
-      <h1 class="st-h1">ไฟล์เสียงเพลง · {{ instOpts.find((o) => o.value === inst)?.short || inst }}</h1>
-      <p v-if="!items.length" class="st-muted" data-test="st-empty">ยังไม่มีไฟล์เสียงเพลงที่บันทึกไว้</p>
+      <h1 class="st-h1">เพลงที่ทำเสียงไว้แล้ว · {{ instOpts.find((o) => o.value === inst)?.short || inst }}</h1>
+      <p v-if="!items.length" class="st-muted" data-test="st-empty">ยังไม่มีเพลงที่ทำเสียงไว้</p>
       <ul v-else class="st-list" data-test="st-items">
         <li v-for="e in items" :key="e.k" class="st-li">
-          <span class="st-t">{{ [e.number, e.title].filter((x) => x !== '' && x != null).join(' ') || 'เพลงที่บันทึกไว้' }}<small v-if="ago(e.at)">{{ ago(e.at) }}</small></span>
+          <span class="st-t">{{ [e.number, e.title].filter((x) => x !== '' && x != null).join(' ') || 'เพลงที่ทำเสียงไว้' }}<small v-if="ago(e.at)">{{ ago(e.at) }}</small></span>
           <span class="st-sz">{{ fmtSize(e.size) }}</span>
           <button type="button" class="st-icon" :aria-label="`ลบเสียงเพลง ${e.title || ''}`" data-test="st-remove" @click="removeOne(e)"><Icon name="minus-circle" :size="22" /></button>
         </li>
@@ -161,23 +161,23 @@ function removeAll(ev) {
     <template v-else>
       <h1 class="st-h1">พื้นที่ในเครื่อง</h1>
       <section class="st-card" data-test="st-summary">
-        <div class="st-big">ใช้พื้นที่ในเครื่องไป {{ fmtSize(total) }}</div>
+        <div class="st-big">ใช้พื้นที่ในเครื่อง {{ fmtSize(total) }}</div>
         <div class="st-meter" aria-hidden="true">
           <i :style="{ width: pct(restBytes), background: '#c9b79c' }" />
           <i :style="{ width: pct(samplesBytes), background: '#d9a066' }" />
           <i :style="{ width: pct(storedBytes), background: 'var(--brand)' }" />
         </div>
         <div class="st-legend">
-          <span><b style="background:#c9b79c" />รายชื่อ เนื้อเพลง และโน้ตเพลง</span>
+          <span><b style="background:#c9b79c" />รายชื่อเพลง เนื้อเพลง และโน้ต</span>
           <span><b style="background:#d9a066" />ชุดเสียงเครื่องดนตรี</span>
-          <span><b style="background:var(--brand)" />ไฟล์เสียงเพลง</span>
+          <span><b style="background:var(--brand)" />เพลงที่ทำเสียงไว้แล้ว</span>
         </div>
         <p v-if="persisted === true" class="st-ok">✓ เครื่องจะไม่ลบของเหล่านี้เอง<template v-if="freeBytes"> · ยังใช้ได้อีก {{ fmtSize(freeBytes) }}</template></p>
         <p v-else class="st-muted">ถ้าพื้นที่ในเครื่องเหลือน้อย เครื่องอาจลบของเหล่านี้เอง · ติดตั้งเป็นแอปจะช่วยกันไว้<template v-if="freeBytes"> · ยังใช้ได้อีก {{ fmtSize(freeBytes) }}</template></p>
       </section>
 
       <section class="st-sec">
-        <h2>ไฟล์เสียงเพลงที่บันทึกไว้</h2>
+        <h2>เพลงที่ทำเสียงไว้แล้ว</h2>
         <router-link v-for="o in instOpts" :key="o.value" :to="`/storage/${o.value}`" class="st-li st-row" :data-test="`st-inst-${o.value}`">
           <span class="st-t">{{ instName(o.value) }}<small>{{ byInstrument[o.value]?.count || 0 }} เพลง</small></span>
           <span class="st-sz">{{ fmtSize(byInstrument[o.value]?.bytes || 0) }}</span>
@@ -201,7 +201,7 @@ function removeAll(ev) {
           </div>
         </fieldset>
         <p class="st-hint">
-          เต็มแล้วจะลบไฟล์เสียงเพลงที่ไม่ได้ฟังนานที่สุดออกเอง · หยุดเตรียมเองเมื่อแบตเหลือน้อยและไม่ได้ชาร์จ หรือเปิดโหมดประหยัดเน็ต
+          เต็มแล้วจะลบเสียงของเพลงที่ไม่ได้ฟังนานที่สุดออกเอง · หยุดเตรียมเองเมื่อแบตเหลือน้อยและไม่ได้ชาร์จ หรือเปิดโหมดประหยัดเน็ต
           <template v-if="weak"><br>เครื่องนี้หน่วยความจำน้อย จะเตรียมแค่เพลงถัดไป</template>
           <template v-if="aheadPaused"><br><b data-test="st-paused">ตอนนี้หยุดเตรียมไว้ก่อน เพราะ{{ aheadPaused }}</b></template>
         </p>
@@ -217,7 +217,7 @@ function removeAll(ev) {
       </section>
 
       <section class="st-sec">
-        <h2>รายชื่อ เนื้อเพลง และโน้ตเพลง</h2>
+        <h2>รายชื่อเพลง เนื้อเพลง และโน้ต</h2>
         <div class="st-li">
           <span class="st-t">{{ offlineStatus.count ? `${offlineStatus.count.toLocaleString('th-TH')} เพลง` : 'รายการเพลง' }}<small v-if="offlineStatus.at">บันทึกล่าสุด {{ shortDate(offlineStatus.at) }}</small></span>
           <span class="st-sz">{{ idb != null ? fmtSize(idb) : '' }}</span>

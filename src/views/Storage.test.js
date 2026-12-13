@@ -30,9 +30,9 @@ describe('พื้นที่ในเครื่อง', () => {
   it('overview: total, kept songs per instrument, settings', async () => {
     const w = mk()
     await flushPromises()
-    expect(w.find('[data-test="st-summary"]').text()).toContain('ใช้พื้นที่ในเครื่องไป 4.5 เมกะไบต์')
-    expect(w.find('[data-test="st-inst-grand"]').text()).toMatch(/เปียโน.*2 เพลง.*3\.5 เมกะไบต์/)
-    expect(w.find('[data-test="st-inst-nylon"]').text()).toMatch(/กีตาร์.*1 เพลง.*1 เมกะไบต์/)
+    expect(w.find('[data-test="st-summary"]').text()).toContain('ใช้พื้นที่ในเครื่อง 4.5 MB')
+    expect(w.find('[data-test="st-inst-grand"]').text()).toMatch(/เปียโน.*2 เพลง.*3\.5 MB/)
+    expect(w.find('[data-test="st-inst-nylon"]').text()).toMatch(/กีตาร์.*1 เพลง.*1 MB/)
     const ahead = w.findAll('[data-test="st-ahead"] input')
     await ahead[1].setValue(true)
     expect(aheadMode.value).toBe('next')
@@ -72,7 +72,7 @@ describe('พื้นที่ในเครื่อง', () => {
     expect(Object.keys(stored.value).sort()).toEqual(['k1', 'k3'])
     await w.find('[data-test="st-remove-all"]').trigger('click')
     await nextTick()
-    expect(document.querySelector('[data-test="st-dialog"]').textContent).toContain('จะได้รับพื้นที่ในเครื่องคืน 2 เมกะไบต์')
+    expect(document.querySelector('[data-test="st-dialog"]').textContent).toContain('จะได้พื้นที่ในเครื่องคืน 2 MB')
     document.querySelector('[data-test="dlg-ok"]').click()
     await flushPromises()
     expect(Object.keys(stored.value)).toEqual(['k3']) // the guitar one stays
