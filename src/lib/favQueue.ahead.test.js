@@ -47,6 +47,7 @@ beforeEach(async () => {
   S = await import('./favAudioStore.js')
   inst = 'grand'
   Q.setSoundOptions(() => ({ instrument: inst }))
+  Q.setAheadDelayForTest(0)
 })
 afterEach(() => { Q.stop(); delete navigator.connection })
 
@@ -179,5 +180,43 @@ describe('⏮ ย้อนไปเพลงที่เล่นก่อนห
     Q.prev(); await settle()
     expect(Q.current.value.id).toBe(heard)
     Q.toggleShuffle()
+  })
+})
+
+describe('ปิดจอแล้วเพลงถัดไปต้องเล่นต่อ (พี่เอม 13 ธ.ค. 2569)', () => {
+  const hide = (h) => Object.defineProperty(document, 'visibilityState', { value: h ? 'hidden' : 'visible', configurable: true })
+  afterEach(() => hide(false))
+  it('while the next song is being made, silence keeps playing — the player is never still', async () => {
+    Q.setAheadMode('off')
+    Q.startQueue(songs)
+    const a = globalThis.__lastAudio
+    expect(a.paused).toBe(false) // silence, before the song is ready
+    expect(a.loop).toBe(true)
+    await settle()
+    expect(a.loop).toBe(false)
+    expect(Q.status.value).toBe('playing')
+  })
+  it('a song that stops by itself early, screen off, plays on by itself', async () => {
+    Q.setAheadMode('off')
+    Q.startQueue(songs)
+    await settle()
+    hide(true)
+    const a = globalThis.__lastAudio
+    a.paused = true; a.dispatchEvent(new Event('pause'))
+    await new Promise((r) => setTimeout(r, 450))
+    expect(a.paused).toBe(false)
+    expect(Q.status.value).toBe('playing')
+  })
+  it('a pause the listener pressed stays paused', async () => {
+    Q.setAheadMode('off')
+    Q.startQueue(songs)
+    await settle()
+    hide(true)
+    const a = globalThis.__lastAudio
+    a.pause = function () { this.paused = true; this.dispatchEvent(new Event('pause')) }
+    Q.togglePause()
+    await new Promise((r) => setTimeout(r, 450))
+    expect(a.paused).toBe(true)
+    expect(Q.status.value).toBe('paused')
   })
 })

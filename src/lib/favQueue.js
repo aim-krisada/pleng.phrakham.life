@@ -214,20 +214,45 @@ export async function spareReason(nav = typeof navigator !== 'undefined' ? navig
   return ''
 }
 
+// ช่วงรอเพลงถัดไป ให้เครื่องเล่นเปิดเสียงเงียบวนไว้ ไม่หยุดนิ่ง — มือถือปิดจอ ถ้าหน้าเว็บเงียบไปแม้ครู่เดียว
+// ระบบจะชะลอหรือพักหน้าเว็บไว้ เพลงถัดไปจึงเริ่มไม่ได้หรือเริ่มแล้วสะดุด (พี่เอม 13 ธ.ค. 2569)
+let filler = false
+let userPaused = false
+let autoResumes = 0
+let songStartedAt = 0
+const isHidden = () => typeof document !== 'undefined' && document.visibilityState === 'hidden'
+function silenceUrl() {
+  if (!gapUrl) gapUrl = URL.createObjectURL(new Blob([pcmToWav(new Float32Array(8000 * GAP_SECONDS), 8000)], { type: 'audio/wav' }))
+  return gapUrl
+}
+
 function el() {
   if (audio) return audio
   audio = new Audio()
   audio.preload = 'auto'
   audio.addEventListener('ended', onEnded)
   audio.addEventListener('timeupdate', () => {
-    if (inGap) return
+    if (inGap || filler) return
     position.value = audio.currentTime || 0
     duration.value = Number.isFinite(audio.duration) ? audio.duration : 0
     updatePosition()
   })
   audio.addEventListener('play', () => { if (status.value !== 'preparing') status.value = 'playing'; setPlaybackState('playing') })
   // a song reaching its end fires 'pause' just before 'ended' — that is not the listener pausing
-  audio.addEventListener('pause', () => { if (audio.ended || inGap) return; if (status.value === 'playing') status.value = 'paused'; setPlaybackState('paused') })
+  audio.addEventListener('pause', () => {
+    if (audio.ended || inGap || filler) return
+    // พี่เอม 13 ธ.ค. 2569 (Android ปิดจอ): "จบเพลงจะขึ้นเพลงใหม่ เล่นไปนิดเดียวก็หยุด พอเปิดจอใหม่เล่นต่อได้"
+    // ⇒ เพลงหยุดเองโดยคนฟังไม่ได้กด ในช่วงแรกของเพลง ขณะปิดจอ → สั่งเล่นต่อเอง (ไม่เกิน 2 ครั้งต่อเพลง)
+    // ⛔ ไม่ทำเมื่อคนฟังกดหยุดเอง หรือเพลงเล่นมานานแล้ว (เช่นสายเข้ากลางเพลง ระบบหยุดให้ ต้องไม่ดังขึ้นมาเอง)
+    if (!userPaused && status.value === 'playing' && isHidden() && autoResumes < 2 && Date.now() - songStartedAt < 30000) {
+      autoResumes++
+      const my = gen
+      setTimeout(() => { if (my === gen && audio.paused && !userPaused) audio.play().catch(() => {}) }, 400)
+      return
+    }
+    if (status.value === 'playing') status.value = 'paused'
+    setPlaybackState('paused')
+  })
   return audio
 }
 
@@ -390,35 +415,46 @@ async function playAt(i, back = false) {
   duration.value = 0
   setMetadata(song)
   const a = el()
-  a.pause()
+  userPaused = false
+  autoResumes = 0
+  // the old song stops; silence plays on while this one is made (never a still player — see filler)
+  filler = true
+  a.loop = true
+  a.src = silenceUrl()
+  a.play().catch(() => {})
   let url
   try { url = await renderUrl(song) } catch {
     if (my !== gen) return
+    filler = false
     errorText.value = t('เตรียมเพลง {title} ไม่สำเร็จ — ข้ามไปเพลงถัดไป', { title: shownTitle(song) })
     const n = nextAfterEnd(i, queue.value.length, repeatMode.value === 'one' ? 'all' : repeatMode.value)
     return n == null || n === i ? stop() : playAt(n)
   }
   if (my !== gen) return
+  filler = false
   a.src = url
   a.loop = repeatMode.value === 'one'
+  songStartedAt = Date.now()
   try { await a.play(); status.value = 'playing' } catch { status.value = 'paused' }
   trimCache()
-  // get the next song ready while this one plays — and, by default, every other ticked song after it
-  readyNext()
-  prepareAhead()
+  // get the next song ready while this one plays — a few seconds in, so the heavy making of the next
+  // sound does not land on the moment this one starts (the phone is slowest then, with the screen off)
+  setTimeout(() => { if (my === gen) { readyNext(); prepareAhead() } }, AHEAD_DELAY_MS)
 }
 
+export let AHEAD_DELAY_MS = 4000
+export function setAheadDelayForTest(ms) { AHEAD_DELAY_MS = ms }
 function onEnded() {
+  if (filler) return
   if (inGap) { inGap = false; return playAt(gapNext) } // the silence is over
   if (status.value !== 'playing') return // the silent unlock clip, or a song still being prepared
   const n = nextAfterEnd(index.value, queue.value.length, repeatMode.value)
   if (n == null) { status.value = 'paused'; position.value = 0; setPlaybackState('paused'); return }
-  if (!gapUrl) gapUrl = URL.createObjectURL(new Blob([pcmToWav(new Float32Array(8000 * GAP_SECONDS), 8000)], { type: 'audio/wav' }))
   inGap = true
   gapNext = n
   const a = el()
   a.loop = false
-  a.src = gapUrl
+  a.src = silenceUrl()
   a.play().catch(() => { inGap = false; playAt(n) })
 }
 
@@ -445,6 +481,7 @@ export function startQueue(songs, albumName = '') {
 export function togglePause() {
   if (!audio || !active.value) return
   if (status.value === 'preparing') return
+  userPaused = !audio.paused
   if (audio.paused) {
     window.dispatchEvent(new CustomEvent('pleng:queue-start'))
     if (audio.ended || (status.value === 'paused' && position.value === 0 && audio.currentTime === 0)) audio.currentTime = 0
@@ -455,7 +492,7 @@ export function seekTo(sec) {
   if (audio && Number.isFinite(sec)) audio.currentTime = Math.max(0, sec)
 }
 export function pauseQueue() {
-  if (audio && !audio.paused) audio.pause()
+  if (audio && !audio.paused) { userPaused = true; audio.pause() }
 }
 export const next = () => active.value && playAt(stepIndex(index.value, queue.value.length, 1))
 // ⏮ = กลับไปเพลงที่เล่นก่อนหน้านี้ กดซ้ำย้อนต่อไปได้เรื่อย ๆ (พี่เปา 13 ธ.ค. 2569 — เดิมเลยไป 3 วินาทีแล้วกดจะเริ่มเพลงเดิมใหม่
@@ -472,8 +509,9 @@ export const prev = () => {
 export function stop() {
   gen++
   inGap = false
+  filler = false
   aheadGen++
-  if (audio) { audio.pause(); audio.removeAttribute('src'); audio.load() }
+  if (audio) { userPaused = true; audio.pause(); audio.removeAttribute('src'); audio.load() }
   for (const p of cache.values()) Promise.resolve(p).then((u) => URL.revokeObjectURL(u)).catch(() => {})
   cache.clear()
   queue.value = []
