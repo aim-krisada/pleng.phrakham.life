@@ -14,11 +14,13 @@ import { shownTitle } from './songTitle.js'
 import { ref, computed, shallowRef } from 'vue'
 import { storeKey, getStored, putStored, isStored } from './favAudioStore.js'
 import { t } from './i18n.js'
+import { oneVerseContent } from './oneVerse.js'
 
 export const PICK_KEY = 'pleng.favQueue.skip' // the favorites NOT ticked (so a new ★ starts ticked)
 export const MODE_KEY = 'pleng.favQueue.mode'
 export const SHUFFLE_KEY = 'pleng.favQueue.shuffle'
 export const AHEAD_KEY = 'pleng.favQueue.ahead'
+export const LENGTH_KEY = 'pleng.favQueue.length'
 
 // ปุ่มวน — pressed in this order
 export const REPEAT_MODES = ['all', 'one', 'off']
@@ -179,7 +181,20 @@ let gapNext = -1
 let soundFor = () => ({}) // (song) → render options; set by the page (the listener's instrument etc.)
 
 export function setSoundOptions(fn) { soundFor = fn }
-const optsFor = (song) => ({ sampleRate: 44100, songId: song.id, ...soundFor(song) })
+// ความยาวการเล่น (พี่เปา · พี่เอม 13 ธ.ค. 2569 · N + G): 'full' ทั้งเพลง (ค่าเริ่มต้น) · 'v1' ท่อน 1 + ท่อนรับ (lib/oneVerse.js)
+// ใช้กับแถบเล่นรายการเท่านั้น หน้าเพลงเล่นทั้งเพลงเสมอ · ไฟล์ที่เก็บไว้แยกกันตามแบบ (part อยู่ในชื่อไฟล์)
+export const LENGTHS = ['full', 'v1']
+export const playLength = ref(LENGTHS.includes(readJson(LENGTH_KEY, 'full')) ? readJson(LENGTH_KEY, 'full') : 'full')
+const optsFor = (song) => ({ sampleRate: 44100, songId: song.id, ...soundFor(song), ...(playLength.value === 'v1' ? { part: 'v1' } : {}) })
+const contentFor = (song, opts) => (opts.part === 'v1' ? oneVerseContent(song.content) : song.content)
+// เปลี่ยนแล้วเพลงที่เล่นอยู่เล่นต่อจนจบ เพลงถัดไปเป็นแบบใหม่ (เปลี่ยนกลางเพลงจะกระโดด เพราะความยาวไม่เท่ากัน)
+export function setPlayLength(v) {
+  if (!LENGTHS.includes(v) || v === playLength.value) return
+  playLength.value = v
+  writeJson(LENGTH_KEY, v)
+  aheadGen++
+  if (active.value && status.value !== 'preparing') { trimCache(); readyNext(); prepareAhead() }
+}
 // which kept file this song would play from, with the sound chosen now (instrument, key, speed …)
 export const keyFor = (song) => storeKey(song, optsFor(song))
 const metaOf = (song, opts) => ({ id: song.id, inst: opts.instrument || 'grand', number: song.number ?? '', title: song.title_th || '' })
@@ -263,7 +278,7 @@ function makeBuffer(song, key, opts) {
   const p = (async () => {
     setPrep(id, 0)
     const { renderSongToBuffer } = await import('./audioExport.js')
-    const buf = await renderSongToBuffer(song.content, { ...opts, onProgress: (e) => setPrep(id, stageFraction(e)) })
+    const buf = await renderSongToBuffer(contentFor(song, opts), { ...opts, onProgress: (e) => setPrep(id, stageFraction(e)) })
     setPrep(id, 1)
     return buf
   })()
@@ -300,7 +315,9 @@ function keepOnDevice(key, buf, meta, how = {}) {
   }).catch(() => false)
   return keepChain
 }
-const playingKeys = () => [current.value, queue.value[peekNext()]].filter(Boolean).map(keyFor)
+// the file playing now keeps its key even after a sound choice changed (its blob must not be dropped mid-song)
+let playingKey = ''
+const playingKeys = () => [playingKey, ...[current.value, queue.value[peekNext()]].filter(Boolean).map(keyFor)].filter(Boolean)
 
 // the next song, ready in memory, so it starts the moment this one ends
 function readyNext() {
@@ -441,6 +458,7 @@ async function playAt(i, back = false) {
   }
   if (my !== gen) return
   filler = false
+  playingKey = keyFor(song)
   a.src = url
   a.loop = repeatMode.value === 'one'
   songStartedAt = Date.now()
