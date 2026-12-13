@@ -27,6 +27,7 @@ import {
   active, current, status, position, duration, errorText, prepPct, launcher,
   repeatMode, REPEAT_LABEL, cycleRepeat, shuffleOn, toggleShuffle, togglePause, next, prev, stop,
   swapping, soundChanged,
+  queueSource,
 } from '../lib/favQueue.js'
 import { t } from '../lib/i18n.js'
 
@@ -47,9 +48,16 @@ const prepText = computed(() => {
   return status.value === 'preparing' && !onFavPage.value ? ` · ${prepPct.value}%` : ''
 })
 const playingNow = computed(() => status.value === 'playing')
-const mainLabel = computed(() => (idle.value ? t('เล่น {n} เพลง', { n: launcher.value?.picked || 0 }) : playingNow.value ? t('หยุดชั่วคราว') : t('เล่นต่อ')))
+const startsNew = computed(() => !idle.value && !playingNow.value && status.value !== 'preparing' && !!launcher.value?.source && launcher.value.source !== queueSource.value)
+const mainLabel = computed(() => (idle.value || startsNew.value ? t('เล่น {n} เพลง', { n: launcher.value?.picked || 0 }) : playingNow.value ? t('หยุดชั่วคราว') : t('เล่นต่อ')))
 const mainDisabled = computed(() => (idle.value ? !launcher.value?.picked : status.value === 'preparing'))
-function onMain() { if (idle.value) launcher.value?.play(); else togglePause() }
+// หยุดไว้อยู่ แล้วมาอยู่อีกหน้าที่มีรายการของตัวเอง (เช่นเล่นเพลงที่ชอบค้างไว้ แล้วมาหน้าแรกที่ติ๊กเล่มไว้)
+// ⇒ ▶ เล่นรายการของหน้านี้ ไม่ใช่รายการเก่า (พี่เปา · พี่เอม 13 ธ.ค. 2569)
+function onMain() {
+  const l = launcher.value
+  if (idle.value || startsNew.value) l?.play()
+  else togglePause()
+}
 
 // ---- เครื่องดนตรี ----
 const instOpts = INSTRUMENT_OPTS.filter((o) => !o.disabled)
