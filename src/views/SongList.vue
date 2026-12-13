@@ -26,7 +26,7 @@ import { bookSortState, chooseSort } from '../lib/sortPref.js'
 import { WORK_WORDS } from '../i18n/workWords.js'
 import { session, canApprove, pageShare } from '../store.js'
 import { readCatalog, saveCatalog, offlineSince, savedDateLabel } from '../lib/offlineSongs.js'
-import { favorites, favoriteSongs, storageOk, addFavorites } from '../lib/favorites.js'
+import { favorites, favoriteSongs, storageOk, addFavorites, favOrder, moveFavorite } from '../lib/favorites.js'
 import { favListLink, parseFavParam } from '../lib/favLink.js'
 import { isPicked, setPicked, setAllPicked, skipped, repeatMode, REPEAT_LABEL, cycleRepeat, shuffleOn, toggleShuffle, startQueue, setSoundOptions } from '../lib/favQueue.js'
 import { queueSoundFor } from '../lib/favQueueSound.js'
@@ -64,11 +64,24 @@ const level = ref(route.query?.fav != null ? 'import' : route.query?.v === 'fav'
 
 // ★ เพลงที่ชอบ (ใบ v3/pleng#152) — a third view beside the shelf: only the songs this device starred.
 // Kept in the URL (`#/?v=fav`) so ← from a song comes back HERE, not to the shelf.
-const favList = computed(() => favoriteSongs(shownSongs.value, favorites.value))
+const favList = computed(() => favoriteSongs(shownSongs.value, favorites.value, favOrder.value))
 const favCount = computed(() => favList.value.length)
 // ▶ เล่นเพลงที่ชอบ — the ticked favorites, in the list's own order (lib/favQueue.js)
 const pickedSongs = computed(() => { void skipped.value; return favList.value.filter((s) => isPicked(s.id)) })
 function pickAll(on) { setAllPicked(favList.value.map((s) => s.id), on) }
+// ↕ จัดลำดับ (พี่เอม 13 ธ.ค. 2569) — ▲ ▼ beside each row while ordering. Keyboard and screen readers get the
+// same buttons (no drag needed, WCAG 2.5.7); focus stays on the button just pressed as the row moves.
+const ordering = ref(false)
+const moveNote = ref('')
+function moveSong(i, d) {
+  const ids = favList.value.map((s) => s.id)
+  const to = moveFavorite(ids, i, d)
+  if (to === i) return
+  const s = favList.value[to]
+  moveNote.value = `ย้าย ${s?.title_th || ''} ไปลำดับที่ ${to + 1}`
+  const want = d < 0 && to > 0 ? 'up' : d > 0 && to < ids.length - 1 ? 'down' : d < 0 ? 'down' : 'up'
+  nextTick(() => document.querySelector(`[data-move="${want}-${ids[i]}"]`)?.focus())
+}
 function playPicked() {
   if (!pickedSongs.value.length) return
   trackAction('fav_play') // หน้าสถิติ
@@ -888,6 +901,7 @@ onMounted(async () => {
         <h2>เพลงที่ชอบ</h2>
         <span class="count muted" aria-live="polite">{{ favCount }} เพลง</span>
       </div>
+      <p class="sr-only" aria-live="polite">{{ moveNote }}</p>
       <p v-if="!storageOk" class="muted db-note" data-test="fav-nostore">
         เครื่องนี้จำเพลงที่ชอบไว้ไม่ได้ — ดาวที่กดจะหายเมื่อปิดเว็บ
       </p>
@@ -920,13 +934,20 @@ onMounted(async () => {
             <Icon name="play-c" :size="18" class="fq-play-icn" /><span>เล่น {{ pickedSongs.length }} เพลง</span>
           </button>
         </div>
-        <p class="fq-status" aria-live="polite" data-test="fq-status">
-          {{ pickedSongs.length ? `เลือก ${pickedSongs.length} จาก ${favCount} เพลง` : 'ยังไม่ได้เลือกเพลง ติ๊กเพลงที่อยากเล่น' }}
-          · {{ REPEAT_LABEL[repeatMode] }}<template v-if="shuffleOn"> · สลับลำดับ</template>
-        </p>
+        <div class="fq-status-row">
+          <p class="fq-status" aria-live="polite" data-test="fq-status">
+            {{ pickedSongs.length ? `เลือก ${pickedSongs.length} จาก ${favCount} เพลง` : 'ยังไม่ได้เลือกเพลง ติ๊กเพลงที่อยากเล่น' }}
+            · {{ REPEAT_LABEL[repeatMode] }}<template v-if="shuffleOn"> · สลับลำดับ</template>
+          </p>
+          <!-- ↕ อยู่ท้ายบรรทัดนี้ ⛔ ไม่ใส่ในแถวหัวข้อ — ที่จอ 360px แถวหัวข้อเต็มแล้ว ปุ่มจะตกบรรทัดใหม่ -->
+          <button
+            v-if="favCount > 1" type="button" class="facet-chip fq-order" :class="{ on: ordering }" :aria-pressed="ordering"
+            data-test="fq-order" @click="ordering = !ordering"
+          ><Icon :name="ordering ? 'check' : 'arrow-up-down'" :size="16" /><span>{{ ordering ? 'เสร็จ' : 'จัดลำดับ' }}</span></button>
+        </div>
       </div>
       <div class="song-list">
-        <div v-for="s in favList" :key="s.id" class="fq-row">
+        <div v-for="(s, i) in favList" :key="s.id" class="fq-row">
           <label class="fq-tick" :title="`เล่นเพลง ${s.title_th}`">
             <input
               type="checkbox"
@@ -937,6 +958,16 @@ onMounted(async () => {
             >
           </label>
           <SongRow :song="s" :logged-in="loggedIn" from="fav" />
+          <div v-if="ordering" class="fq-move">
+            <button
+              type="button" :disabled="i === 0" :aria-label="`ย้าย ${s.title_th} ขึ้น`" :data-move="`up-${s.id}`"
+              data-test="fq-up" @click="moveSong(i, -1)"
+            ><Icon name="chevron-up" :size="22" /></button>
+            <button
+              type="button" :disabled="i === favList.length - 1" :aria-label="`ย้าย ${s.title_th} ลง`" :data-move="`down-${s.id}`"
+              data-test="fq-down" @click="moveSong(i, 1)"
+            ><Icon name="chevron-down" :size="22" /></button>
+          </div>
         </div>
       </div>
       <p v-if="favCount === 0" class="muted empty" data-test="fav-empty">
@@ -1314,9 +1345,19 @@ onMounted(async () => {
 /* the ▶ triangle drawn solid; its own box is centred (the triangle's weight sits left, see QueueBar) */
 .fq-play-icn { fill: currentColor; }
 .fq-play:disabled { background: var(--line); color: var(--ink); cursor: default; }
-.fq-status { margin: 4px 0 0; font-size: var(--fs-sm); color: var(--muted); }
+.fq-status-row { display: flex; align-items: center; gap: var(--sp-2); margin-top: 4px; }
+.fq-status { flex: 1 1 auto; min-width: 0; margin: 0; font-size: var(--fs-sm); color: var(--muted); }
 .fq-row { display: flex; align-items: stretch; gap: 0; }
 .fq-row > :last-child { flex: 1 1 auto; min-width: 0; }
+.fq-order { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px; }
+.fq-order.on { background: var(--cream); border-color: var(--brand); color: var(--brand); }
+/* ▲ ▼ beside the row while ordering — two 44×40 buttons stacked (WCAG 2.5.8) */
+.fq-move { flex: 0 0 auto; display: flex; flex-direction: column; justify-content: center; gap: 2px; margin-left: 4px; }
+.fq-move button {
+  width: var(--touch-min); height: 40px; padding: 0; display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--brand); cursor: pointer;
+}
+.fq-move button:disabled { color: var(--line); cursor: default; }
 .fq-tick { display: flex; align-items: center; justify-content: flex-start; width: 32px; flex: 0 0 32px; min-height: var(--touch-min); cursor: pointer; }
 /* ★ หน้าชื่อเพลง ในกรอบการ์ด (พี่เอม 5 พ.ย. 2569 — ดาวนอกการ์ดทำให้การ์ดแหว่ง).
    ดาวยังเป็น "พี่น้อง" ของลิงก์ ⛔ ไม่ซ้อนในลิงก์ — แค่วางทับขอบซ้ายของการ์ด แล้วดันเนื้อในการ์ดหลบ
