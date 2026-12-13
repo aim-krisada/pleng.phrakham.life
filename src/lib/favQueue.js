@@ -139,6 +139,16 @@ let gen = 0 // bumps on every new start/stop, so a slow render for an old song n
 const cache = new Map() // sound key → object URL (current + next only)
 const inflight = new Map() // sound key → Promise<AudioBuffer> being made right now (so one song is never made twice at once)
 let silentUrl = null
+// เว้น 2 วินาทีก่อนเพลงถัดไป (พี่เอม 13 ธ.ค. 2569 "ก่อนจะเริ่มเพลงใหม่อยากให้มีดีเลย์ … สัก 2 วินาที").
+// Music apps play straight on (Spotify / Apple Music: no gap by default — their setting is a crossfade for
+// songs that run into each other). Hymns are separate songs: a short silence between them sounds like a
+// person starting the next one. Fixed, not a setting (KISS — nobody needs to tune it).
+// It is a 2-second SILENT FILE played on the same <audio>, not a timer: with the screen off a phone keeps
+// an <audio> going but may hold back a page's timers, and the lock screen controls stay alive.
+export const GAP_SECONDS = 2
+let gapUrl = null
+let inGap = false
+let gapNext = -1
 let soundFor = () => ({}) // (song) → render options; set by the page (the listener's instrument etc.)
 
 export function setSoundOptions(fn) { soundFor = fn }
@@ -182,13 +192,14 @@ function el() {
   audio.preload = 'auto'
   audio.addEventListener('ended', onEnded)
   audio.addEventListener('timeupdate', () => {
+    if (inGap) return
     position.value = audio.currentTime || 0
     duration.value = Number.isFinite(audio.duration) ? audio.duration : 0
     updatePosition()
   })
   audio.addEventListener('play', () => { if (status.value !== 'preparing') status.value = 'playing'; setPlaybackState('playing') })
   // a song reaching its end fires 'pause' just before 'ended' — that is not the listener pausing
-  audio.addEventListener('pause', () => { if (audio.ended) return; if (status.value === 'playing') status.value = 'paused'; setPlaybackState('paused') })
+  audio.addEventListener('pause', () => { if (audio.ended || inGap) return; if (status.value === 'playing') status.value = 'paused'; setPlaybackState('paused') })
   return audio
 }
 
@@ -334,6 +345,7 @@ function peekNext() {
 
 async function playAt(i) {
   const my = ++gen
+  inGap = false
   index.value = i
   const song = queue.value[i]
   if (!song) return stop()
@@ -362,10 +374,17 @@ async function playAt(i) {
 }
 
 function onEnded() {
+  if (inGap) { inGap = false; return playAt(gapNext) } // the silence is over
   if (status.value !== 'playing') return // the silent unlock clip, or a song still being prepared
   const n = nextAfterEnd(index.value, queue.value.length, repeatMode.value)
   if (n == null) { status.value = 'paused'; position.value = 0; setPlaybackState('paused'); return }
-  playAt(n)
+  if (!gapUrl) gapUrl = URL.createObjectURL(new Blob([pcmToWav(new Float32Array(8000 * GAP_SECONDS), 8000)], { type: 'audio/wav' }))
+  inGap = true
+  gapNext = n
+  const a = el()
+  a.loop = false
+  a.src = gapUrl
+  a.play().catch(() => { inGap = false; playAt(n) })
 }
 
 // Start a list. Called from the button press itself, so the phone allows the sound.
@@ -409,6 +428,7 @@ export const prev = () => {
 }
 export function stop() {
   gen++
+  inGap = false
   aheadGen++
   if (audio) { audio.pause(); audio.removeAttribute('src'); audio.load() }
   for (const p of cache.values()) Promise.resolve(p).then((u) => URL.revokeObjectURL(u)).catch(() => {})
