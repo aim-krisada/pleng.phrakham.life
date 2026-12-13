@@ -11,11 +11,12 @@
 //
 // Nothing leaves the device. Which favorites are ticked, the repeat mode and shuffle stay in localStorage.
 import { ref, computed, shallowRef } from 'vue'
-import { storeKey, getStored, putStored } from './favAudioStore.js'
+import { storeKey, getStored, putStored, isStored } from './favAudioStore.js'
 
 export const PICK_KEY = 'pleng.favQueue.skip' // the favorites NOT ticked (so a new ★ starts ticked)
 export const MODE_KEY = 'pleng.favQueue.mode'
 export const SHUFFLE_KEY = 'pleng.favQueue.shuffle'
+export const AHEAD_KEY = 'pleng.favQueue.ahead'
 
 // ปุ่มวน — pressed in this order
 export const REPEAT_MODES = ['all', 'one', 'off']
@@ -135,11 +136,45 @@ export const active = computed(() => status.value !== 'idle' && queue.value.leng
 
 let audio = null
 let gen = 0 // bumps on every new start/stop, so a slow render for an old song never plays
-const cache = new Map() // song id → object URL (current + next only)
+const cache = new Map() // sound key → object URL (current + next only)
+const inflight = new Map() // sound key → Promise<AudioBuffer> being made right now (so one song is never made twice at once)
 let silentUrl = null
 let soundFor = () => ({}) // (song) → render options; set by the page (the listener's instrument etc.)
 
 export function setSoundOptions(fn) { soundFor = fn }
+const optsFor = (song) => ({ sampleRate: 44100, songId: song.id, ...soundFor(song) })
+// which kept file this song would play from, with the sound chosen now (instrument, key, speed …)
+export const keyFor = (song) => storeKey(song, optsFor(song))
+const metaOf = (song, opts) => ({ id: song.id, inst: opts.instrument || 'grand', number: song.number ?? '', title: song.title_th || '' })
+
+// ---- เตรียมล่วงหน้า (พี่เอม 13 ธ.ค. 2569 "ระหว่างที่เล่นเพลงนึงก็เตรียมเพลงอื่นไปด้วย" · แบบที่พี่เอมอนุมัติ) ----
+// 'all' = every ticked song, one after another, each kept on the device · 'next' = only the next song ·
+// 'off' = none (each song is made when it is reached). Default 'all'.
+// It stops by itself — never on the listener's word only — when the phone should be spared (G + N review):
+// Data Saver on, or the battery under 30% and not charging. A phone with ≤ 2 GB memory does 'next' only.
+export const AHEAD_MODES = ['all', 'next', 'off']
+export const aheadMode = ref(AHEAD_MODES.includes(readJson(AHEAD_KEY, 'all')) ? readJson(AHEAD_KEY, 'all') : 'all')
+export function setAheadMode(m) {
+  if (!AHEAD_MODES.includes(m)) return
+  aheadMode.value = m
+  writeJson(AHEAD_KEY, m)
+  aheadGen++
+  if (active.value && status.value !== 'preparing') { readyNext(); prepareAhead() }
+}
+export const aheadPaused = ref('') // why preparing ahead stopped by itself ('' = it did not)
+export function lowSpec(nav = typeof navigator !== 'undefined' ? navigator : {}) {
+  return Number(nav.deviceMemory) > 0 && Number(nav.deviceMemory) <= 2
+}
+export async function spareReason(nav = typeof navigator !== 'undefined' ? navigator : {}) {
+  if (nav.connection?.saveData) return 'เปิดโหมดประหยัดเน็ตอยู่'
+  try {
+    if (typeof nav.getBattery === 'function') {
+      const b = await nav.getBattery()
+      if (!b.charging && b.level < 0.3) return 'แบตเหลือน้อยและไม่ได้ชาร์จ'
+    }
+  } catch { /* no battery info */ }
+  return ''
+}
 
 function el() {
   if (audio) return audio
@@ -157,40 +192,132 @@ function el() {
   return audio
 }
 
-async function renderUrl(song) {
+// make a song's sound (or join the making already under way); the progress goes to `prep`
+function makeBuffer(song, key, opts) {
+  if (inflight.has(key)) return inflight.get(key)
   const id = String(song.id)
-  if (cache.has(id)) return cache.get(id)
   const p = (async () => {
-    const opts = { sampleRate: 44100, songId: song.id, ...soundFor(song) }
-    const key = storeKey(song, opts)
-    // made before on this device → play the kept file at once
-    const kept = await getStored(key)
-    if (kept) { setPrep(id, 1); return URL.createObjectURL(kept) }
     setPrep(id, 0)
     const { renderSongToBuffer } = await import('./audioExport.js')
     const buf = await renderSongToBuffer(song.content, { ...opts, onProgress: (e) => setPrep(id, stageFraction(e)) })
     setPrep(id, 1)
-    keepOnDevice(key, buf)
+    return buf
+  })()
+  inflight.set(key, p)
+  p.finally(() => inflight.delete(key)).catch(() => {})
+  return p
+}
+
+async function renderUrl(song) {
+  const opts = optsFor(song)
+  const key = storeKey(song, opts)
+  if (cache.has(key)) return cache.get(key)
+  const p = (async () => {
+    // made before on this device → play the kept file at once
+    const kept = await getStored(key)
+    if (kept) { setPrep(song.id, 1); return URL.createObjectURL(kept) }
+    const fresh = !inflight.has(key) // already being made ahead → that one keeps it
+    const buf = await makeBuffer(song, key, opts)
+    if (fresh) keepOnDevice(key, buf, metaOf(song, opts))
     return URL.createObjectURL(new Blob([pcmToWav(buf.getChannelData(0), buf.sampleRate)], { type: 'audio/wav' }))
   })()
-  cache.set(id, p)
-  try { return await p } catch (e) { cache.delete(id); throw e }
+  cache.set(key, p)
+  try { return await p } catch (e) { cache.delete(key); throw e }
 }
 
 // Shrink a just-made song to MP3 and keep it (lib/favAudioStore.js) — one at a time, after the song has
 // started, so it never holds up the sound. A failure only means it is made again next time.
-let keepChain = Promise.resolve()
-function keepOnDevice(key, buf) {
+let keepChain = Promise.resolve(true)
+function keepOnDevice(key, buf, meta, how = {}) {
   keepChain = keepChain.then(async () => {
     const { floatToInt16, encodePcmToMp3 } = await import('./audioExport.js')
     const blob = await encodePcmToMp3(floatToInt16(buf.getChannelData(0)), { sampleRate: buf.sampleRate, kbps: 96, onProgress: () => {} }) // a listener makes it pause now and then, so the page stays smooth
-    await putStored(key, blob)
-  }).catch(() => {})
+    return putStored(key, blob, meta, { protect: playingKeys(), ...how })
+  }).catch(() => false)
+  return keepChain
+}
+const playingKeys = () => [current.value, queue.value[peekNext()]].filter(Boolean).map(keyFor)
+
+// the next song, ready in memory, so it starts the moment this one ends
+function readyNext() {
+  if (aheadMode.value === 'off') return
+  const nx = queue.value[peekNext()]
+  if (nx && nx !== current.value) renderUrl(nx).catch(() => {})
+}
+
+// the songs still to come, in play order (round to the start when the list repeats)
+function upcoming() {
+  const n = queue.value.length
+  const out = []
+  for (let d = 1; d < n; d++) {
+    const i = index.value + d
+    if (i >= n && repeatMode.value === 'off') break
+    out.push(queue.value[i % n])
+  }
+  return out
+}
+
+// every ticked song made and kept, one at a time, while the list plays
+let aheadGen = 0
+async function prepareAhead() {
+  const my = ++aheadGen
+  aheadPaused.value = ''
+  if (aheadMode.value !== 'all' || lowSpec()) return
+  const nextSong = queue.value[peekNext()]
+  for (const song of upcoming()) {
+    if (my !== aheadGen || !active.value) return
+    if (song === nextSong) { try { await renderUrl(song) } catch { /* skipped when reached */ } continue }
+    const opts = optsFor(song)
+    const key = storeKey(song, opts)
+    if (isStored(key)) continue
+    const why = await spareReason()
+    if (why) { if (my === aheadGen) aheadPaused.value = why; return }
+    await keepChain // the last one is still being shrunk — one heavy job at a time
+    if (my !== aheadGen || !active.value) return
+    let buf
+    try { buf = await makeBuffer(song, key, opts) } catch { continue }
+    if (my !== aheadGen) return
+    const ok = await keepOnDevice(key, buf, metaOf(song, opts), { room: false })
+    if (!ok) { if (my === aheadGen) aheadPaused.value = 'ที่เก็บเต็มตามที่ตั้งไว้'; return }
+  }
+}
+
+// The instrument (or another sound choice) changed while a list plays: the song now playing keeps
+// playing, its new sound is made, then swapped in at the same moment of the song. The kept files of the
+// old sound stay (switching back is instant). What is prepared ahead follows the new sound.
+export const swapping = ref(false)
+export async function soundChanged() {
+  aheadGen++
+  if (!active.value) return
+  if (status.value === 'preparing') return playAt(index.value) // not playing yet — start again with the new sound
+  const song = current.value
+  const my = gen
+  const keep = keyFor(song)
+  for (const [k, p] of cache) if (k !== keep) { cache.delete(k); Promise.resolve(p).then((u) => { if (!audio || audio.src !== u) URL.revokeObjectURL(u) }).catch(() => {}) }
+  swapping.value = true
+  let url
+  try { url = await renderUrl(song) } catch { swapping.value = false; return }
+  swapping.value = false
+  if (my !== gen || current.value !== song) return
+  const a = el()
+  const old = a.src
+  const t = a.currentTime
+  const wasPlaying = !a.paused
+  if (old !== url) {
+    a.src = url
+    a.loop = repeatMode.value === 'one'
+    const seek = () => { try { a.currentTime = Math.min(t, Math.max(0, (a.duration || t) - 0.2)) } catch { /* ignore */ } }
+    if (a.readyState >= 1) seek(); else a.addEventListener('loadedmetadata', seek, { once: true })
+    if (wasPlaying) a.play().catch(() => {})
+    if (old && old.startsWith('blob:')) URL.revokeObjectURL(old)
+  }
+  readyNext()
+  prepareAhead()
 }
 
 // keep only the current song's file and the next one — a song is a few MB
 function trimCache() {
-  const keep = new Set([current.value, queue.value[peekNext()]].filter(Boolean).map((s) => String(s.id)))
+  const keep = new Set(playingKeys())
   for (const [k, p] of cache) {
     if (!keep.has(k)) { cache.delete(k); Promise.resolve(p).then((u) => URL.revokeObjectURL(u)).catch(() => {}) }
   }
@@ -198,8 +325,7 @@ function trimCache() {
 // the songs after this one changed (shuffle) — drop a "next" that is no longer next, ready the new one
 function trimCacheSoon() {
   trimCache()
-  const n = peekNext()
-  if (n >= 0 && queue.value[n] && status.value !== 'preparing') renderUrl(queue.value[n]).catch(() => {})
+  if (status.value !== 'preparing') { readyNext(); prepareAhead() }
 }
 function peekNext() {
   const n = nextAfterEnd(index.value, queue.value.length, repeatMode.value === 'one' ? 'all' : repeatMode.value)
@@ -230,9 +356,9 @@ async function playAt(i) {
   a.loop = repeatMode.value === 'one'
   try { await a.play(); status.value = 'playing' } catch { status.value = 'paused' }
   trimCache()
-  // get the next song ready while this one plays
-  const nx = queue.value[peekNext()]
-  if (nx && nx !== song) renderUrl(nx).catch(() => {})
+  // get the next song ready while this one plays — and, by default, every other ticked song after it
+  readyNext()
+  prepareAhead()
 }
 
 function onEnded() {
@@ -283,6 +409,7 @@ export const prev = () => {
 }
 export function stop() {
   gen++
+  aheadGen++
   if (audio) { audio.pause(); audio.removeAttribute('src'); audio.load() }
   for (const p of cache.values()) Promise.resolve(p).then((u) => URL.revokeObjectURL(u)).catch(() => {})
   cache.clear()

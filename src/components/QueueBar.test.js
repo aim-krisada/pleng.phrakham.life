@@ -20,7 +20,8 @@ describe('แถบเล่นล่างจอ', () => {
     setLauncher({ picked: 2, total: 5, play: () => started.push(1) })
     const w = mount(QueueBar)
     await nextTick()
-    expect(w.find('.fq-top').exists()).toBe(false) // no text row at all — nothing to repeat
+    // row 1 holds only the instrument choice — no title, no count (nothing to repeat)
+    expect(w.find('.fq-top').text()).toBe(w.find('[data-test="fq-inst"]').text())
     expect(w.find('.fq-prog').exists()).toBe(false)
     const main = w.find('[data-test="fq-toggle"]')
     expect(main.attributes('aria-label')).toBe('เล่น 2 เพลง')
@@ -83,5 +84,31 @@ describe('ไอคอนวนบอกโหมดเอง (พี่เอ�
     expect(icon()).toBe('repeat-1')
     await w.find('[data-test="fq-repeat"]').trigger('click')
     expect(icon()).toBe('repeat')
+  })
+})
+
+describe('เลือกเครื่องดนตรีในแถบเล่น (พี่เอม 13 ธ.ค. 2569)', () => {
+  it('the chip shows the instrument; the sheet changes the shared setting and closes', async () => {
+    const { leadInstrument } = await import('../store.js')
+    leadInstrument.value = 'grand'
+    setLauncher({ picked: 1, total: 1, play: () => {} })
+    const w = mount(QueueBar, { attachTo: document.body })
+    await nextTick()
+    const chip = w.find('[data-test="fq-inst"]')
+    expect(chip.text()).toContain('เปียโน')
+    await chip.trigger('click')
+    await nextTick()
+    const sheet = document.querySelector('[data-test="fq-inst-sheet"]')
+    expect(sheet.getAttribute('role')).toBe('dialog')
+    expect(sheet.textContent).toContain('จัดการที่เก็บในเครื่อง')
+    const guitar = document.querySelector('[data-test="fq-inst-nylon"] input')
+    guitar.checked = true
+    guitar.dispatchEvent(new Event('change'))
+    await nextTick()
+    expect(leadInstrument.value).toBe('nylon')
+    expect(document.querySelector('[data-test="fq-inst-sheet"]')).toBeNull()
+    expect(w.find('[data-test="fq-inst"]').text()).toContain('กีตาร์')
+    leadInstrument.value = 'grand'
+    w.unmount()
   })
 })

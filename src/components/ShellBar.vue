@@ -86,6 +86,11 @@ function newSong() {
 // ใบ v3/pleng#163 (พี่เอม 17 พ.ย. 2569) — สถิติ sits right after สร้างเพลงใหม่ for anyone logged in, so the
 // team reaches it in one press instead of going through แก้ไข ⇒ จัดการ. Hidden from visitors.
 const loggedIn = computed(() => !!session.value)
+function openStorage() {
+  closeMenus()
+  if (drawer && drawer.isOpen()) drawer.close()
+  router.push('/storage')
+}
 function openStats() {
   closeMenus()
   if (drawer && drawer.isOpen()) drawer.close()
@@ -288,6 +293,8 @@ onUnmounted(() => clearTimeout(shareTimer))
         <button type="button" class="sb-drawer-act sb-drawer-new" @click="newSong"><Icon name="file-plus" :size="20" /><span>สร้างเพลงใหม่</span></button>
         <!-- สถิติ — logged-in only, the row under สร้างเพลงใหม่ (ใบ v3/pleng#163) -->
         <button v-if="loggedIn" type="button" class="sb-drawer-act sb-drawer-stats" @click="openStats"><Icon name="bar-chart-3" :size="20" /><span>สถิติ</span></button>
+        <!-- เก็บไว้ในเครื่อง — what the site keeps on the phone, and how much (views/Storage.vue · พี่เอม 13 ธ.ค. 2569) -->
+        <button type="button" class="sb-drawer-act" data-test="sb-storage" @click="openStorage"><Icon name="download" :size="20" /><span>เก็บไว้ในเครื่อง</span></button>
         <!-- "ติดตั้งแอพ" affordance — self-contained (lib/pwaInstall.js). An action row per
              docs/ds/menu-drawer-spec.md §3. Renders nothing when already installed. -->
         <InstallAppTool />

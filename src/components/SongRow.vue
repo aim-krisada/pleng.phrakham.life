@@ -7,6 +7,7 @@
 // this list avoids — a screen reader announces both, and a tap would also open the song).
 import { useRouter } from 'vue-router'
 import FavStar from './FavStar.vue'
+import Icon from './Icon.vue'
 import { showVerifiedBadge, showUnverifiedBadge, songBookName } from '../lib/bookshelf.js'
 import { songRefLabels } from '../lib/bookCodes.js'
 import { WORK_WORDS as W } from '../i18n/workWords.js'
@@ -24,6 +25,9 @@ const props = defineProps({
   now: { type: String, default: '' },
   // "กำลังเตรียมเพลง 45%" — on this row, the song it is about (not in the bottom bar)
   note: { type: String, default: '' },
+  // เสียงเพลงนี้ (กับเครื่องดนตรีที่เลือกอยู่) เก็บไว้ในเครื่องแล้ว — เล่นได้ทันทีไม่ใช้เน็ต (lib/favAudioStore.js).
+  // Shown only when true: a song not kept has no mark (Spotify / YouTube Music: the mark means "downloaded").
+  kept: { type: Boolean, default: false },
 })
 
 const router = useRouter()
@@ -57,6 +61,8 @@ function openEdit() {
                เมื่อไม่ได้อยู่ในหน้าเล่มนั้น + เล่มอื่นที่อ้างถึง) · ป้ายภาษาและคีย์เอาออก (ภาษา/คีย์ยังดูได้ในหน้าเพลง) -->
           <span v-if="from !== 'book'" class="book">{{ songBookName(song) }}</span>
           <span v-for="r in songRefLabels(song)" :key="r" class="book">{{ r }}</span>
+          <!-- last: the book comes first, as on every other row -->
+          <span v-if="kept" class="kept" data-test="row-kept"><Icon name="circle-arrow-down" :size="14" />อยู่ในเครื่อง</span>
         </span>
         <span v-if="note" class="row-note" data-test="row-note">{{ note }}</span>
       </span>
@@ -118,6 +124,7 @@ function openEdit() {
 .song-row .eq.live i:nth-child(3) { animation-delay: -0.6s; }
 @keyframes eq-bounce { 0%, 100% { height: 30%; } 50% { height: 100%; } }
 @media (prefers-reduced-motion: reduce) { .song-row .eq.live i { animation: none; } }
+.song-row .kept { display: inline-flex; align-items: center; gap: 3px; font-size: var(--fs-sm); color: #2e7d32; /* 5.1:1 on white / cream */ }
 .song-row .row-note { font-size: var(--fs-sm); color: var(--muted); }
 /* ✏️ เปิดเพลงนี้ในหน้าแก้ไขทันที (ล็อกอินแล้วเท่านั้น).
    กว้าง 44px สูงเท่าแถว — เกินขั้นบังคับ WCAG 2.2 · 2.5.8 (AA = 24px · 44px คือขั้น AAA).

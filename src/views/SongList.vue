@@ -28,7 +28,8 @@ import { session, canApprove, pageShare } from '../store.js'
 import { readCatalog, saveCatalog, offlineSince, savedDateLabel } from '../lib/offlineSongs.js'
 import { favorites, favoriteSongs, storageOk, addFavorites, favOrder, moveFavorite, toggleFavorite } from '../lib/favorites.js'
 import { favListLink, parseFavParam } from '../lib/favLink.js'
-import { isPicked, setPicked, setAllPicked, skipped, startQueue, setSoundOptions, setLauncher, current as qCurrent, status as qStatus, prepPct } from '../lib/favQueue.js'
+import { isPicked, setPicked, setAllPicked, skipped, startQueue, setSoundOptions, setLauncher, current as qCurrent, status as qStatus, prepPct, prep, keyFor } from '../lib/favQueue.js'
+import { stored } from '../lib/favAudioStore.js'
 import { queueSoundFor } from '../lib/favQueueSound.js'
 import Icon from '../components/Icon.vue'
 import { siteRoot } from '../lib/share.js'
@@ -97,7 +98,19 @@ function nowOf(s) {
   if (!qCurrent.value || qCurrent.value.id !== s.id || qStatus.value === 'idle') return ''
   return qStatus.value
 }
-function noteOf(s) { return nowOf(s) === 'preparing' ? `กำลังเตรียมเพลง ${prepPct.value}%` : '' }
+// "กำลังเตรียมเพลง 45%" on the song being made — the one about to play, or one prepared ahead
+function noteOf(s) {
+  if (nowOf(s) === 'preparing') return `กำลังเตรียมเพลง ${prepPct.value}%`
+  if (keptIds.value.has(String(s.id)) || qStatus.value === 'idle') return ''
+  const f = prep.value[String(s.id)]
+  return f > 0 && f < 1 ? `กำลังเตรียมเพลง ${Math.round(f * 100)}%` : ''
+}
+// ✓ อยู่ในเครื่อง — the songs whose sound, with the instrument chosen now, is kept on this device
+// (a computed: the fingerprints are worked out again only when the kept list or the sound choice changes)
+const keptIds = computed(() => {
+  const have = stored.value
+  return new Set(favList.value.filter((s) => s?.content && have[keyFor(s)]).map((s) => String(s.id)))
+})
 function playPicked() {
   if (!pickedSongs.value.length) return
   trackAction('fav_play') // หน้าสถิติ
@@ -968,7 +981,7 @@ onMounted(async () => {
               @change="setPicked(s.id, $event.target.checked)"
             >
           </label>
-          <SongRow :song="s" :logged-in="loggedIn" from="fav" :star="false" :now="nowOf(s)" :note="noteOf(s)" />
+          <SongRow :song="s" :logged-in="loggedIn" from="fav" :star="false" :now="nowOf(s)" :note="noteOf(s)" :kept="keptIds.has(String(s.id))" />
           <div v-if="ordering" class="fq-move">
             <button
               type="button" :disabled="i === 0" :aria-label="`ย้าย ${s.title_th} ขึ้น`" :data-move="`up-${s.id}`"

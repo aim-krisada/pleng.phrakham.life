@@ -11,12 +11,21 @@
 // On the เพลงที่ชอบ page it is there before anything plays (lib/favQueue.js `launcher`) as the button row
 // only; ▶ starts the ticked songs. Elsewhere it shows only while a list is loaded. Not on a song page:
 // that page has its own play bar (the lock screen controls still work there).
-import { computed, watch, onBeforeUnmount } from 'vue'
+// เครื่องดนตรี (พี่เอม 13 ธ.ค. 2569 "ควรมีปุ่มเลือกเครื่องดนตรี … ในแถบเล่น" · แบบที่อนุมัติ): a chip at the end of
+// row 1 ("🎹 เปียโน ▾") opens a bottom sheet (Material 3) — room for instruments still to come without
+// touching row 2. Row 2 keeps its five buttons (at 360 px a sixth would squeeze them). It is the SAME
+// setting as the song page's (store leadInstrument). Changed mid-song: the song keeps playing, its new
+// sound is made and swapped in at the same moment (lib/favQueue.js soundChanged).
+import { computed, watch, onBeforeUnmount, ref, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import Icon from './Icon.vue'
+import { leadInstrument, setLeadInstrument } from '../store.js'
+import { INSTRUMENT_OPTS } from '../lib/soundOptions.js'
+import { byInstrument } from '../lib/favAudioStore.js'
 import {
   active, current, status, position, duration, errorText, prepPct, launcher,
   repeatMode, REPEAT_LABEL, cycleRepeat, shuffleOn, toggleShuffle, togglePause, next, prev, stop,
+  swapping, soundChanged,
 } from '../lib/favQueue.js'
 
 const props = defineProps({ hidden: { type: Boolean, default: false } })
@@ -32,6 +41,7 @@ const onFavPage = computed(() => !!launcher.value)
 const prepText = computed(() => {
   if (idle.value) return ''
   if (errorText.value) return ` · ${errorText.value}` // a song that could not be made (skipped) — rare, says so here
+  if (swapping.value) return ` · เปลี่ยนเสียง ${prepPct.value}%`
   return status.value === 'preparing' && !onFavPage.value ? ` · ${prepPct.value}%` : ''
 })
 const playingNow = computed(() => status.value === 'playing')
@@ -39,7 +49,28 @@ const mainLabel = computed(() => (idle.value ? `เล่น ${launcher.value?.p
 const mainDisabled = computed(() => (idle.value ? !launcher.value?.picked : status.value === 'preparing'))
 function onMain() { if (idle.value) launcher.value?.play(); else togglePause() }
 
-const H = computed(() => (idle.value ? 62 : 110)) // measured at 360px: 60.7 · 109.7
+// ---- เครื่องดนตรี ----
+const instOpts = INSTRUMENT_OPTS.filter((o) => !o.disabled)
+const showInst = instOpts.length > 1
+const instShort = (o) => `${o.label.split(' ')[0]} ${o.short}` // "🎸 กีตาร์"
+const instNow = computed(() => instOpts.find((o) => o.value === leadInstrument.value) || instOpts[0])
+const sheetOpen = ref(false)
+const sheetEl = ref(null)
+let opener = null
+function openSheet(e) {
+  opener = e?.currentTarget || null
+  sheetOpen.value = true
+  nextTick(() => sheetEl.value?.querySelector('input:checked, input')?.focus())
+}
+function closeSheet() { sheetOpen.value = false; nextTick(() => opener?.focus()) }
+function pick(v) { setLeadInstrument(v); closeSheet() }
+function goStorage() { sheetOpen.value = false; router.push('/storage') }
+watch(leadInstrument, () => soundChanged())
+
+// row 1 is there whenever the bar is (idle on เพลงที่ชอบ it holds the instrument chip only), so the
+// bar never changes height when a list starts. Without an instrument to choose, idle is the button row only.
+const hasTop = computed(() => !idle.value || showInst)
+const H = computed(() => (hasTop.value ? 110 : 62)) // measured at 360px: 109.7 · 60.7
 watch([show, H], ([v, h]) => document.documentElement.style.setProperty('--fq-mini-h', v ? h + 'px' : '0px'), { immediate: true })
 onBeforeUnmount(() => document.documentElement.style.setProperty('--fq-mini-h', '0px'))
 
@@ -50,11 +81,16 @@ function openSong() { if (!idle.value && current.value) router.push(`/song/${cur
   <div v-if="show" class="fq-spacer" :style="{ height: H + 'px' }" aria-hidden="true" />
   <div v-if="show" class="fq-mini" :class="{ prep: status === 'preparing' }" :data-idle="idle || null" role="region" aria-label="ตัวเล่นเพลงที่ชอบ" data-test="fq-mini">
     <div v-if="!idle" class="fq-prog" aria-hidden="true"><div :style="{ width: pct + '%' }" /></div>
-    <div v-if="!idle" class="fq-top">
-      <button type="button" class="fq-info" :title="`เปิดเพลง ${title}`" data-test="fq-info" @click="openSong">
+    <div v-if="hasTop" class="fq-top">
+      <button v-if="!idle" type="button" class="fq-info" :title="`เปิดเพลง ${title}`" data-test="fq-info" @click="openSong">
         <span class="fq-title">{{ title }}<span v-if="prepText" class="fq-prep">{{ prepText }}</span></span>
       </button>
-      <button type="button" class="fq-btn" aria-label="ปิดตัวเล่น" data-test="fq-close" @click="stop"><Icon name="x" :size="20" /></button>
+      <span v-else class="fq-info" aria-hidden="true" />
+      <button
+        v-if="showInst" type="button" class="fq-inst" aria-haspopup="dialog" :aria-expanded="sheetOpen"
+        :aria-label="`เครื่องดนตรี: ${instNow.short} (กดเพื่อเปลี่ยน)`" data-test="fq-inst" @click="openSheet"
+      >{{ instShort(instNow) }}<Icon name="chevron-down" :size="16" /></button>
+      <button v-if="!idle" type="button" class="fq-btn" aria-label="ปิดตัวเล่น" data-test="fq-close" @click="stop"><Icon name="x" :size="20" /></button>
     </div>
     <div class="fq-ctrls">
       <button
@@ -72,6 +108,24 @@ function openSong() { if (!idle.value && current.value) router.push(`/song/${cur
       ><Icon :name="repeatMode === 'one' ? 'repeat-1' : repeatMode === 'all' ? 'repeat-a' : 'repeat'" :size="22" /></button>
     </div>
   </div>
+  <Teleport to="body">
+    <div v-if="sheetOpen" class="fq-scrim" data-test="fq-inst-scrim" @click="closeSheet" />
+    <div
+      v-if="sheetOpen" ref="sheetEl" class="fq-sheet" role="dialog" aria-modal="true" aria-labelledby="fq-sheet-h"
+      data-test="fq-inst-sheet" @keydown.esc="closeSheet"
+    >
+      <div class="fq-grab" aria-hidden="true" />
+      <h2 id="fq-sheet-h" class="fq-sheet-h">เล่นด้วยเครื่องดนตรี</h2>
+      <label v-for="o in instOpts" :key="o.value" class="fq-opt" :data-test="`fq-inst-${o.value}`">
+        <input type="radio" name="fq-inst" :value="o.value" :checked="o.value === leadInstrument" @change="pick(o.value)" />
+        <span class="fq-opt-t">{{ instShort(o) }}
+          <small v-if="byInstrument[o.value]?.count">เตรียมไว้ในเครื่องแล้ว {{ byInstrument[o.value].count }} เพลง</small>
+        </span>
+      </label>
+      <p class="fq-hint">เปลี่ยนแล้ว เพลงที่กำลังเล่นจะเปลี่ยนเสียงเมื่อเตรียมเสร็จ โดยเล่นต่อจากจุดเดิม · ใช้กับหน้าเพลงด้วย</p>
+      <button type="button" class="fq-link" data-test="fq-storage" @click="goStorage">จัดการที่เก็บในเครื่อง<Icon name="chevron-down" :size="18" class="right" /></button>
+    </div>
+  </Teleport>
 </template>
 
 <style scoped>
@@ -107,5 +161,28 @@ function openSong() { if (!idle.value && current.value) router.push(`/song/${cur
 .fq-btn.fq-mode.on { color: var(--brand); background: color-mix(in srgb, var(--brand) 14%, transparent); }
 .fq-btn:disabled { opacity: 0.4; cursor: default; }
 .fq-btn.fq-main:disabled { opacity: 0.5; }
+.fq-inst {
+  flex: 0 0 auto; min-height: 36px; margin: 4px 2px; padding: 0 8px 0 12px; display: inline-flex; align-items: center; gap: 2px;
+  font: inherit; font-size: var(--fs-sm, 14px); color: var(--ink); background: var(--bg, #fff);
+  border: 1px solid var(--line); border-radius: 18px; cursor: pointer; white-space: nowrap;
+}
+.fq-scrim { position: fixed; inset: 0; z-index: 60; background: rgba(0, 0, 0, 0.38); }
+.fq-sheet {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 61; max-width: 560px; margin: 0 auto;
+  background: var(--bg, #fff); border-radius: 20px 20px 0 0; padding: 8px 0 calc(12px + env(safe-area-inset-bottom, 0px));
+}
+.fq-grab { width: 36px; height: 4px; border-radius: 2px; background: #ccc; margin: 4px auto 10px; }
+.fq-sheet-h { margin: 0 20px 6px; font-size: 1.1rem; }
+.fq-opt { display: flex; align-items: center; gap: 14px; min-height: 56px; padding: 6px 20px; cursor: pointer; }
+.fq-opt input { width: 22px; height: 22px; margin: 0; accent-color: var(--brand); flex: 0 0 auto; }
+.fq-opt-t { display: flex; flex-direction: column; }
+.fq-opt-t small { color: var(--muted); font-size: var(--fs-sm, 14px); }
+.fq-hint { margin: 8px 20px 0; color: var(--muted); font-size: var(--fs-sm, 14px); line-height: 1.5; }
+.fq-link {
+  display: flex; align-items: center; justify-content: space-between; width: calc(100% - 40px); min-height: 52px;
+  margin: 10px 20px 0; padding: 0; font: inherit; color: var(--ink); background: none; border: none;
+  border-top: 1px solid var(--line); cursor: pointer; text-align: left;
+}
+.fq-link :deep(.right) { transform: rotate(-90deg); color: var(--muted); }
 @media print { .fq-mini, .fq-spacer { display: none; } }
 </style>

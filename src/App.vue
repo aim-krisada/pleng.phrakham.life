@@ -11,6 +11,10 @@ import ShellBar from './components/ShellBar.vue'
 import ConsentBar from './components/ConsentBar.vue'
 import InstallSheet from './components/InstallSheet.vue'
 import QueueBar from './components/QueueBar.vue'
+import { setSoundOptions } from './lib/favQueue.js'
+import { queueSoundFor } from './lib/favQueueSound.js'
+// how a kept song sounds is known on every page (the ✓ on rows, the storage page, a change of instrument)
+setSoundOptions(queueSoundFor)
 
 initAuth()
 // Running print footer (site · page X of Y · date) injected on every print — one place
