@@ -100,7 +100,7 @@ describe('เลือกเครื่องดนตรีในแถบเ�
     await nextTick()
     const sheet = document.querySelector('[data-test="fq-inst-sheet"]')
     expect(sheet.getAttribute('role')).toBe('dialog')
-    expect(sheet.textContent).toContain('จัดการที่เก็บในเครื่อง')
+    expect(sheet.textContent).toContain('จัดการพื้นที่ในเครื่อง')
     const guitar = document.querySelector('[data-test="fq-inst-nylon"] input')
     guitar.checked = true
     guitar.dispatchEvent(new Event('change'))

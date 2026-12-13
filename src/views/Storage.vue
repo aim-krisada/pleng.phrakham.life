@@ -1,5 +1,6 @@
 <script setup>
-// หน้า "เก็บไว้ในเครื่อง" (พี่เอม 13 ธ.ค. 2569: "ควรมีอีกหน้านึงสำหรับจัดการ … ถ้าเครื่อง storage ไม่เยอะ เครื่องไม่แรง
+// หน้า "พื้นที่ในเครื่อง" (คำทุกคำบนหน้านี้มาจาก N — 13 ธ.ค. 2569, พี่เอม: "เก็บไว้ในเครื่อง ไม่ make sense … ปรึกษา ng ทุกครั้ง")
+// (พี่เอม 13 ธ.ค. 2569: "ควรมีอีกหน้านึงสำหรับจัดการ … ถ้าเครื่อง storage ไม่เยอะ เครื่องไม่แรง
 // ควรมีสิทธิ์จัดการได้" · แบบที่ปรึกษา G + N แล้วพี่เอมอนุมัติ). What this site keeps on the phone, in plain words:
 //   · how much it uses, made of what (one bar), and whether the phone may clear it by itself
 //   · เสียงเพลงที่เตรียมไว้ — per instrument → its list (remove one, or all with a confirm saying the space freed)
@@ -68,9 +69,9 @@ const freeBytes = computed(() => Math.max(0, quota.value - usage.value))
 
 // ---- settings ----
 const AHEAD = [
-  { v: 'all', t: 'ทุกเพลง' }, // short: three fit on one line at 360 px
-  { v: 'next', t: 'เพลงถัดไป' },
-  { v: 'off', t: 'ไม่เตรียม' },
+  { v: 'all', t: 'ทุกเพลงที่เลือกไว้' },
+  { v: 'next', t: 'เฉพาะเพลงถัดไป' },
+  { v: 'off', t: 'ไม่เตรียมล่วงหน้า' },
 ]
 const weak = lowSpec()
 const protect = () => (active.value && current.value ? [keyFor(current.value)] : [])
@@ -101,8 +102,8 @@ function chooseLimit(b, e) {
   const n = droppedBy(b)
   if (!n) return setLimit(b, protect())
   confirm({
-    title: `เก็บไว้ไม่เกิน ${fmtSize(b)}?`,
-    text: `ต้องลบเสียงเพลงที่ไม่ได้ฟังนานที่สุด ${n} เพลง · ฟังครั้งหน้าจะเตรียมให้ใหม่เอง`,
+    title: `จำกัดพื้นที่เสียงเพลงไม่เกิน ${fmtSize(b)}?`,
+    text: `ต้องลบไฟล์เสียงเพลงที่ไม่ได้ฟังนานที่สุด ${n} เพลง · ฟังครั้งหน้าจะเตรียมให้ใหม่เอง`,
     ok: 'ลบ',
     run: () => setLimit(b, protect()),
   }, e)
@@ -128,8 +129,8 @@ function removeOne(e) {
 function removeAll(ev) {
   const n = items.value.length
   confirm({
-    title: `ลบเสียง${instOpts.find((o) => o.value === inst.value)?.short || ''}ทั้ง ${n} เพลง?`,
-    text: `ได้ที่ในเครื่องคืน ${fmtSize(instBytes.value)} · เนื้อเพลงและโน้ตยังอยู่ครบ · ฟังครั้งหน้าจะเตรียมเสียงใหม่ให้เอง`,
+    title: `ยืนยันการลบเสียง${instOpts.find((o) => o.value === inst.value)?.short || ''}ทั้งหมด ${n} เพลง?`,
+    text: `จะได้รับพื้นที่ในเครื่องคืน ${fmtSize(instBytes.value)} · เนื้อเพลงและโน้ตเพลงยังอยู่ครบ · ฟังครั้งหน้าจะเตรียมเสียงใหม่ให้เอง`,
     ok: 'ลบ',
     run: async () => { await removeStored(keysOfInstrument(inst.value)); router.replace('/storage') },
   }, ev)
@@ -140,43 +141,43 @@ function removeAll(ev) {
   <div class="reading-page st-page">
     <!-- ======== one instrument ======== -->
     <template v-if="inst">
-      <router-link to="/storage" class="st-back"><Icon name="arrow-left" :size="18" />เก็บไว้ในเครื่อง</router-link>
-      <h1 class="st-h1">เสียงเพลง · {{ instOpts.find((o) => o.value === inst)?.short || inst }}</h1>
-      <p v-if="!items.length" class="st-muted" data-test="st-empty">ยังไม่มีเพลงที่เตรียมไว้</p>
+      <router-link to="/storage" class="st-back"><Icon name="arrow-left" :size="18" />พื้นที่ในเครื่อง</router-link>
+      <h1 class="st-h1">ไฟล์เสียงเพลง · {{ instOpts.find((o) => o.value === inst)?.short || inst }}</h1>
+      <p v-if="!items.length" class="st-muted" data-test="st-empty">ยังไม่มีไฟล์เสียงเพลงที่บันทึกไว้</p>
       <ul v-else class="st-list" data-test="st-items">
         <li v-for="e in items" :key="e.k" class="st-li">
-          <span class="st-t">{{ [e.number, e.title].filter((x) => x !== '' && x != null).join(' ') || 'เพลงที่เก็บไว้' }}<small v-if="ago(e.at)">{{ ago(e.at) }}</small></span>
+          <span class="st-t">{{ [e.number, e.title].filter((x) => x !== '' && x != null).join(' ') || 'เพลงที่บันทึกไว้' }}<small v-if="ago(e.at)">{{ ago(e.at) }}</small></span>
           <span class="st-sz">{{ fmtSize(e.size) }}</span>
           <button type="button" class="st-icon" :aria-label="`ลบเสียงเพลง ${e.title || ''}`" data-test="st-remove" @click="removeOne(e)"><Icon name="minus-circle" :size="22" /></button>
         </li>
       </ul>
       <button v-if="items.length" type="button" class="st-danger" data-test="st-remove-all" @click="removeAll">
-        ลบเสียง{{ instOpts.find((o) => o.value === inst)?.short }}ทั้งหมด (ได้ที่คืน {{ fmtSize(instBytes) }})
+        ลบเสียง{{ instOpts.find((o) => o.value === inst)?.short }}ทั้งหมด (คืนพื้นที่ {{ fmtSize(instBytes) }})
       </button>
       <p class="sr-only" aria-live="polite">{{ live }}</p>
     </template>
 
     <!-- ======== overview ======== -->
     <template v-else>
-      <h1 class="st-h1">เก็บไว้ในเครื่อง</h1>
+      <h1 class="st-h1">พื้นที่ในเครื่อง</h1>
       <section class="st-card" data-test="st-summary">
-        <div class="st-big">ใช้ที่ในเครื่อง {{ fmtSize(total) }}</div>
+        <div class="st-big">ใช้พื้นที่ในเครื่องไป {{ fmtSize(total) }}</div>
         <div class="st-meter" aria-hidden="true">
           <i :style="{ width: pct(restBytes), background: '#c9b79c' }" />
           <i :style="{ width: pct(samplesBytes), background: '#d9a066' }" />
           <i :style="{ width: pct(storedBytes), background: 'var(--brand)' }" />
         </div>
         <div class="st-legend">
-          <span><b style="background:#c9b79c" />ตัวเว็บ เนื้อเพลงและโน้ต</span>
-          <span><b style="background:#d9a066" />เสียงเครื่องดนตรี</span>
-          <span><b style="background:var(--brand)" />เสียงเพลง</span>
+          <span><b style="background:#c9b79c" />รายชื่อ เนื้อเพลง และโน้ตเพลง</span>
+          <span><b style="background:#d9a066" />ชุดเสียงเครื่องดนตรี</span>
+          <span><b style="background:var(--brand)" />ไฟล์เสียงเพลง</span>
         </div>
         <p v-if="persisted === true" class="st-ok">✓ เครื่องจะไม่ลบของเหล่านี้เอง<template v-if="freeBytes"> · ยังใช้ได้อีก {{ fmtSize(freeBytes) }}</template></p>
-        <p v-else class="st-muted">ถ้าที่ในเครื่องเหลือน้อย เครื่องอาจลบของเหล่านี้เอง · ติดตั้งเป็นแอปจะช่วยกันไว้<template v-if="freeBytes"> · ยังใช้ได้อีก {{ fmtSize(freeBytes) }}</template></p>
+        <p v-else class="st-muted">ถ้าพื้นที่ในเครื่องเหลือน้อย เครื่องอาจลบของเหล่านี้เอง · ติดตั้งเป็นแอปจะช่วยกันไว้<template v-if="freeBytes"> · ยังใช้ได้อีก {{ fmtSize(freeBytes) }}</template></p>
       </section>
 
       <section class="st-sec">
-        <h2>เสียงเพลงที่เตรียมไว้</h2>
+        <h2>ไฟล์เสียงเพลงที่บันทึกไว้</h2>
         <router-link v-for="o in instOpts" :key="o.value" :to="`/storage/${o.value}`" class="st-li st-row" :data-test="`st-inst-${o.value}`">
           <span class="st-t">{{ instName(o.value) }}<small>{{ byInstrument[o.value]?.count || 0 }} เพลง</small></span>
           <span class="st-sz">{{ fmtSize(byInstrument[o.value]?.bytes || 0) }}</span>
@@ -184,7 +185,7 @@ function removeAll(ev) {
         </router-link>
 
         <fieldset class="st-field">
-          <legend>เตรียมเพลงล่วงหน้า</legend>
+          <legend>เตรียมเสียงเพลงล่วงหน้า</legend>
           <div class="st-seg" data-test="st-ahead">
             <label v-for="a in AHEAD" :key="a.v" :class="{ on: aheadMode === a.v }">
               <input type="radio" name="st-ahead" :value="a.v" :checked="aheadMode === a.v" @change="setAheadMode(a.v)" />{{ a.t }}
@@ -192,7 +193,7 @@ function removeAll(ev) {
           </div>
         </fieldset>
         <fieldset class="st-field">
-          <legend>เก็บไว้ไม่เกิน</legend>
+          <legend>จำกัดพื้นที่เสียงเพลงไม่เกิน</legend>
           <div class="st-seg" data-test="st-limit">
             <label v-for="b in LIMITS" :key="b" :class="{ on: limitBytes === b }">
               <input type="radio" name="st-limit" :value="b" :checked="limitBytes === b" @click.prevent="limitBytes !== b && chooseLimit(b, $event)" />{{ fmtSize(b) }}
@@ -200,14 +201,14 @@ function removeAll(ev) {
           </div>
         </fieldset>
         <p class="st-hint">
-          ทุกเพลง = ทุกเพลงที่ติ๊กไว้ในรายการ · เต็มแล้วจะลบเพลงที่ไม่ได้ฟังนานที่สุดออกเอง · หยุดเตรียมเองเมื่อแบตเหลือน้อยและไม่ได้ชาร์จ หรือเปิดโหมดประหยัดเน็ต
+          เต็มแล้วจะลบไฟล์เสียงเพลงที่ไม่ได้ฟังนานที่สุดออกเอง · หยุดเตรียมเองเมื่อแบตเหลือน้อยและไม่ได้ชาร์จ หรือเปิดโหมดประหยัดเน็ต
           <template v-if="weak"><br>เครื่องนี้หน่วยความจำน้อย จะเตรียมแค่เพลงถัดไป</template>
           <template v-if="aheadPaused"><br><b data-test="st-paused">ตอนนี้หยุดเตรียมไว้ก่อน เพราะ{{ aheadPaused }}</b></template>
         </p>
       </section>
 
       <section class="st-sec">
-        <h2>เสียงเครื่องดนตรี</h2>
+        <h2>ชุดเสียงเครื่องดนตรี</h2>
         <div v-for="o in instOpts" :key="o.value" class="st-li">
           <span class="st-t">{{ instName(o.value) }}<small v-if="o.value === leadInstrument">ใช้อยู่</small></span>
           <span class="st-sz">{{ samples[o.value] ? fmtSize(samples[o.value]) : '–' }}</span>
@@ -216,7 +217,7 @@ function removeAll(ev) {
       </section>
 
       <section class="st-sec">
-        <h2>เนื้อเพลงและโน้ต</h2>
+        <h2>รายชื่อ เนื้อเพลง และโน้ตเพลง</h2>
         <div class="st-li">
           <span class="st-t">{{ offlineStatus.count ? `${offlineStatus.count.toLocaleString('th-TH')} เพลง` : 'รายการเพลง' }}<small v-if="offlineStatus.at">บันทึกล่าสุด {{ shortDate(offlineStatus.at) }}</small></span>
           <span class="st-sz">{{ idb != null ? fmtSize(idb) : '' }}</span>
@@ -262,12 +263,9 @@ function removeAll(ev) {
 .st-icon { width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; background: none; border: none; border-radius: 50%; color: var(--red); cursor: pointer; }
 .st-field { border: none; margin: var(--sp-4) 0 0; padding: 0; }
 .st-field legend { padding: 0; margin-bottom: 6px; }
-.st-seg { display: flex; border: 1px solid var(--line); border-radius: 20px; overflow: hidden; }
-.st-seg label { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 4px; text-align: center; font-size: var(--fs-sm, 14px); border-right: 1px solid var(--line); cursor: pointer; }
-.st-seg label:last-child { border-right: none; }
-.st-seg label.on { background: color-mix(in srgb, var(--brand) 14%, transparent); color: var(--brand); font-weight: 700; }
-.st-seg label:focus-within { outline: 2px solid var(--brand); outline-offset: -2px; }
-.st-seg input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.st-seg { display: flex; flex-direction: column; } /* a list of choices (Material 3 radio list): the words N chose are too long for three across */
+.st-seg label { display: flex; align-items: center; gap: 12px; min-height: 48px; cursor: pointer; }
+.st-seg input { width: 22px; height: 22px; margin: 0; accent-color: var(--brand); flex: 0 0 auto; }
 .st-hint { color: var(--muted); font-size: var(--fs-sm, 14px); line-height: 1.55; margin: 8px 2px 0; }
 .st-hint b { color: var(--ink); font-weight: 600; }
 .st-danger { margin-top: var(--sp-4); min-height: 44px; padding: 0 16px; font: inherit; color: var(--red); background: none; border: 1px solid var(--line); border-radius: 22px; cursor: pointer; }

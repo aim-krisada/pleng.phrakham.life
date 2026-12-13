@@ -115,15 +115,15 @@ function openSong() { if (!idle.value && current.value) router.push(`/song/${cur
       data-test="fq-inst-sheet" @keydown.esc="closeSheet"
     >
       <div class="fq-grab" aria-hidden="true" />
-      <h2 id="fq-sheet-h" class="fq-sheet-h">เล่นด้วยเครื่องดนตรี</h2>
+      <h2 id="fq-sheet-h" class="fq-sheet-h">เลือกเครื่องดนตรี</h2>
       <label v-for="o in instOpts" :key="o.value" class="fq-opt" :data-test="`fq-inst-${o.value}`">
         <input type="radio" name="fq-inst" :value="o.value" :checked="o.value === leadInstrument" @change="pick(o.value)" />
         <span class="fq-opt-t">{{ instShort(o) }}
-          <small v-if="byInstrument[o.value]?.count">เตรียมไว้ในเครื่องแล้ว {{ byInstrument[o.value].count }} เพลง</small>
+          <small v-if="byInstrument[o.value]?.count">บันทึกไว้แล้ว {{ byInstrument[o.value].count }} เพลง</small>
         </span>
       </label>
       <p class="fq-hint">เปลี่ยนแล้ว เพลงที่กำลังเล่นจะเปลี่ยนเสียงเมื่อเตรียมเสร็จ โดยเล่นต่อจากจุดเดิม · ใช้กับหน้าเพลงด้วย</p>
-      <button type="button" class="fq-link" data-test="fq-storage" @click="goStorage">จัดการที่เก็บในเครื่อง<Icon name="chevron-down" :size="18" class="right" /></button>
+      <button type="button" class="fq-link" data-test="fq-storage" @click="goStorage">จัดการพื้นที่ในเครื่อง<Icon name="chevron-down" :size="18" class="right" /></button>
     </div>
   </Teleport>
 </template>

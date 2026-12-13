@@ -25,12 +25,13 @@ export const MB = 1024 * 1024
 export const LIMITS = [100 * MB, 300 * MB, 1024 * MB]
 export const DEFAULT_LIMIT = 300 * MB
 
-// "0.8 MB" · "35 MB" · "1 GB" — sizes the way the storage page says them
+// "0.8 เมกะไบต์" · "35 เมกะไบต์" · "1 กิกะไบต์" — sizes the way the storage page says them
 export function fmtSize(b) {
-  if (!(b > 0)) return '0 MB'
+  // units spelt out (N: older readers do not read "MB")
+  if (!(b > 0)) return '0 เมกะไบต์'
   const mb = b / MB
-  if (mb >= 1024) return `${(mb / 1024).toFixed(1).replace(/\.0$/, '')} GB`
-  return mb < 10 ? `${mb.toFixed(1).replace(/\.0$/, '')} MB` : `${Math.round(mb)} MB`
+  if (mb >= 1024) return `${(mb / 1024).toFixed(1).replace(/\.0$/, '')} กิกะไบต์`
+  return mb < 10 ? `${mb.toFixed(1).replace(/\.0$/, '')} เมกะไบต์` : `${Math.round(mb)} เมกะไบต์`
 }
 
 // djb2 → 8 hex digits. Not for security — only "is this the same song played the same way".

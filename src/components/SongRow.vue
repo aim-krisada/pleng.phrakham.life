@@ -62,7 +62,7 @@ function openEdit() {
           <span v-if="from !== 'book'" class="book">{{ songBookName(song) }}</span>
           <span v-for="r in songRefLabels(song)" :key="r" class="book">{{ r }}</span>
           <!-- last: the book comes first, as on every other row -->
-          <span v-if="kept" class="kept" data-test="row-kept"><Icon name="circle-arrow-down" :size="14" />อยู่ในเครื่อง</span>
+          <span v-if="kept" class="kept" data-test="row-kept"><Icon name="circle-arrow-down" :size="14" />ฟังได้ไม่มีเน็ต</span>
         </span>
         <span v-if="note" class="row-note" data-test="row-note">{{ note }}</span>
       </span>
