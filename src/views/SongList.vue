@@ -892,9 +892,37 @@ onMounted(async () => {
       </p>
       <!-- ▶ เล่นเพลงที่ชอบต่อกัน (พี่เอม 13 ธ.ค. 2569) — ติ๊กเลือกเพลง · วน 3 แบบ · สลับ · เล่นต่อตอนปิดจอ
            (lib/favQueue.js). ช่องติ๊กเป็นพี่น้องของแถว ⛔ ไม่อยู่ในลิงก์ — กดติ๊กไม่เปิดเพลง -->
-      <div v-if="favCount" class="fq-picks">
-        <button type="button" class="facet-chip" data-test="fq-all" @click="pickAll(true)">เลือกทั้งหมด</button>
-        <button type="button" class="facet-chip" data-test="fq-none" @click="pickAll(false)">ไม่เลือก</button>
+      <!-- แถวเดียวบนสุด (พี่เอม 13 ธ.ค. 2569): ☑ ทั้งหมด · วน · สลับ · ▶ เล่น — แล้วบรรทัดใต้บอกว่าเลือกกี่เพลง และวนแบบไหน -->
+      <div v-if="favCount" class="fq-bar" data-test="fq-bar">
+        <div class="fq-tools">
+          <label class="fq-all">
+            <input
+              type="checkbox"
+              :checked="pickedSongs.length === favCount"
+              :indeterminate.prop="pickedSongs.length > 0 && pickedSongs.length < favCount"
+              aria-label="เลือกทุกเพลง"
+              data-test="fq-all"
+              @change="pickAll($event.target.checked)"
+            >
+            <span>ทั้งหมด</span>
+          </label>
+          <button
+            type="button" class="fq-mode" :class="{ on: repeatMode !== 'off' }"
+            :aria-label="`โหมดวน: ${REPEAT_LABEL[repeatMode]} (กดเพื่อเปลี่ยน)`" :title="REPEAT_LABEL[repeatMode]"
+            data-test="fq-repeat" @click="cycleRepeat"
+          ><span aria-hidden="true">{{ repeatMode === 'one' ? '🔂' : '🔁' }}</span></button>
+          <button
+            type="button" class="fq-mode" :class="{ on: shuffleOn }" :aria-pressed="shuffleOn"
+            aria-label="สลับลำดับเพลง" title="สลับลำดับเพลง" data-test="fq-shuffle" @click="toggleShuffle"
+          ><span aria-hidden="true">🔀</span></button>
+          <button type="button" class="fq-play" :disabled="!pickedSongs.length" data-test="fq-play" @click="playPicked">
+            ▶ เล่น {{ pickedSongs.length }} เพลง
+          </button>
+        </div>
+        <p class="fq-status" aria-live="polite" data-test="fq-status">
+          {{ pickedSongs.length ? `เลือก ${pickedSongs.length} จาก ${favCount} เพลง` : 'ยังไม่ได้เลือกเพลง ติ๊กเพลงที่อยากเล่น' }}
+          · {{ REPEAT_LABEL[repeatMode] }}<template v-if="shuffleOn"> · สลับลำดับ</template>
+        </p>
       </div>
       <div class="song-list">
         <div v-for="s in favList" :key="s.id" class="fq-row">
@@ -909,19 +937,6 @@ onMounted(async () => {
           </label>
           <SongRow :song="s" :logged-in="loggedIn" from="fav" />
         </div>
-      </div>
-      <div v-if="favCount" class="fq-bar" data-test="fq-bar">
-        <div class="fq-modes">
-          <button type="button" class="fq-mode" :class="{ on: repeatMode !== 'off' }" data-test="fq-repeat" @click="cycleRepeat">
-            {{ repeatMode === 'one' ? '🔂' : '🔁' }} {{ REPEAT_LABEL[repeatMode] }}
-          </button>
-          <button type="button" class="fq-mode" :class="{ on: shuffleOn }" :aria-pressed="shuffleOn" data-test="fq-shuffle" @click="toggleShuffle">
-            🔀 สลับลำดับ
-          </button>
-        </div>
-        <button type="button" class="fq-play" :disabled="!pickedSongs.length" data-test="fq-play" @click="playPicked">
-          {{ pickedSongs.length ? `▶ เล่นที่เลือก ${pickedSongs.length} เพลง` : 'ติ๊กเพลงที่อยากเล่นก่อน' }}
-        </button>
       </div>
       <p v-if="favCount === 0" class="muted empty" data-test="fav-empty">
         ยังไม่มีเพลงที่ชอบ กดดาว ☆ ที่เพลงเพื่อเก็บไว้ที่นี่
@@ -1276,30 +1291,26 @@ onMounted(async () => {
    fixed-width centred column (P'Aim). Was fit-content, which shrank the list to its longest
    title and left it out of line with the search box. */
 .song-list { display: flex; flex-direction: column; gap: var(--sp-2); width: 100%; }
-/* ▶ เล่นเพลงที่ชอบ — ช่องติ๊กหน้าแถว (44×44) + แถบปุ่มเล่นที่ติดล่างจอ */
-.fq-picks { display: flex; gap: var(--sp-2); margin-bottom: var(--sp-2); }
-.fq-row { display: flex; align-items: stretch; gap: 0; }
-.fq-row > :last-child { flex: 1 1 auto; min-width: 0; }
-/* 32px wide (taller than 44) — a phone row is already tight for the title (WCAG 2.5.8 asks 24px) */
-.fq-tick { display: flex; align-items: center; justify-content: flex-start; width: 32px; flex: 0 0 32px; min-height: var(--touch-min); cursor: pointer; }
-.fq-tick input { width: 22px; height: 22px; accent-color: var(--brand); cursor: pointer; }
-.fq-bar {
-  position: sticky; bottom: calc(var(--fq-mini-h, 0px) + 8px); z-index: 5;
-  margin-top: var(--sp-3); padding: var(--sp-2); background: var(--bg);
-  border: 1px solid var(--line); border-radius: 12px;
-  display: flex; flex-direction: column; gap: var(--sp-2);
-}
-.fq-modes { display: flex; gap: var(--sp-2); }
+/* ▶ เล่นเพลงที่ชอบ — แถวปุ่มบนสุด + ช่องติ๊กหน้าแถว (32px กว้าง สูง 44 — WCAG 2.5.8 ขอ 24px) */
+.fq-bar { margin-bottom: var(--sp-2); }
+.fq-tools { display: flex; align-items: center; gap: var(--sp-2); }
+.fq-all { display: flex; align-items: center; gap: 6px; min-height: var(--touch-min); cursor: pointer; font-size: var(--fs-md); white-space: nowrap; }
+.fq-all input, .fq-tick input { width: 22px; height: 22px; margin: 0; accent-color: var(--brand); cursor: pointer; }
 .fq-mode {
-  flex: 1; min-height: var(--touch-min); font: inherit; font-size: var(--fs-md);
-  border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink); cursor: pointer;
+  flex: 0 0 auto; width: var(--touch-min); height: var(--touch-min); font-size: 1.15rem; line-height: 1;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--bg); cursor: pointer;
 }
-.fq-mode.on { background: var(--cream); border-color: var(--brand); color: var(--brand); }
+.fq-mode.on { background: var(--cream); border-color: var(--brand); }
+.fq-mode:not(.on) > span { opacity: 0.4; }
 .fq-play {
-  min-height: 48px; font: inherit; font-size: var(--fs-base); border: none; border-radius: 10px;
-  background: var(--brand); color: #fff; cursor: pointer;
+  flex: 1 1 auto; min-width: 0; min-height: var(--touch-min); font: inherit; font-size: var(--fs-md); white-space: nowrap;
+  border: none; border-radius: 10px; background: var(--brand); color: #fff; cursor: pointer;
 }
 .fq-play:disabled { background: var(--line); color: var(--ink); cursor: default; }
+.fq-status { margin: 4px 0 0; font-size: var(--fs-sm); color: var(--muted); }
+.fq-row { display: flex; align-items: stretch; gap: 0; }
+.fq-row > :last-child { flex: 1 1 auto; min-width: 0; }
+.fq-tick { display: flex; align-items: center; justify-content: flex-start; width: 32px; flex: 0 0 32px; min-height: var(--touch-min); cursor: pointer; }
 /* ★ หน้าชื่อเพลง ในกรอบการ์ด (พี่เอม 5 พ.ย. 2569 — ดาวนอกการ์ดทำให้การ์ดแหว่ง).
    ดาวยังเป็น "พี่น้อง" ของลิงก์ ⛔ ไม่ซ้อนในลิงก์ — แค่วางทับขอบซ้ายของการ์ด แล้วดันเนื้อในการ์ดหลบ
    ⇒ การ์ดกว้างเต็มแถว · กดดาวไม่เปิดเพลง · ปุ่มยัง 44×44 */
