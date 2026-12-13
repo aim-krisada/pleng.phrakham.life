@@ -129,12 +129,13 @@ export function toggleShuffle() {
   if (!queue.value.length || !original.length) return
   const cur = queue.value[index.value]
   if (shuffleOn.value) {
-    const rest = original.filter((s) => s !== cur)
+    // เทียบด้วยเลขเพลง: ของในรายการที่กำลังเล่นถูกห่อไว้ ไม่ใช่ชิ้นเดียวกับ original (เดิมเพลงนี้จึงซ้ำ 2 ครั้ง)
+    const rest = original.filter((s) => String(s.id) !== String(cur?.id))
     queue.value = [cur, ...shuffled(rest)]
     index.value = 0
   } else {
     queue.value = [...original]
-    index.value = Math.max(0, original.indexOf(cur))
+    index.value = Math.max(0, original.findIndex((s) => String(s.id) === String(cur?.id)))
   }
   trimCacheSoon()
 }
@@ -370,9 +371,16 @@ function peekNext() {
   return n == null ? -1 : n
 }
 
-async function playAt(i) {
+// เพลงที่เล่นผ่านมาแล้ว เรียงตามที่ได้ฟังจริง — ⏮ ย้อนไล่ไปได้เรื่อย ๆ แม้สลับเพลงอยู่ (พี่เปา 13 ธ.ค. 2569)
+let history = []
+async function playAt(i, back = false) {
   const my = ++gen
   inGap = false
+  const was = queue.value[index.value]
+  if (!back && status.value !== 'idle' && was && String(was.id) !== String(queue.value[i]?.id)) {
+    history.push(String(was.id))
+    if (history.length > 500) history.shift()
+  }
   index.value = i
   const song = queue.value[i]
   if (!song) return stop()
@@ -429,9 +437,10 @@ export function startQueue(songs, albumName = '') {
   for (const p of cache.values()) Promise.resolve(p).then((u) => URL.revokeObjectURL(u)).catch(() => {})
   cache.clear()
   original = [...songs]
+  history = []
   queue.value = shuffleOn.value ? shuffled(songs) : [...songs]
   installMediaSession()
-  playAt(0)
+  playAt(0, true) // รายการใหม่ ⇒ ไม่มีเพลงก่อนหน้า
 }
 export function togglePause() {
   if (!audio || !active.value) return
@@ -449,11 +458,16 @@ export function pauseQueue() {
   if (audio && !audio.paused) audio.pause()
 }
 export const next = () => active.value && playAt(stepIndex(index.value, queue.value.length, 1))
+// ⏮ = กลับไปเพลงที่เล่นก่อนหน้านี้ กดซ้ำย้อนต่อไปได้เรื่อย ๆ (พี่เปา 13 ธ.ค. 2569 — เดิมเลยไป 3 วินาทีแล้วกดจะเริ่มเพลงเดิมใหม่
+// ทำให้ดูเหมือนย้อนไม่ได้) · ยังไม่มีเพลงก่อนหน้า ⇒ เริ่มเพลงนี้ใหม่
 export const prev = () => {
   if (!active.value) return
-  // like every music player: ⏮ past the first 3 seconds goes back to the start of this song
-  if (audio && audio.currentTime > 3) { audio.currentTime = 0; return }
-  playAt(stepIndex(index.value, queue.value.length, -1))
+  while (history.length) {
+    const id = history.pop()
+    const i = queue.value.findIndex((s) => String(s.id) === id)
+    if (i >= 0) return playAt(i, true)
+  }
+  if (audio) { audio.currentTime = 0; if (audio.paused && status.value !== 'preparing') audio.play().catch(() => {}) }
 }
 export function stop() {
   gen++
@@ -464,6 +478,7 @@ export function stop() {
   cache.clear()
   queue.value = []
   original = []
+  history = []
   index.value = 0
   status.value = 'idle'
   position.value = 0

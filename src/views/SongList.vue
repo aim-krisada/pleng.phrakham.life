@@ -1439,6 +1439,9 @@ onMounted(async () => {
 }
 .fq-move button:disabled { color: var(--line); cursor: default; }
 .book-row-wrap .bk-tick { margin: calc(-1 * var(--sp-3)) 0 calc(-1 * var(--sp-3)) calc(-1 * var(--sp-2)); width: 40px; flex-basis: 40px; justify-content: center; }
+/* พี่เอม 13 ธ.ค. 2569 — ช่องติ๊กตรงกับดาว: ดาวอยู่บนสุดของแถว (SongRow .in-card top 5px สูง 44px) ⇒ ช่องติ๊กก็ชิดบนที่ระยะเดียวกัน
+   ⛔ ไม่จัดกลางแถว เพราะแถวที่ชื่อยาวหรือป้ายหลายบรรทัด ช่องติ๊กจะลอยลงไปกลางแถว ไม่ตรงกับดาว */
+.fq-row > .fq-tick { align-self: flex-start; margin-top: 5px; height: var(--touch-min); min-height: 0; }
 .fq-tick { display: flex; align-items: center; justify-content: flex-start; width: 32px; flex: 0 0 32px; min-height: var(--touch-min); cursor: pointer; }
 /* ★ หน้าชื่อเพลง ในกรอบการ์ด (พี่เอม 5 พ.ย. 2569 — ดาวนอกการ์ดทำให้การ์ดแหว่ง).
    ดาวยังเป็น "พี่น้อง" ของลิงก์ ⛔ ไม่ซ้อนในลิงก์ — แค่วางทับขอบซ้ายของการ์ด แล้วดันเนื้อในการ์ดหลบ
