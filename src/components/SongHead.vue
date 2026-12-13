@@ -18,6 +18,8 @@ const props = defineProps({
   book: { type: String, default: '' },
   // ใบ v3/pleng#190 — the title in the other chosen language (e.g. English under the Thai)
   subtitle: { type: String, default: '' },
+  // พี่เอม 13 ธ.ค. 2569 — หมายเหตุใต้ชื่อที่เว็บแปลเอง (บนจอเท่านั้น ⇒ แผ่นที่พิมพ์ไม่เลื่อน)
+  note: { type: String, default: '' },
 })
 const hasHead = computed(() => props.head && !!(props.info.key || props.info.meter || props.info.refs || props.book))
 </script>
@@ -25,6 +27,7 @@ const hasHead = computed(() => props.head && !!(props.info.key || props.info.met
 <template>
   <h1 v-if="title" class="sheet-print-title" :class="{ 'has-head': hasHead && !subtitle, 'on-screen': screenTitle }">{{ title }}</h1>
   <p v-if="title && subtitle" class="sheet-print-title sheet-subtitle" :class="{ 'has-head': hasHead, 'on-screen': screenTitle }" data-test="title-alt">{{ subtitle }}</p>
+  <p v-if="title && note" class="title-note no-print" data-test="title-note">{{ note }}</p>
   <!-- ใบ v3/pleng#123 — the song's key and meter, once, at the top left above the first line of music
        (where a printed score and a โน้ตตัวเลข book put them). On screen and on paper. -->
   <p v-if="hasHead" class="sheet-head">
@@ -33,6 +36,7 @@ const hasHead = computed(() => props.head && !!(props.info.key || props.info.met
 </template>
 
 <style scoped>
+.title-note { margin: -0.2em 0 0.6em; text-align: left; font-size: 0.8em; color: var(--muted); }
 /* ใบ v3/pleng#123 — the key + meter head. Left, above the first line, plain text that wraps (never runs off a
    narrow screen or a 200% reading size); the values bold like the printed signs. */
 .sheet-head {

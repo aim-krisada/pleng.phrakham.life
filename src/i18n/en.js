@@ -513,4 +513,6 @@ export default {
   "ฮ่องกง": "Hong Kong",
   // หน้าเดียว — ภาษาอังกฤษไม่เติม s
   "ทั้งหมด 1 หน้า A4": "1 A4 page total",
+  // หมายเหตุใต้ชื่อเพลงที่เว็บแปลเอง — คำจาก G (13 ธ.ค. 2569)
+  "ชื่อเพลงนี้เว็บแปลเอง ยังไม่ใช่ชื่อจากหนังสือ": "This title was translated by the site; it is not from the hymnal.",
 }

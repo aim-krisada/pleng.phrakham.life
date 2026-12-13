@@ -266,6 +266,8 @@ function zhView(c) {
 const viewerSong = computed(() =>
   liveSong.value
     ? {
+        // ชื่อเพลงที่เว็บแปลเอง (lib/songTitle.js) หาด้วย id ⇒ ส่งแยกช่อง ⛔ ไม่ใส่ id เพราะ id ของหน้านี้มีผลกับการเล่นเสียง
+        titleId: liveSong.value.id ?? loadedSong.value?.id,
         number: liveSong.value.number,
         title_th: liveSong.value.title_th,
         title_en: liveSong.value.title_en ?? loadedSong.value?.title_en, // ใบ v3/pleng#190
@@ -314,7 +316,7 @@ const titleText = computed(() => {
 const sheetHeads = computed(() => {
   const s = liveSong.value
   if (!s) return { main: '', sub: '' }
-  const song = { title_en: s.title_en ?? loadedSong.value?.title_en, title_th: s.title_th, content: zhView(s.content) }
+  const song = { titleId: s.id ?? loadedSong.value?.id, title_en: s.title_en ?? loadedSong.value?.title_en, title_th: s.title_th, content: zhView(s.content) }
   return withUiTitle(headTitles(song, sheetLangs.value), song)
 })
 const sheetPrintTitle = computed(() => {

@@ -27,8 +27,28 @@ describe('song titles in the screen language (พี่เอม 13 ธ.ค. 256
   })
   it('song page head: the screen-language title first, the Thai one under it', () => {
     setUiLang('en')
-    expect(withUiTitle({ main: '', sub: '' }, song)).toEqual({ main: 'Jehovah Is Love', sub: 'พระเจ้าเป็นความรัก' })
-    expect(withUiTitle({ main: '', sub: 'Jehovah Is Love' }, song)).toEqual({ main: 'Jehovah Is Love', sub: 'พระเจ้าเป็นความรัก' })
-    expect(withUiTitle({ main: '', sub: '' }, thaiOnly)).toEqual({ main: '', sub: '' })
+    expect(withUiTitle({ main: '', sub: '' }, song)).toEqual({ main: 'Jehovah Is Love', sub: 'พระเจ้าเป็นความรัก', ours: false })
+    expect(withUiTitle({ main: '', sub: 'Jehovah Is Love' }, song)).toEqual({ main: 'Jehovah Is Love', sub: 'พระเจ้าเป็นความรัก', ours: false })
+    expect(withUiTitle({ main: '', sub: '' }, thaiOnly)).toEqual({ main: '', sub: '', ours: false })
+  })
+})
+
+describe('titles the site translated itself', () => {
+  afterEach(() => setUiLang('th'))
+  const ours = { s1: { en: 'Strong in the Lord', zh: '在主里刚强' } }
+  const song = { id: 's1', title_th: 'ในพระเจ้าเข้มแข็ง', content: {} }
+  const real = { id: 's1', title_th: 'ในพระเจ้าเข้มแข็ง', title_en: 'Be Strong in God', content: {} }
+  it('show in [ ] so nobody takes them for the hymnal title', () => {
+    setUiLang('en')
+    expect(shownTitle(song, ours)).toBe('[Strong in the Lord]')
+    expect(withUiTitle({ main: '', sub: '' }, song, ours)).toEqual({ main: '[Strong in the Lord]', sub: 'ในพระเจ้าเข้มแข็ง', ours: true })
+  })
+  it('a real title the team entered always wins', () => {
+    setUiLang('en')
+    expect(shownTitle(real, ours)).toBe('Be Strong in God')
+    expect(withUiTitle({ main: '', sub: '' }, real, ours).ours).toBe(false)
+  })
+  it('Thai screen never shows them', () => {
+    expect(shownTitle(song, ours)).toBe('ในพระเจ้าเข้มแข็ง')
   })
 })

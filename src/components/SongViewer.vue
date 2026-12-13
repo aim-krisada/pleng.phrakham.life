@@ -873,7 +873,7 @@ function onSeek({ li, si, syk }) {
     <header class="sv-head no-print" :style="{ fontSize: readingFontScale + 'rem' }" :class="{ 'has-fav': favId }">
       <!-- ★ top-right of the title, like a bookmark on the page (ใบ v3/pleng#152) -->
       <FavStar v-if="favId" class="sv-fav" :id="favId" :title="uiTitle(song) || song.title_th || ''" />
-      <SongHead :title="headTitle" :subtitle="headSubtitle" :info="headInfo" :book="headBook" screen-title />
+      <SongHead :title="headTitle" :subtitle="headSubtitle" :note="heads.ours ? t('ชื่อเพลงนี้เว็บแปลเอง ยังไม่ใช่ชื่อจากหนังสือ') : ''" :info="headInfo" :book="headBook" screen-title />
       <div v-if="song.scripture" class="song-refs">
         <div class="scripture-tag muted">📖 {{ scriptureText(song.scripture) }}</div>
       </div>
