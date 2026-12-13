@@ -24,7 +24,7 @@ function fakeCaches() {
   return { async open() { return c }, async delete() { return true } }
 }
 class FakeAudio extends EventTarget {
-  constructor() { super(); this.paused = true; this.currentTime = 0; this.duration = 60; this.readyState = 4; this.src = '' }
+  constructor() { super(); globalThis.__lastAudio = this; this.paused = true; this.currentTime = 0; this.duration = 60; this.readyState = 4; this.src = '' }
   play() { this.paused = false; this.dispatchEvent(new Event('play')); return Promise.resolve() }
   pause() { this.paused = true }
   load() {}
@@ -110,5 +110,38 @@ describe('เตรียมล่วงหน้า', () => {
     expect(made.sort()).toEqual(['a:nylon', 'b:nylon', 'c:nylon', 'd:nylon'])
     expect(S.byInstrument.value).toMatchObject({ grand: { count: 4 }, nylon: { count: 4 } })
     expect(Q.status.value).toBe('playing')
+  })
+})
+
+describe('เว้น 2 วินาทีก่อนเพลงถัดไป', () => {
+  it('a song ends → 2 s of silence on the same player → the next song', async () => {
+    Q.setAheadMode('off')
+    Q.startQueue(songs)
+    await settle()
+    expect(Q.GAP_SECONDS).toBe(2)
+    const a = globalThis.__lastAudio
+    const songSrc = a.src
+    a.dispatchEvent(new Event('ended'))
+    await settle()
+    expect(Q.index.value).toBe(0) // still on the first song during the silence
+    expect(a.src).not.toBe(songSrc) // the silent clip
+    expect(Q.status.value).toBe('playing')
+    a.dispatchEvent(new Event('ended')) // the silence ends
+    await settle()
+    expect(Q.index.value).toBe(1)
+  })
+  it('⏭ during the silence goes straight on', async () => {
+    Q.setAheadMode('off')
+    Q.startQueue(songs)
+    await settle()
+    const a = globalThis.__lastAudio
+    a.dispatchEvent(new Event('ended'))
+    await settle()
+    Q.next()
+    await settle()
+    expect(Q.index.value).toBe(1)
+    a.dispatchEvent(new Event('ended')) // that song ends: a silence again, not a skip
+    await settle()
+    expect(Q.index.value).toBe(1)
   })
 })
