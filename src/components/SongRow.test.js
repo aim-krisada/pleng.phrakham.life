@@ -25,7 +25,7 @@ describe('one song row for every list', () => {
       expect(LIST).toMatch(new RegExp(`<SongRow v-for="s in ${list}"`))
     }
     // เพลงที่ชอบ: each row sits beside its ▶ tick box (lib/favQueue.js), still the one SongRow
-    expect(LIST).toMatch(/v-for="s in favList"[^>]*class="fq-row">[\s\S]*?<SongRow :song="s"/)
+    expect(LIST).toMatch(/v-for="(?:s|\(s, i\)) in favList"[^>]*class="fq-row">[\s\S]*?<SongRow :song="s"/)
     expect(LIST).not.toMatch(/<router-link[^>]*class="song-row"/)
   })
 

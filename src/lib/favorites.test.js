@@ -58,3 +58,32 @@ describe('favorites store', () => {
     spy.mockRestore()
   })
 })
+
+// ↕ จัดลำดับเพลงที่ชอบ (พี่เอม 13 ธ.ค. 2569)
+import { moveFavorite, setFavOrder, favOrder, FAV_ORDER_KEY } from './favorites.js'
+describe('จัดลำดับเพลงที่ชอบ', () => {
+  const S = (id, t) => ({ id, title_th: t })
+  const songs = [S('a', 'ค'), S('b', 'ก'), S('c', 'ข')]
+  const favs = new Set(['a', 'b', 'c'])
+  it('never ordered → by Thai title, as before', () => {
+    expect(favoriteSongs(songs, favs, []).map((s) => s.id)).toEqual(['b', 'c', 'a'])
+  })
+  it('moving a song saves the whole order, and the list keeps it', () => {
+    localStorage.clear()
+    const ids = favoriteSongs(songs, favs, []).map((s) => s.id) // b c a
+    expect(moveFavorite(ids, 2, -1)).toBe(1) // a up
+    expect(favOrder.value).toEqual(['b', 'a', 'c'])
+    expect(JSON.parse(localStorage.getItem(FAV_ORDER_KEY))).toEqual(['b', 'a', 'c'])
+    expect(favoriteSongs(songs, favs, favOrder.value).map((s) => s.id)).toEqual(['b', 'a', 'c'])
+  })
+  it('cannot move past the top or the bottom', () => {
+    setFavOrder(['b', 'a', 'c'])
+    expect(moveFavorite(['b', 'a', 'c'], 0, -1)).toBe(0)
+    expect(moveFavorite(['b', 'a', 'c'], 2, 1)).toBe(2)
+    expect(favOrder.value).toEqual(['b', 'a', 'c'])
+  })
+  it('a song starred later goes after the ordered ones', () => {
+    const more = [...songs, S('d', 'ก ก')]
+    expect(favoriteSongs(more, new Set(['a', 'b', 'c', 'd']), ['c', 'a', 'b']).map((s) => s.id)).toEqual(['c', 'a', 'b', 'd'])
+  })
+})
