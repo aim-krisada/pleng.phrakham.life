@@ -7,9 +7,8 @@
 // this list avoids — a screen reader announces both, and a tap would also open the song).
 import { useRouter } from 'vue-router'
 import FavStar from './FavStar.vue'
-import { showVerifiedBadge, showUnverifiedBadge } from '../lib/bookshelf.js'
+import { showVerifiedBadge, showUnverifiedBadge, songBookName } from '../lib/bookshelf.js'
 import { songRefLabels } from '../lib/bookCodes.js'
-import { songLangNames } from '../lib/songLangNames.js'
 import { WORK_WORDS as W } from '../i18n/workWords.js'
 import { noteOpenFrom } from '../lib/analytics.js'
 
@@ -39,17 +38,10 @@ function openEdit() {
         <span class="row-tags">
           <span v-if="showVerifiedBadge(song, loggedIn)" class="badge ok row-status" :title="W.done">✓ {{ W.done }}</span>
           <span v-else-if="showUnverifiedBadge(song, loggedIn)" class="badge pending row-status" :title="W.unfinished">{{ W.unfinished }}</span>
-          <!-- book_refs = reference tag ("เล่มเล็ก 282") — on the tag line now, so shown on phones too -->
-          <span
-            v-if="songRefLabels(song).length"
-            class="ref"
-            :title="'อ้างอิง: ' + songRefLabels(song).join(' · ')"
-          >{{ songRefLabels(song).join(' · ') }}</span>
-          <!-- short names on a phone (ไทย · EN · 中), full names from 640px -->
-          <span v-if="songLangNames(song)" class="lang" :aria-label="'ภาษา ' + songLangNames(song)" :title="songLangNames(song)"
-            ><span class="lang-full" aria-hidden="true">{{ songLangNames(song) }}</span
-            ><span class="lang-short" aria-hidden="true">{{ songLangNames(song, true) }}</span></span>
-          <span v-if="song.content && song.content.key" class="key">คีย์ {{ song.content.key }}</span>
+          <!-- พี่เอม 13 ธ.ค. 2569: "เหลือแค่เล่มพอ ... ที่เหลือไม่ต้องแสดง" — ใต้ชื่อมีแค่เล่ม (เล่มของเพลงเอง
+               เมื่อไม่ได้อยู่ในหน้าเล่มนั้น + เล่มอื่นที่อ้างถึง) · ป้ายภาษาและคีย์เอาออก (ภาษา/คีย์ยังดูได้ในหน้าเพลง) -->
+          <span v-if="from !== 'book'" class="book">{{ songBookName(song) }}</span>
+          <span v-for="r in songRefLabels(song)" :key="r" class="book">{{ r }}</span>
         </span>
       </span>
     </router-link>
@@ -117,8 +109,6 @@ function openEdit() {
 .row-edit:hover { background: var(--cream-hover); border-color: var(--brand); }
 /* number/key/status hold the FIRST line when a long title wraps (2c) */
 .song-row .no,
-.song-row .ref,
-.song-row .lang,
 .song-row .key,
 .song-row .row-status { align-self: flex-start; }
 /* ชื่อเต็มบรรทัด · ป้ายอยู่ใต้ชื่อ (พี่เอม 13 ธ.ค. 2569) — the title takes the whole row width, so it
@@ -140,24 +130,8 @@ function openEdit() {
   white-space: normal;      /* was nowrap — show the whole name, wrap instead of clip (2c) */
   overflow-wrap: anywhere;  /* an over-long unbroken token wraps rather than pushing width */
 }
-/* book_refs reference tag ("เล่มเล็ก 282") — the paper-book number people know. Secondary
-   to the title: hidden on phones (would crush the title into a sliver — the ref is on the
-   search card + song page there) and shown from 640px up, where the row is wide enough. */
-.song-row .ref {
-  min-width: 0;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--muted);
-  font-size: var(--fs-xs);
-}
-.song-row .lang-full { display: none; }
-@media (min-width: 640px) {
-  .song-row .lang-full { display: inline; }
-  .song-row .lang-short { display: none; }
-}
-.song-row .lang,
+/* ป้ายเล่ม ใต้ชื่อเพลง ("เล่มใหญ่" · "เล่มเล็ก 282") · .key = ป้ายวันที่ของแถวงานร่าง "รอตรวจ" (SongList .draft-pick) */
+.song-row .book,
 .song-row .key {
   color: var(--muted);
   font-size: var(--fs-xs);
@@ -165,12 +139,15 @@ function openEdit() {
   border-radius: 12px;
   padding: 1px var(--sp-2);
   white-space: nowrap;
-  flex: 0 0 auto;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 /* ป้ายสถานะในแถวเพลง (ทีมเท่านั้น · v-if loggedIn) — เคยซ่อนบนจอแคบเพราะบีบชื่อเพลง
    (วัด 360px เล่มใหญ่: ใส่ป้ายข้างชื่อ = รายการยาวเกือบเท่าตัว). ตอนนี้ป้ายอยู่บรรทัดใต้ชื่อแล้ว
-   ไม่บีบชื่ออีก จึงแสดงทุกขนาดจอ (พี่เอม 13 ธ.ค. 2569) */
-.song-row .row-status { flex: 0 0 auto; }
+   แต่พี่เอม 13 ธ.ค. 2569 ขอให้ใต้ชื่อเหลือแค่เล่ม ⇒ บนจอแคบซ่อนเหมือนเดิม แสดงตั้งแต่ 640px */
+.song-row .row-status { display: none; }
+@media (min-width: 640px) { .song-row .row-status { display: inline; flex: 0 0 auto; } }
 /* ป้าย "✓ ตรวจแล้ว" สีเขียว · "ยังทำไม่เสร็จ" สีเทา — ต้องอยู่ที่นี่ ⛔ ไม่ใช่ที่หน้าแรกอย่างเดียว:
    สีของป้ายในหน้าแรกเป็นแบบ scoped จึงไม่ถึงแถวที่ย้ายมาเป็นชิ้นนี้ (ใบ v3/pleng#158, 18 พ.ย. 2569)
    ⇒ ป้ายในแถวขึ้นเป็นตัวดำไม่มีพื้น พี่เปาทัก 20 พ.ย. 2569 ว่าอยากได้สีเขียวเหมือนเดิม.
