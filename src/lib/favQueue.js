@@ -12,7 +12,7 @@ import { shownTitle } from './songTitle.js'
 //
 // Nothing leaves the device. Which favorites are ticked, the repeat mode and shuffle stay in localStorage.
 import { ref, computed, shallowRef } from 'vue'
-import { storeKey, getStored, putStored, isStored } from './favAudioStore.js'
+import { storeKey, getStored, putStored, isStored, limitBytes, storedBytes } from './favAudioStore.js'
 import { t } from './i18n.js'
 import { oneVerseContent } from './oneVerse.js'
 
@@ -622,3 +622,77 @@ function updatePosition() {
   if (!s?.setPositionState || !audio || !(duration.value > 0)) return
   try { s.setPositionState({ duration: duration.value, position: Math.min(position.value, duration.value), playbackRate: 1 }) } catch { /* ignore */ }
 }
+
+// ---- เตรียมเสียงทุกเพลงในรายการ ทีเดียว (พี่เอม 13 ธ.ค. 2569 · แบบจาก N + G) ----
+// "กว่าจะเริ่มเพลงใหม่มานาน" ⇒ ปุ่มเดียวเตรียมเสียงทุกเพลงที่ติ๊กไว้เก็บในเครื่อง แต่ก่อนเริ่มบอกขนาด เวลา
+// พื้นที่ว่าง และที่จะเหลือ ให้คนใช้ตัดสินใจเอง (components/PrepareAll.vue) · ตามเครื่องดนตรีและความยาวที่เลือกไว้
+// ⛔ ไม่ดันเพลงอื่นที่เก็บไว้ออก: เกินที่จำกัดก็หยุด (ถามขยายที่จำกัดก่อนเริ่ม)
+const MP3_BYTES_PER_SEC = 96000 / 8 // kept files are 96 kbps MP3 (keepOnDevice)
+const MAKE_KEY = 'pleng.favQueue.makeRate' // seconds of making per second of song, measured on THIS device
+const DEFAULT_RATE = 0.15 // until this device has made a song: about 18 s for a 2-minute hymn (making + keeping)
+function noteMakeTime(ms, songSec) {
+  if (!(songSec > 5) || !(ms > 0)) return
+  const r = ms / 1000 / songSec
+  const old = Number(readJson(MAKE_KEY, 0)) || r
+  writeJson(MAKE_KEY, old * 0.7 + r * 0.3)
+}
+const optsWith = (song, part) => ({ sampleRate: 44100, songId: song.id, ...soundFor(song), ...(part === 'v1' ? { part: 'v1' } : {}) })
+
+// how much a list would take with this length ('full' | 'v1'): songs still to make · bytes · seconds of making
+export async function estimateList(songs, part = playLength.value) {
+  const A = await import('./audioExport.js')
+  const rate = Number(readJson(MAKE_KEY, 0)) || DEFAULT_RATE
+  let n = 0
+  let sec = 0
+  let ready = 0
+  for (const s of songs) {
+    if (!s?.content) continue
+    if (isStored(storeKey(s, optsWith(s, part)))) { ready++; continue }
+    const c = part === 'v1' ? oneVerseContent(s.content) : s.content
+    let d = 0
+    try { d = A.notesDurationSec(A.exportPlayNotes(c), Number(s.content.bpm) || 92) } catch { d = 120 }
+    n++
+    sec += d + 1
+  }
+  return { n, ready, bytes: Math.round(sec * MP3_BYTES_PER_SEC), makeSec: Math.round(sec * rate + n * 0.5) }
+}
+// room under the limit the listener set, and on the phone itself (rough — the browser's own estimate)
+export async function roomNow() {
+  let free = null
+  try {
+    const e = await navigator.storage?.estimate?.()
+    if (e && e.quota) free = Math.max(0, e.quota - (e.usage || 0))
+  } catch { /* unknown */ }
+  return { free, underLimit: Math.max(0, limitBytes.value - storedBytes.value), limit: limitBytes.value }
+}
+
+export const bulk = ref(null) // { done, total, failed, full, finished } while (and just after) preparing a list
+let bulkGen = 0
+let wake = null
+export async function prepareList(songs) {
+  const my = ++bulkGen
+  const todo = songs.filter((s) => s?.content && !isStored(keyFor(s)))
+  bulk.value = { done: 0, total: todo.length, failed: 0 }
+  try { wake = await navigator.wakeLock?.request?.('screen') } catch { wake = null } // keep the screen on while making
+  for (const s of todo) {
+    if (my !== bulkGen) return
+    const opts = optsFor(s)
+    const key = storeKey(s, opts)
+    if (!isStored(key)) {
+      await keepChain
+      if (my !== bulkGen) return
+      const t0 = Date.now()
+      let buf
+      try { buf = await makeBuffer(s, key, opts) } catch { bulk.value = { ...bulk.value, done: bulk.value.done + 1, failed: bulk.value.failed + 1 }; continue }
+      if (my !== bulkGen) return
+      const ok = await keepOnDevice(key, buf, metaOf(s, opts), { room: false })
+      noteMakeTime(Date.now() - t0, buf.duration) // the next estimate uses how fast THIS phone really is
+      if (!ok && !isStored(key)) { bulk.value = { ...bulk.value, full: true, finished: true }; releaseWake(); return }
+    }
+    if (my !== bulkGen) return
+    bulk.value = { ...bulk.value, done: bulk.value.done + 1 }
+  }
+  if (my === bulkGen) { bulk.value = { ...bulk.value, finished: true }; releaseWake() }
+}
+function releaseWake() { try { wake?.release?.() } catch { /* gone */ } wake = null }
+export function stopPrepare() { bulkGen++; bulk.value = null; releaseWake() }
