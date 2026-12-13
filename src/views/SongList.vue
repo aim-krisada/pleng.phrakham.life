@@ -1,4 +1,5 @@
 <script setup>
+import { shownTitle } from '../lib/songTitle.js'
 import { scriptureText } from '../lib/scripture.js'
 import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
@@ -81,7 +82,7 @@ function moveSong(i, d) {
   const to = moveFavorite(ids, i, d)
   if (to === i) return
   const s = favList.value[to]
-  moveNote.value = t('ย้าย {title} ไปลำดับที่ {n}', { title: s?.title_th || '', n: to + 1 })
+  moveNote.value = t('ย้าย {title} ไปลำดับที่ {n}', { title: shownTitle(s), n: to + 1 })
   const want = d < 0 && to > 0 ? 'up' : d > 0 && to < ids.length - 1 ? 'down' : d < 0 ? 'down' : 'up'
   nextTick(() => document.querySelector(`[data-move="${want}-${ids[i]}"]`)?.focus())
 }
@@ -89,7 +90,7 @@ function moveSong(i, d) {
 function removeSong(s) {
   const i = favList.value.findIndex((x) => x.id === s.id)
   toggleFavorite(s.id)
-  moveNote.value = t('เอา {title} ออกจากเพลงที่ชอบแล้ว', { title: s.title_th || '' })
+  moveNote.value = t('เอา {title} ออกจากเพลงที่ชอบแล้ว', { title: shownTitle(s) })
   nextTick(() => {
     const btns = document.querySelectorAll('[data-test="fq-remove"]')
     ;(btns[Math.min(i, btns.length - 1)] || document.querySelector('[data-test="fq-order"]'))?.focus()
@@ -800,10 +801,10 @@ onMounted(async () => {
            และวางเป็น "พี่น้อง" ของลิงก์การ์ดเหมือนกัน ⛔ ไม่ใช่ปุ่มซ้อนในลิงก์ -->
       <div class="song-grid">
         <div v-for="s in results" :key="s.id" class="song-card-wrap has-star">
-        <FavStar :id="s.id" :title="s.title_th" class="in-card" />
+        <FavStar :id="s.id" :title="shownTitle(s)" class="in-card" />
         <router-link :to="`/song/${s.id}`" class="card song-card" @click="pickFromSearch">
           <div class="song-card-head">
-            <strong class="song-title">{{ s.number != null ? s.number + '. ' : '' }}{{ s.title_th }}</strong>
+            <strong class="song-title">{{ s.number != null ? s.number + '. ' : '' }}{{ shownTitle(s) }}</strong>
             <span class="head-tags">
               <span v-if="loggedIn && flagCount(s)" class="badge warn" :title="flagTitle(s)">⚠️ ต้องตรวจ</span>
               <span v-if="showVerifiedBadge(s, loggedIn)" class="badge ok" :title="W.done">✓ {{ W.done }}</span>
@@ -971,14 +972,14 @@ onMounted(async () => {
              ช่องติ๊กพักไว้ ชื่อเพลงจึงยังกว้างพอ) · ไม่มี ★ ทุกแถว เพราะทุกเพลงในหน้านี้เป็นเพลงที่ชอบอยู่แล้ว -->
         <div v-for="(s, i) in favList" :key="s.id" class="fq-row">
           <button
-            v-if="ordering" type="button" class="fq-remove" :aria-label="t('เอา {title} ออกจากเพลงที่ชอบ', { title: s.title_th })"
+            v-if="ordering" type="button" class="fq-remove" :aria-label="t('เอา {title} ออกจากเพลงที่ชอบ', { title: shownTitle(s) })"
             :title="t('เอาออกจากเพลงที่ชอบ')" data-test="fq-remove" @click="removeSong(s)"
           ><Icon name="minus-circle" :size="24" /></button>
-          <label v-else class="fq-tick" :title="t('เล่นเพลง {title}', { title: s.title_th })">
+          <label v-else class="fq-tick" :title="t('เล่นเพลง {title}', { title: shownTitle(s) })">
             <input
               type="checkbox"
               :checked="isPicked(s.id)"
-              :aria-label="t('เล่นเพลง {title} ในรายการ', { title: s.title_th })"
+              :aria-label="t('เล่นเพลง {title} ในรายการ', { title: shownTitle(s) })"
               data-test="fq-tick"
               @change="setPicked(s.id, $event.target.checked)"
             >
@@ -986,11 +987,11 @@ onMounted(async () => {
           <SongRow :song="s" :logged-in="loggedIn" from="fav" :star="false" :now="nowOf(s)" :note="noteOf(s)" :kept="keptIds.has(String(s.id))" />
           <div v-if="ordering" class="fq-move">
             <button
-              type="button" :disabled="i === 0" :aria-label="t('ย้าย {title} ขึ้น', { title: s.title_th })" :data-move="`up-${s.id}`"
+              type="button" :disabled="i === 0" :aria-label="t('ย้าย {title} ขึ้น', { title: shownTitle(s) })" :data-move="`up-${s.id}`"
               data-test="fq-up" @click="moveSong(i, -1)"
             ><Icon name="chevron-up" :size="22" /></button>
             <button
-              type="button" :disabled="i === favList.length - 1" :aria-label="t('ย้าย {title} ลง', { title: s.title_th })" :data-move="`down-${s.id}`"
+              type="button" :disabled="i === favList.length - 1" :aria-label="t('ย้าย {title} ลง', { title: shownTitle(s) })" :data-move="`down-${s.id}`"
               data-test="fq-down" @click="moveSong(i, 1)"
             ><Icon name="chevron-down" :size="22" /></button>
           </div>

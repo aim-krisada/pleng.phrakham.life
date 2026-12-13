@@ -1,4 +1,5 @@
 <script setup>
+import { shownTitle } from '../lib/songTitle.js'
 // ONE song row — พี่เอม 18 พ.ย. 2569: "ถ้าทำที่เดียวกันมันก็จะต้องเปลี่ยนที่เดียวและทุกที่ได้หมด".
 // Every list of songs on the home page uses this: the songs in a เล่ม, เพลงที่ชอบ, and a list someone
 // sent (ใบ v3/pleng#152 · #153 · #158). Change the row here and all of them change together.
@@ -40,7 +41,7 @@ function openEdit() {
 
 <template>
   <div class="song-row-wrap" :class="{ 'has-star': star }">
-    <FavStar v-if="star" :id="song.id" :title="song.title_th" class="in-card" />
+    <FavStar v-if="star" :id="song.id" :title="shownTitle(song)" class="in-card" />
     <router-link
       :to="`/song/${song.id}`" class="song-row" :class="now && `now-${now}`"
       :aria-current="now ? 'true' : null" @click="noteOpenFrom(from)"
@@ -54,7 +55,7 @@ function openEdit() {
       <!-- พี่เอม 13 ธ.ค. 2569 (Android, ภาพหน้าจอ): ชื่อเพลงถูกบีบเป็นคอลัมน์แคบ ตัดคำละบรรทัด แถวเดียวสูงเกือบเต็มจอ
            ⇒ ชื่อเต็มความกว้างแถว แล้วป้ายทั้งหมด (สถานะ · เล่ม · ภาษา · คีย์) ลงไปอยู่บรรทัดใต้ชื่อ -->
       <span class="row-main">
-        <span class="ttl">{{ song.title_th }}</span>
+        <span class="ttl">{{ shownTitle(song) }}</span>
         <span class="row-tags">
           <span v-if="showVerifiedBadge(song, loggedIn)" class="badge ok row-status" :title="W.done">✓ {{ W.done }}</span>
           <span v-else-if="showUnverifiedBadge(song, loggedIn)" class="badge pending row-status" :title="W.unfinished">{{ W.unfinished }}</span>

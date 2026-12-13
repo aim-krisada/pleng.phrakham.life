@@ -1,4 +1,5 @@
 <script setup>
+import { shownTitle } from '../lib/songTitle.js'
 // แถบเล่นเพลงที่ชอบ ล่างจอ — ที่เดียวที่มีปุ่มเล่น (พี่เอม 13 ธ.ค. 2569 "ให้ play bar อยู่ข้างล่าง เอาปุ่ม play
 // ข้างบนออก เอาชัฟเฟิลมารวมข้างล่างหมด"). Laid out like a music app's player:
 //   row 1  title (one line)                                              ✕   — only while a list is loaded
@@ -36,7 +37,7 @@ const show = computed(() => !props.hidden && (active.value || !!launcher.value))
 // while a song is being made the line fills with how far that has got, then with how far the song has played
 const pct = computed(() => (idle.value ? 0 : status.value === 'preparing' ? prepPct.value : duration.value > 0 ? Math.min(100, (position.value / duration.value) * 100) : 0))
 // before playing there is no song title: one line only, and no repeat of the page's own heading / count
-const title = computed(() => (idle.value ? '' : [current.value?.number, current.value?.title_th].filter((x) => x != null && x !== '').join(' ')))
+const title = computed(() => (idle.value ? '' : [current.value?.number, current.value && shownTitle(current.value)].filter((x) => x != null && x !== '').join(' ')))
 // the % next to the title only away from เพลงที่ชอบ — there it is on the song's own row
 const onFavPage = computed(() => !!launcher.value)
 const prepText = computed(() => {

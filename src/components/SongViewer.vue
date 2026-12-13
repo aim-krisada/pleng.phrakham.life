@@ -1,4 +1,5 @@
 <script setup>
+import { uiTitle, withUiTitle } from '../lib/songTitle.js'
 import { scriptureText } from '../lib/scripture.js'
 // The read/listen surface for one song — same engine as the old SongView (play,
 // transpose, tempo, loop, font size, display layers, play-by-section + follow-along
@@ -305,7 +306,8 @@ const printTitle = computed(() => {
 // ใบ v3/pleng#190 — the title follows the language buttons: English only ⇒ the English title; Thai and
 // English ⇒ the Thai title with the English one under it. No English title stored ⇒ the Thai one, as before.
 // ใบ v3/pleng#190 — Chinese too (content.titles.zh): the same rule for every language (songModel.headTitles)
-const heads = computed(() => headTitles(props.song, sheetLangs.value))
+// พี่เอม 13 ธ.ค. 2569 — หน้าจอภาษาอื่น ⇒ ชื่อเพลงภาษานั้นขึ้นก่อน (lib/songTitle.js)
+const heads = computed(() => withUiTitle(headTitles(props.song, sheetLangs.value), props.song))
 const headTitle = computed(() => {
   if (!heads.value.main) return printTitle.value
   const s = props.song
@@ -870,7 +872,7 @@ function onSeek({ li, si, syk }) {
          gets SongSheet's own printed title. B053's scripture caption stays, under the head. -->
     <header class="sv-head no-print" :style="{ fontSize: readingFontScale + 'rem' }" :class="{ 'has-fav': favId }">
       <!-- ★ top-right of the title, like a bookmark on the page (ใบ v3/pleng#152) -->
-      <FavStar v-if="favId" class="sv-fav" :id="favId" :title="song.title_th || ''" />
+      <FavStar v-if="favId" class="sv-fav" :id="favId" :title="uiTitle(song) || song.title_th || ''" />
       <SongHead :title="headTitle" :subtitle="headSubtitle" :info="headInfo" :book="headBook" screen-title />
       <div v-if="song.scripture" class="song-refs">
         <div class="scripture-tag muted">📖 {{ scriptureText(song.scripture) }}</div>
