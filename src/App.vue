@@ -10,6 +10,7 @@ import SiteFooter from './components/SiteFooter.vue'
 import ShellBar from './components/ShellBar.vue'
 import ConsentBar from './components/ConsentBar.vue'
 import InstallSheet from './components/InstallSheet.vue'
+import QueueBar from './components/QueueBar.vue'
 
 initAuth()
 // Running print footer (site · page X of Y · date) injected on every print — one place
@@ -122,6 +123,8 @@ watch(() => route.path, () => nextTick(scheduleDockClear))
     </div>
   </main>
   <SiteFooter :class="{ 'footer-dock-clear': isStudio }" />
+  <!-- ▶ เพลงที่ชอบที่กำลังเล่น (lib/favQueue.js) — not on a song page, which has its own play bar -->
+  <QueueBar :hidden="isStudio" />
   <!-- ใบ v3/pleng#154 — "may we count?" bar; renders nothing until lib/analytics.js has a GA_ID -->
   <ConsentBar />
   <!-- ใบ v3/pleng#156 — the "how to install" sheet, opened by any ติดตั้งแอพ button -->

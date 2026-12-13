@@ -229,7 +229,7 @@ export function trackFeature(feature) {
 // keeping a list of starred songs. Counted each time (per song for a star), not as "% of opens".
 // They ride on the same feature_use event and `feature` field, so หน้าสถิติ reads them with no change
 // to the ga-stats middleman.
-export const ACTIONS = ['star', 'share_song', 'share_site', 'fav_send', 'fav_take']
+export const ACTIONS = ['star', 'share_song', 'share_site', 'fav_send', 'fav_take', 'fav_play']
 export function trackAction(action, songId = '') {
   if (!ACTIONS.includes(action)) return false
   const id = String(songId || songIdOfPage())

@@ -21,9 +21,11 @@ const row = (s, loggedIn = false) => mount(SongRow, { props: { song: s, loggedIn
 
 describe('one song row for every list', () => {
   it('the book, เพลงที่ชอบ and a sent list all use SongRow — no list keeps its own row', () => {
-    for (const list of ['inBook', 'incomingSongs', 'favList']) {
+    for (const list of ['inBook', 'incomingSongs']) {
       expect(LIST).toMatch(new RegExp(`<SongRow v-for="s in ${list}"`))
     }
+    // เพลงที่ชอบ: each row sits beside its ▶ tick box (lib/favQueue.js), still the one SongRow
+    expect(LIST).toMatch(/v-for="s in favList"[^>]*class="fq-row">[\s\S]*?<SongRow :song="s"/)
     expect(LIST).not.toMatch(/<router-link[^>]*class="song-row"/)
   })
 

@@ -1,0 +1,282 @@
+// ▶ เล่นเพลงที่ชอบต่อกันเป็นรายการ — และเล่นต่อได้ตอนปิดจอ (พี่เอม 13 ธ.ค. 2569, มือถือ Android:
+// "ถึงแม้ปิด app แล้วก็ยังเล่นเพลงได้ ... ติ๊กเลือกว่าเล่นเพลงไหนบ้าง แล้วก็เลือกวนเล่นได้").
+//
+// WHY A FILE, NOT THE LIVE PLAYER: the song page plays by scheduling notes on a live AudioContext.
+// A phone stops that the moment the screen goes off or another app comes in front. What a phone DOES
+// keep playing is an <audio> element — and it gives it the lock-screen / notification controls
+// (Media Session). So each song is rendered once into a sound file in the browser (the same
+// renderSongToBuffer the MP3 download uses — same notes, same instrument), handed to ONE <audio>
+// element, and the next song is rendered while this one plays. WAV, not MP3: no encoding step, so the
+// next song is ready sooner; it only lives in memory for this listening.
+//
+// Nothing leaves the device. Which favorites are ticked, the repeat mode and shuffle stay in localStorage.
+import { ref, computed } from 'vue'
+
+export const PICK_KEY = 'pleng.favQueue.skip' // the favorites NOT ticked (so a new ★ starts ticked)
+export const MODE_KEY = 'pleng.favQueue.mode'
+export const SHUFFLE_KEY = 'pleng.favQueue.shuffle'
+
+// ปุ่มวน — pressed in this order
+export const REPEAT_MODES = ['all', 'one', 'off']
+export const REPEAT_LABEL = { all: 'วนทั้งรายการ', one: 'วนเพลงเดียว', off: 'เล่นจบแล้วหยุด' }
+export function nextRepeatMode(m) {
+  const i = REPEAT_MODES.indexOf(m)
+  return REPEAT_MODES[(i + 1) % REPEAT_MODES.length]
+}
+
+// What plays after song i of n when it ends by itself. null = stop.
+export function nextAfterEnd(i, n, mode) {
+  if (n <= 0) return null
+  if (mode === 'one') return i
+  if (i + 1 < n) return i + 1
+  return mode === 'all' ? 0 : null
+}
+// ⏭ / ⏮ pressed by hand — always moves, wrapping round (even in 'off': pressing ⏭ on the last song
+// starts the first again rather than doing nothing).
+export const stepIndex = (i, n, d) => (n <= 0 ? 0 : (((i + d) % n) + n) % n)
+
+// Fisher–Yates; `rand` is injectable for tests
+export function shuffled(list, rand = Math.random) {
+  const a = [...list]
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1))
+    ;[a[i], a[j]] = [a[j], a[i]]
+  }
+  return a
+}
+
+// Float32 mono PCM → a 16-bit WAV file (what <audio> plays on every phone).
+export function pcmToWav(samples, sampleRate) {
+  const n = samples.length
+  const buf = new ArrayBuffer(44 + n * 2)
+  const v = new DataView(buf)
+  const str = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)) }
+  str(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); str(8, 'WAVE')
+  str(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true)
+  v.setUint32(24, sampleRate, true); v.setUint32(28, sampleRate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true)
+  str(36, 'data'); v.setUint32(40, n * 2, true)
+  for (let i = 0; i < n; i++) {
+    const s = Math.max(-1, Math.min(1, samples[i]))
+    v.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true)
+  }
+  return buf
+}
+
+function readJson(key, fallback) {
+  try { const v = JSON.parse(localStorage.getItem(key)); return v ?? fallback } catch { return fallback }
+}
+function writeJson(key, v) {
+  try { localStorage.setItem(key, JSON.stringify(v)) } catch { /* storage blocked — works for this visit */ }
+}
+
+// ---- ติ๊กเลือก ----
+export const skipped = ref(new Set((readJson(PICK_KEY, []) || []).map(String)))
+export function isPicked(id) { return !skipped.value.has(String(id)) }
+export function setPicked(id, on) {
+  const next = new Set(skipped.value)
+  if (on) next.delete(String(id)); else next.add(String(id))
+  skipped.value = next
+  writeJson(PICK_KEY, [...next])
+}
+export function setAllPicked(ids, on) {
+  const next = new Set(skipped.value)
+  for (const id of ids) { if (on) next.delete(String(id)); else next.add(String(id)) }
+  skipped.value = next
+  writeJson(PICK_KEY, [...next])
+}
+
+// ---- โหมดวน / สลับ ----
+export const repeatMode = ref(REPEAT_MODES.includes(readJson(MODE_KEY, 'all')) ? readJson(MODE_KEY, 'all') : 'all')
+export function cycleRepeat() {
+  repeatMode.value = nextRepeatMode(repeatMode.value)
+  writeJson(MODE_KEY, repeatMode.value)
+  if (audio) audio.loop = repeatMode.value === 'one'
+}
+export const shuffleOn = ref(readJson(SHUFFLE_KEY, false) === true)
+export function toggleShuffle() {
+  shuffleOn.value = !shuffleOn.value
+  writeJson(SHUFFLE_KEY, shuffleOn.value)
+}
+
+// ---- ตัวเล่น ----
+export const queue = ref([]) // song objects, in play order
+export const index = ref(0)
+export const status = ref('idle') // 'idle' | 'preparing' | 'playing' | 'paused'
+export const errorText = ref('')
+export const position = ref(0) // seconds
+export const duration = ref(0)
+export const current = computed(() => queue.value[index.value] || null)
+export const active = computed(() => status.value !== 'idle' && queue.value.length > 0)
+
+let audio = null
+let gen = 0 // bumps on every new start/stop, so a slow render for an old song never plays
+const cache = new Map() // song id → object URL (current + next only)
+let silentUrl = null
+let soundFor = () => ({}) // (song) → render options; set by the page (the listener's instrument etc.)
+
+export function setSoundOptions(fn) { soundFor = fn }
+
+function el() {
+  if (audio) return audio
+  audio = new Audio()
+  audio.preload = 'auto'
+  audio.addEventListener('ended', onEnded)
+  audio.addEventListener('timeupdate', () => {
+    position.value = audio.currentTime || 0
+    duration.value = Number.isFinite(audio.duration) ? audio.duration : 0
+    updatePosition()
+  })
+  audio.addEventListener('play', () => { if (status.value !== 'preparing') status.value = 'playing'; setPlaybackState('playing') })
+  // a song reaching its end fires 'pause' just before 'ended' — that is not the listener pausing
+  audio.addEventListener('pause', () => { if (audio.ended) return; if (status.value === 'playing') status.value = 'paused'; setPlaybackState('paused') })
+  return audio
+}
+
+async function renderUrl(song) {
+  const key = String(song.id)
+  if (cache.has(key)) return cache.get(key)
+  const p = (async () => {
+    const { renderSongToBuffer } = await import('./audioExport.js')
+    const buf = await renderSongToBuffer(song.content, { sampleRate: 44100, songId: song.id, ...soundFor(song) })
+    const blob = new Blob([pcmToWav(buf.getChannelData(0), buf.sampleRate)], { type: 'audio/wav' })
+    return URL.createObjectURL(blob)
+  })()
+  cache.set(key, p)
+  try { return await p } catch (e) { cache.delete(key); throw e }
+}
+
+// keep only the current song's file and the next one — a song is a few MB
+function trimCache() {
+  const keep = new Set([current.value, queue.value[peekNext()]].filter(Boolean).map((s) => String(s.id)))
+  for (const [k, p] of cache) {
+    if (!keep.has(k)) { cache.delete(k); Promise.resolve(p).then((u) => URL.revokeObjectURL(u)).catch(() => {}) }
+  }
+}
+function peekNext() {
+  const n = nextAfterEnd(index.value, queue.value.length, repeatMode.value === 'one' ? 'all' : repeatMode.value)
+  return n == null ? -1 : n
+}
+
+async function playAt(i) {
+  const my = ++gen
+  index.value = i
+  const song = queue.value[i]
+  if (!song) return stop()
+  status.value = 'preparing'
+  errorText.value = ''
+  position.value = 0
+  duration.value = 0
+  setMetadata(song)
+  const a = el()
+  a.pause()
+  let url
+  try { url = await renderUrl(song) } catch {
+    if (my !== gen) return
+    errorText.value = `เตรียมเพลง ${song.title_th || ''} ไม่สำเร็จ — ข้ามไปเพลงถัดไป`
+    const n = nextAfterEnd(i, queue.value.length, repeatMode.value === 'one' ? 'all' : repeatMode.value)
+    return n == null || n === i ? stop() : playAt(n)
+  }
+  if (my !== gen) return
+  a.src = url
+  a.loop = repeatMode.value === 'one'
+  try { await a.play(); status.value = 'playing' } catch { status.value = 'paused' }
+  trimCache()
+  // get the next song ready while this one plays
+  const nx = queue.value[peekNext()]
+  if (nx && nx !== song) renderUrl(nx).catch(() => {})
+}
+
+function onEnded() {
+  if (status.value !== 'playing') return // the silent unlock clip, or a song still being prepared
+  const n = nextAfterEnd(index.value, queue.value.length, repeatMode.value)
+  if (n == null) { status.value = 'paused'; position.value = 0; setPlaybackState('paused'); return }
+  playAt(n)
+}
+
+// Start a list. Called from the button press itself, so the phone allows the sound.
+export function startQueue(songs) {
+  if (!songs?.length) return
+  window.dispatchEvent(new CustomEvent('pleng:queue-start')) // the song page stops its own playing
+  const a = el()
+  // unlock <audio> inside the tap: play a silent instant now, the real file follows after rendering
+  if (!silentUrl) silentUrl = URL.createObjectURL(new Blob([pcmToWav(new Float32Array(2205), 22050)], { type: 'audio/wav' }))
+  a.loop = false
+  a.src = silentUrl
+  a.play().catch(() => {})
+  for (const p of cache.values()) Promise.resolve(p).then((u) => URL.revokeObjectURL(u)).catch(() => {})
+  cache.clear()
+  queue.value = shuffleOn.value ? shuffled(songs) : [...songs]
+  installMediaSession()
+  playAt(0)
+}
+export function togglePause() {
+  if (!audio || !active.value) return
+  if (status.value === 'preparing') return
+  if (audio.paused) {
+    window.dispatchEvent(new CustomEvent('pleng:queue-start'))
+    if (audio.ended || (status.value === 'paused' && position.value === 0 && audio.currentTime === 0)) audio.currentTime = 0
+    audio.play().catch(() => {})
+  } else audio.pause()
+}
+export function seekTo(sec) {
+  if (audio && Number.isFinite(sec)) audio.currentTime = Math.max(0, sec)
+}
+export function pauseQueue() {
+  if (audio && !audio.paused) audio.pause()
+}
+export const next = () => active.value && playAt(stepIndex(index.value, queue.value.length, 1))
+export const prev = () => {
+  if (!active.value) return
+  // like every music player: ⏮ past the first 3 seconds goes back to the start of this song
+  if (audio && audio.currentTime > 3) { audio.currentTime = 0; return }
+  playAt(stepIndex(index.value, queue.value.length, -1))
+}
+export function stop() {
+  gen++
+  if (audio) { audio.pause(); audio.removeAttribute('src'); audio.load() }
+  for (const p of cache.values()) Promise.resolve(p).then((u) => URL.revokeObjectURL(u)).catch(() => {})
+  cache.clear()
+  queue.value = []
+  index.value = 0
+  status.value = 'idle'
+  position.value = 0
+  duration.value = 0
+  setPlaybackState('none')
+  if (typeof navigator !== 'undefined' && navigator.mediaSession) navigator.mediaSession.metadata = null
+}
+
+// ---- หน้าจอล็อก / แถบแจ้งเตือน (Media Session) ----
+function ms() { return typeof navigator !== 'undefined' ? navigator.mediaSession : null }
+let msInstalled = false
+function installMediaSession() {
+  const s = ms()
+  if (!s || msInstalled) return
+  msInstalled = true
+  const on = (a, f) => { try { s.setActionHandler(a, f) } catch { /* action not supported here */ } }
+  on('play', () => togglePause())
+  on('pause', () => togglePause())
+  on('previoustrack', () => prev())
+  on('nexttrack', () => next())
+  on('stop', () => stop())
+  on('seekto', (d) => seekTo(d.seekTime))
+}
+function setMetadata(song) {
+  const s = ms()
+  if (!s || typeof window.MediaMetadata !== 'function') return
+  const base = import.meta.env?.BASE_URL || '/'
+  s.metadata = new window.MediaMetadata({
+    title: [song.number, song.title_th].filter((x) => x != null && x !== '').join(' '),
+    artist: 'เพลง.พระคำ.ชีวิต',
+    album: 'เพลงที่ชอบ',
+    artwork: [
+      { src: base + 'android-chrome-192x192.png', sizes: '192x192', type: 'image/png' },
+      { src: base + 'android-chrome-512x512.png', sizes: '512x512', type: 'image/png' },
+    ],
+  })
+}
+function setPlaybackState(v) { const s = ms(); if (s) try { s.playbackState = v } catch { /* old browser */ } }
+function updatePosition() {
+  const s = ms()
+  if (!s?.setPositionState || !audio || !(duration.value > 0)) return
+  try { s.setPositionState({ duration: duration.value, position: Math.min(position.value, duration.value), playbackRate: 1 }) } catch { /* ignore */ }
+}

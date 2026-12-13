@@ -28,6 +28,8 @@ import { session, canApprove, pageShare } from '../store.js'
 import { readCatalog, saveCatalog, offlineSince, savedDateLabel } from '../lib/offlineSongs.js'
 import { favorites, favoriteSongs, storageOk, addFavorites } from '../lib/favorites.js'
 import { favListLink, parseFavParam } from '../lib/favLink.js'
+import { isPicked, setPicked, setAllPicked, skipped, repeatMode, REPEAT_LABEL, cycleRepeat, shuffleOn, toggleShuffle, startQueue, setSoundOptions } from '../lib/favQueue.js'
+import { queueSoundFor } from '../lib/favQueueSound.js'
 import { siteRoot } from '../lib/share.js'
 import InstallCard from '../components/InstallCard.vue'
 import { SITE_NAME } from '../lib/songName.js'
@@ -63,6 +65,15 @@ const level = ref(route.query?.fav != null ? 'import' : route.query?.v === 'fav'
 // Kept in the URL (`#/?v=fav`) so ← from a song comes back HERE, not to the shelf.
 const favList = computed(() => favoriteSongs(shownSongs.value, favorites.value))
 const favCount = computed(() => favList.value.length)
+// ▶ เล่นเพลงที่ชอบ — the ticked favorites, in the list's own order (lib/favQueue.js)
+const pickedSongs = computed(() => { void skipped.value; return favList.value.filter((s) => isPicked(s.id)) })
+function pickAll(on) { setAllPicked(favList.value.map((s) => s.id), on) }
+function playPicked() {
+  if (!pickedSongs.value.length) return
+  trackAction('fav_play') // หน้าสถิติ
+  setSoundOptions(queueSoundFor)
+  startQueue(pickedSongs.value)
+}
 // the address can change under a mounted page (← / → in the browser, or a link opened in this tab) — follow it
 // A เล่ม is in the URL too (`#/?book=<code>`), so แชร์ inside a เล่ม sends THAT เล่ม and ← from a song
 // comes back into it (พี่เอม 5 พ.ย. 2569 — อยู่หน้าไหนส่งหน้านั้น).
@@ -879,8 +890,38 @@ onMounted(async () => {
       <p v-if="!storageOk" class="muted db-note" data-test="fav-nostore">
         เครื่องนี้จำเพลงที่ชอบไว้ไม่ได้ — ดาวที่กดจะหายเมื่อปิดเว็บ
       </p>
+      <!-- ▶ เล่นเพลงที่ชอบต่อกัน (พี่เอม 13 ธ.ค. 2569) — ติ๊กเลือกเพลง · วน 3 แบบ · สลับ · เล่นต่อตอนปิดจอ
+           (lib/favQueue.js). ช่องติ๊กเป็นพี่น้องของแถว ⛔ ไม่อยู่ในลิงก์ — กดติ๊กไม่เปิดเพลง -->
+      <div v-if="favCount" class="fq-picks">
+        <button type="button" class="facet-chip" data-test="fq-all" @click="pickAll(true)">เลือกทั้งหมด</button>
+        <button type="button" class="facet-chip" data-test="fq-none" @click="pickAll(false)">ไม่เลือก</button>
+      </div>
       <div class="song-list">
-        <SongRow v-for="s in favList" :key="s.id" :song="s" :logged-in="loggedIn" from="fav" />
+        <div v-for="s in favList" :key="s.id" class="fq-row">
+          <label class="fq-tick" :title="`เล่นเพลง ${s.title_th}`">
+            <input
+              type="checkbox"
+              :checked="isPicked(s.id)"
+              :aria-label="`เล่นเพลง ${s.title_th} ในรายการ`"
+              data-test="fq-tick"
+              @change="setPicked(s.id, $event.target.checked)"
+            >
+          </label>
+          <SongRow :song="s" :logged-in="loggedIn" from="fav" />
+        </div>
+      </div>
+      <div v-if="favCount" class="fq-bar" data-test="fq-bar">
+        <div class="fq-modes">
+          <button type="button" class="fq-mode" :class="{ on: repeatMode !== 'off' }" data-test="fq-repeat" @click="cycleRepeat">
+            {{ repeatMode === 'one' ? '🔂' : '🔁' }} {{ REPEAT_LABEL[repeatMode] }}
+          </button>
+          <button type="button" class="fq-mode" :class="{ on: shuffleOn }" :aria-pressed="shuffleOn" data-test="fq-shuffle" @click="toggleShuffle">
+            🔀 สลับลำดับ
+          </button>
+        </div>
+        <button type="button" class="fq-play" :disabled="!pickedSongs.length" data-test="fq-play" @click="playPicked">
+          {{ pickedSongs.length ? `▶ เล่นที่เลือก ${pickedSongs.length} เพลง` : 'ติ๊กเพลงที่อยากเล่นก่อน' }}
+        </button>
       </div>
       <p v-if="favCount === 0" class="muted empty" data-test="fav-empty">
         ยังไม่มีเพลงที่ชอบ กดดาว ☆ ที่เพลงเพื่อเก็บไว้ที่นี่
@@ -1235,6 +1276,30 @@ onMounted(async () => {
    fixed-width centred column (P'Aim). Was fit-content, which shrank the list to its longest
    title and left it out of line with the search box. */
 .song-list { display: flex; flex-direction: column; gap: var(--sp-2); width: 100%; }
+/* ▶ เล่นเพลงที่ชอบ — ช่องติ๊กหน้าแถว (44×44) + แถบปุ่มเล่นที่ติดล่างจอ */
+.fq-picks { display: flex; gap: var(--sp-2); margin-bottom: var(--sp-2); }
+.fq-row { display: flex; align-items: stretch; gap: 0; }
+.fq-row > :last-child { flex: 1 1 auto; min-width: 0; }
+/* 32px wide (taller than 44) — a phone row is already tight for the title (WCAG 2.5.8 asks 24px) */
+.fq-tick { display: flex; align-items: center; justify-content: flex-start; width: 32px; flex: 0 0 32px; min-height: var(--touch-min); cursor: pointer; }
+.fq-tick input { width: 22px; height: 22px; accent-color: var(--brand); cursor: pointer; }
+.fq-bar {
+  position: sticky; bottom: calc(var(--fq-mini-h, 0px) + 8px); z-index: 5;
+  margin-top: var(--sp-3); padding: var(--sp-2); background: var(--bg);
+  border: 1px solid var(--line); border-radius: 12px;
+  display: flex; flex-direction: column; gap: var(--sp-2);
+}
+.fq-modes { display: flex; gap: var(--sp-2); }
+.fq-mode {
+  flex: 1; min-height: var(--touch-min); font: inherit; font-size: var(--fs-md);
+  border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink); cursor: pointer;
+}
+.fq-mode.on { background: var(--cream); border-color: var(--brand); color: var(--brand); }
+.fq-play {
+  min-height: 48px; font: inherit; font-size: var(--fs-base); border: none; border-radius: 10px;
+  background: var(--brand); color: #fff; cursor: pointer;
+}
+.fq-play:disabled { background: var(--line); color: var(--ink); cursor: default; }
 /* ★ หน้าชื่อเพลง ในกรอบการ์ด (พี่เอม 5 พ.ย. 2569 — ดาวนอกการ์ดทำให้การ์ดแหว่ง).
    ดาวยังเป็น "พี่น้อง" ของลิงก์ ⛔ ไม่ซ้อนในลิงก์ — แค่วางทับขอบซ้ายของการ์ด แล้วดันเนื้อในการ์ดหลบ
    ⇒ การ์ดกว้างเต็มแถว · กดดาวไม่เปิดเพลง · ปุ่มยัง 44×44 */
