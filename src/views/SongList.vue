@@ -30,7 +30,7 @@ import { session, canApprove, pageShare } from '../store.js'
 import { readCatalog, saveCatalog, offlineSince, savedDateLabel } from '../lib/offlineSongs.js'
 import { favorites, favoriteSongs, storageOk, addFavorites, favOrder, moveFavorite, toggleFavorite } from '../lib/favorites.js'
 import { favListLink, parseFavParam } from '../lib/favLink.js'
-import { isPicked, setPicked, setAllPicked, skipped, bookSongPicks, bookPicks, startQueue, setSoundOptions, setLauncher, current as qCurrent, status as qStatus, prepPct, prep, keyFor } from '../lib/favQueue.js'
+import { isPicked, setPicked, setAllPicked, skipped, bookSongPicks, bookPicks, startQueue, updateQueue, queueSource, setSoundOptions, setLauncher, current as qCurrent, status as qStatus, prepPct, prep, keyFor } from '../lib/favQueue.js'
 import { stored } from '../lib/favAudioStore.js'
 import { queueSoundFor } from '../lib/favQueueSound.js'
 import Icon from '../components/Icon.vue'
@@ -119,7 +119,7 @@ function playPicked() {
   if (!pickedSongs.value.length) return
   trackAction('fav_play') // หน้าสถิติ
   setSoundOptions(queueSoundFor)
-  startQueue(pickedSongs.value)
+  startQueue(pickedSongs.value, '', 'fav')
 }
 // the address can change under a mounted page (← / → in the browser, or a link opened in this tab) — follow it
 // A เล่ม is in the URL too (`#/?book=<code>`), so แชร์ inside a เล่ม sends THAT เล่ม and ← from a song
@@ -587,23 +587,28 @@ const shelfSongs = computed(() => {
     return songsInBook(shownSongs.value, b.code, st.by, st.dir).filter((s) => bookSongPicks.isPicked(s.id))
   })
 })
-function playList(songs, album, what) {
+function playList(songs, album, what, source) {
   if (!songs.length) return
   trackAction(what) // หน้าสถิติ
   setSoundOptions(queueSoundFor)
-  startQueue(songs, album)
+  startQueue(songs, album, source)
 }
 const launcherNow = computed(() => {
-  if (favOnScreen.value && favCount.value) return { picked: pickedSongs.value.length, total: favCount.value, play: playPicked }
+  if (favOnScreen.value && favCount.value) return { picked: pickedSongs.value.length, total: favCount.value, play: playPicked, source: 'fav', list: pickedSongs.value }
   if (bookOnScreen.value && inBook.value.length) {
-    return { picked: pickedInBook.value.length, total: inBook.value.length, play: () => playList(pickedInBook.value, activeBookMeta.value?.name || '', 'book_play') }
+    return { picked: pickedInBook.value.length, total: inBook.value.length, play: () => playList(pickedInBook.value, activeBookMeta.value?.name || '', 'book_play', 'book:' + activeBook.value), source: 'book:' + activeBook.value, list: pickedInBook.value }
   }
   if (shelfOnScreen.value && shelf.value.length) {
-    return { picked: shelfSongs.value.length, total: shelfSongs.value.length, play: () => playList(shelfSongs.value, shelfBooks.value.map((b) => b.name).join(' · '), 'shelf_play') }
+    return { picked: shelfSongs.value.length, total: shelfSongs.value.length, play: () => playList(shelfSongs.value, shelfBooks.value.map((b) => b.name).join(' · '), 'shelf_play', 'shelf'), source: 'shelf', list: shelfSongs.value }
   }
   return null
 })
 watch(launcherNow, (v) => setLauncher(v), { immediate: true })
+// ติ๊กเปลี่ยนบนหน้าที่กำลังเล่นรายการนั้นอยู่ ⇒ รายการที่เล่นเปลี่ยนตาม (lib/favQueue.js updateQueue)
+watch(() => { const v = launcherNow.value; return v && v.source === queueSource.value ? v.list.map((s) => s.id).join(',') : null }, (ids, old) => {
+  if (ids == null || old == null || ids === old) return
+  updateQueue(launcherNow.value.list)
+})
 onUnmounted(() => setLauncher(null))
 onUnmounted(() => { pageShare.value = null })
 // a เล่ม link whose เล่ม is not on this site (renamed, emptied, or not open to this reader) → the shelf,

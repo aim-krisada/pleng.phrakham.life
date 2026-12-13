@@ -401,6 +401,15 @@ let history = []
 async function playAt(i, back = false) {
   const my = ++gen
   inGap = false
+  // the song that was taken out of the ticks has finished — it leaves the list now
+  if (dropAfter && String(queue.value[index.value]?.id) === dropAfter && String(queue.value[i]?.id) !== dropAfter) {
+    const gone = index.value
+    queue.value = queue.value.filter((_, k) => k !== gone)
+    if (i > gone) i--
+    index.value = Math.min(gone, queue.value.length - 1)
+    dropAfter = ''
+    if (!queue.value.length) return stop()
+  }
   const was = queue.value[index.value]
   if (!back && status.value !== 'idle' && was && String(was.id) !== String(queue.value[i]?.id)) {
     history.push(String(was.id))
@@ -460,8 +469,11 @@ function onEnded() {
 
 // Start a list. Called from the button press itself, so the phone allows the sound.
 let album = ''
-export function startQueue(songs, albumName = '') {
+// which list is playing: 'fav' · 'book:<code>' · 'shelf' — so ticks on that same screen can change it
+export const queueSource = ref('')
+export function startQueue(songs, albumName = '', source = '') {
   album = albumName
+  queueSource.value = source
   if (!songs?.length) return
   window.dispatchEvent(new CustomEvent('pleng:queue-start')) // the song page stops its own playing
   const a = el()
@@ -474,10 +486,42 @@ export function startQueue(songs, albumName = '') {
   cache.clear()
   original = [...songs]
   history = []
+  dropAfter = ''
   queue.value = shuffleOn.value ? shuffled(songs) : [...songs]
   installMediaSession()
   playAt(0, true) // รายการใหม่ ⇒ ไม่มีเพลงก่อนหน้า
 }
+// พี่เปา · พี่เอม 13 ธ.ค. 2569: "เลือกเอาเล่มใหญ่ออกแล้ว ยังกดเล่นเพลงเล่มใหญ่ได้อยู่"
+// ⇒ ติ๊กเปลี่ยนระหว่างเล่น รายการที่กำลังเล่นเปลี่ยนตาม · เพลงที่เล่นอยู่เล่นต่อจนจบ (ไม่ตัดกลางเพลง)
+// แล้วไปเพลงถัดไปที่ยังติ๊กอยู่ · เปิดสลับเพลงอยู่ ลำดับสลับเดิมของเพลงที่ยังอยู่ไม่เปลี่ยน
+export function updateQueue(songs) {
+  if (!queue.value.length) return
+  const id = (s) => String(s?.id)
+  const cur = queue.value[index.value]
+  const want = new Set(songs.map(id))
+  original = [...songs]
+  if (shuffleOn.value) {
+    const kept = queue.value.filter((s, i) => i > index.value && want.has(id(s)))
+    const had = new Set([id(cur), ...queue.value.map(id)])
+    const added = songs.filter((s) => !had.has(id(s)))
+    const before = queue.value.filter((s, i) => i < index.value && want.has(id(s)))
+    queue.value = [...before, cur, ...kept, ...shuffled(added)]
+    index.value = before.length
+  } else if (want.has(id(cur))) {
+    queue.value = [...songs]
+    index.value = songs.findIndex((s) => id(s) === id(cur))
+  } else {
+    // this song was taken out: it plays to its end, then the next ticked one after it in the old order
+    const after = queue.value.slice(index.value + 1).find((s) => want.has(id(s)))
+    const at = after ? songs.findIndex((s) => id(s) === id(after)) : songs.length
+    queue.value = [...songs.slice(0, at), cur, ...songs.slice(at)]
+    index.value = at
+    dropAfter = id(cur) // taken out — not played again on the next round
+  }
+  trimCacheSoon()
+}
+let dropAfter = ''
+
 export function togglePause() {
   if (!audio || !active.value) return
   if (status.value === 'preparing') return
