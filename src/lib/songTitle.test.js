@@ -52,3 +52,14 @@ describe('titles the site translated itself', () => {
     expect(shownTitle(song, ours)).toBe('ในพระเจ้าเข้มแข็ง')
   })
 })
+
+describe('"Thai only" on a song card (N + G · พี่เอม 13 ธ.ค. 2569)', () => {
+  afterEach(() => setUiLang('th'))
+  it('shows only on an English / Chinese screen, only for a song without lyrics in that language', async () => {
+    const { lacksUiLang } = await import('./songLangNames.js')
+    const th = { content: { lines: [[{ type: 'segment', note: '1', lyric: 'ก' }]] } }
+    expect(lacksUiLang(th)).toBe(false)
+    setUiLang('en')
+    expect(lacksUiLang(th)).toBe(true)
+  })
+})

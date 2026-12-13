@@ -1,4 +1,5 @@
 <script setup>
+import { lacksUiLang } from '../lib/songLangNames.js'
 import { shownTitle } from '../lib/songTitle.js'
 // ONE song row — พี่เอม 18 พ.ย. 2569: "ถ้าทำที่เดียวกันมันก็จะต้องเปลี่ยนที่เดียวและทุกที่ได้หมด".
 // Every list of songs on the home page uses this: the songs in a เล่ม, เพลงที่ชอบ, and a list someone
@@ -63,6 +64,8 @@ function openEdit() {
                เมื่อไม่ได้อยู่ในหน้าเล่มนั้น + เล่มอื่นที่อ้างถึง) · ป้ายภาษาและคีย์เอาออก (ภาษา/คีย์ยังดูได้ในหน้าเพลง) -->
           <span v-if="from !== 'book'" class="book">{{ songBookName(song) }}</span>
           <span v-for="r in songRefLabels(song)" :key="r" class="book">{{ r }}</span>
+          <!-- หน้าจอ English / 中文 แต่เพลงนี้มีแค่เนื้อไทย (N + G · พี่เอม 13 ธ.ค. 2569) -->
+          <span v-if="lacksUiLang(song)" class="only-th" data-test="row-only-th">{{ t('มีแต่เนื้อไทย') }}</span>
           <!-- last: the book comes first, as on every other row -->
           <span v-if="kept" class="kept" data-test="row-kept"><Icon name="circle-arrow-down" :size="14" />{{ t('ฟังได้ไม่มีเน็ต') }}</span>
         </span>
@@ -84,6 +87,7 @@ function openEdit() {
 </template>
 
 <style>
+.song-row .only-th { color: var(--muted); font-size: var(--fs-xs); align-self: center; }
 /* NOT scoped on purpose: the รอตรวจ draft rows on the home page (SongList .draft-pick) reuse
    .song-row so they look the same — one look for every row of songs, defined here only. */
 /* ★ sits on the left edge of the row, inside its frame (พี่เอม 5 พ.ย. 2569) — still a sibling of the link */

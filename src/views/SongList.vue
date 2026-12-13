@@ -39,7 +39,7 @@ import InstallCard from '../components/InstallCard.vue'
 import { SITE_NAME } from '../lib/songName.js'
 import FavStar from '../components/FavStar.vue'
 import SongRow from '../components/SongRow.vue'
-import { songLangNames } from '../lib/songLangNames.js'
+import { songLangNames, lacksUiLang } from '../lib/songLangNames.js'
 import { t, uiLang } from '../lib/i18n.js'
 import { currentBook, noteBook } from '../lib/currentBook.js'
 import { trackSearch, trackSearchSelect, noteOpenFrom, trackAction } from '../lib/analytics.js'
@@ -840,6 +840,7 @@ onMounted(async () => {
               <span v-else-if="showUnverifiedBadge(s, loggedIn)" class="badge pending" :title="W.unfinished">{{ W.unfinished }}</span>
               <!-- พี่เอม 15 พ.ย. 2569 — which เล่ม, when the list runs across every book (inside a เล่ม it is the one open) -->
               <span v-if="!activeBook" class="key-chip book-chip">{{ songBookName(s) }}</span>
+              <span v-if="lacksUiLang(s)" class="only-th muted" data-test="card-only-th">{{ t('มีแต่เนื้อไทย') }}</span>
               <!-- พี่เอม 17 พ.ย. 2569 — which languages the song has; only when it has more than one
                    (a Thai-only song shows nothing, like the language buttons on the song page · ใบ 158 AC 2) -->
               <span v-if="langNames(s)" class="key-chip lang-chip" :aria-label="t('ภาษา {langs}', { langs: langNames(s) })">{{ langNames(s) }}</span>
@@ -1532,6 +1533,7 @@ onMounted(async () => {
 .theme-tag { margin-top: var(--sp-1); font-size: var(--fs-xs); display: inline-block; }
 .src-tag,
 .scripture-tag { margin-top: var(--sp-1); font-size: var(--fs-xs); }
+.only-th { font-size: var(--fs-xs); align-self: center; }
 /* 717 — the other lyric set's name; wraps rather than widening the card on a phone */
 .lset-tag { margin-top: var(--sp-1); font-size: var(--fs-xs); overflow-wrap: anywhere; }
 /* 717 — "พบใน เนื้อร้องที่ N": which set of words carried the phrase that was typed. Shown only
