@@ -175,6 +175,7 @@ describe('⏮ ย้อนไปเพลงที่เล่นก่อนห
     const heard = Q.current.value.id
     Q.toggleShuffle()
     Q.next(); await settle()
+    expect(Q.queue.value.map((x) => x.id).sort()).toEqual(['a', 'b', 'c', 'd']) // no song twice
     Q.prev(); await settle()
     expect(Q.current.value.id).toBe(heard)
     Q.toggleShuffle()

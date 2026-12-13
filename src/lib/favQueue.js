@@ -129,12 +129,13 @@ export function toggleShuffle() {
   if (!queue.value.length || !original.length) return
   const cur = queue.value[index.value]
   if (shuffleOn.value) {
-    const rest = original.filter((s) => s !== cur)
+    // เทียบด้วยเลขเพลง: ของในรายการที่กำลังเล่นถูกห่อไว้ ไม่ใช่ชิ้นเดียวกับ original (เดิมเพลงนี้จึงซ้ำ 2 ครั้ง)
+    const rest = original.filter((s) => String(s.id) !== String(cur?.id))
     queue.value = [cur, ...shuffled(rest)]
     index.value = 0
   } else {
     queue.value = [...original]
-    index.value = Math.max(0, original.indexOf(cur))
+    index.value = Math.max(0, original.findIndex((s) => String(s.id) === String(cur?.id)))
   }
   trimCacheSoon()
 }
@@ -376,8 +377,8 @@ async function playAt(i, back = false) {
   const my = ++gen
   inGap = false
   const was = queue.value[index.value]
-  if (!back && status.value !== 'idle' && was && was !== queue.value[i]) {
-    history.push(was)
+  if (!back && status.value !== 'idle' && was && String(was.id) !== String(queue.value[i]?.id)) {
+    history.push(String(was.id))
     if (history.length > 500) history.shift()
   }
   index.value = i
@@ -462,7 +463,8 @@ export const next = () => active.value && playAt(stepIndex(index.value, queue.va
 export const prev = () => {
   if (!active.value) return
   while (history.length) {
-    const i = queue.value.indexOf(history.pop())
+    const id = history.pop()
+    const i = queue.value.findIndex((s) => String(s.id) === id)
     if (i >= 0) return playAt(i, true)
   }
   if (audio) { audio.currentTime = 0; if (audio.paused && status.value !== 'preparing') audio.play().catch(() => {}) }
