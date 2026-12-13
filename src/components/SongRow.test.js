@@ -29,18 +29,21 @@ describe('one song row for every list', () => {
     expect(LIST).not.toMatch(/<router-link[^>]*class="song-row"/)
   })
 
-  it('a row shows number, title, languages and key; ✏️ only when logged in', () => {
+  // พี่เอม 13 ธ.ค. 2569: "เหลือแค่เล่มพอ ... ที่เหลือไม่ต้องแสดง" — no language / key tags on a row
+  it('a row shows number, title and only its books under the title; ✏️ only when logged in', () => {
     const w = row(song({ en: ['Sun', 'shine'] }))
     expect(w.find('.no').text()).toBe('7')
     expect(w.find('.ttl').text()).toBe('ดวงตะวัน')
-    expect(w.find('.lang').attributes('aria-label')).toBe('ภาษา ไทย · English')
-    expect(w.find('.key').text()).toBe('คีย์ D')
+    expect(w.find('.lang').exists()).toBe(false)
+    expect(w.find('.key').exists()).toBe(false)
     expect(w.find('.row-edit').exists()).toBe(false)
     expect(row(song(), true).find('.row-edit').exists()).toBe(true)
   })
 
-  it('a Thai-only song has no language label', () => {
-    expect(row(song()).find('.lang').exists()).toBe(false)
+  it('outside its own book the row names the book; inside the book it does not repeat it', () => {
+    const inFav = mount(SongRow, { props: { song: song(), from: 'fav' }, global: { stubs: { RouterLink, 'router-link': RouterLink } } })
+    expect(inFav.findAll('.book').length).toBeGreaterThan(0)
+    expect(row(song()).findAll('.book')).toHaveLength(0)
   })
 
   // พี่เปา 20 พ.ย. 2569: ป้าย ✓ ตรวจแล้ว ในแถวเพลงกลายเป็นตัวดำ — สีเขียวอยู่ในหน้าแรกแบบ scoped
