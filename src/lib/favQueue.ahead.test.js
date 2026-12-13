@@ -151,3 +151,32 @@ describe('เว้น 2 วินาทีก่อนเพลงถัดไ�
     expect(Q.index.value).toBe(1)
   })
 })
+
+describe('⏮ ย้อนไปเพลงที่เล่นก่อนหน้า (พี่เปา 13 ธ.ค. 2569)', () => {
+  it('goes back through the songs actually played, again and again', async () => {
+    Q.setAheadMode('off')
+    Q.startQueue(songs)
+    await settle()
+    Q.next(); await settle()
+    Q.next(); await settle()
+    expect(Q.current.value.id).toBe('c')
+    Q.prev(); await settle()
+    expect(Q.current.value.id).toBe('b')
+    Q.prev(); await settle()
+    expect(Q.current.value.id).toBe('a')
+    Q.prev(); await settle() // nothing before the first song: it starts again, stays on a
+    expect(Q.current.value.id).toBe('a')
+  })
+  it('after shuffle is switched on, ⏮ still returns to the song heard before', async () => {
+    Q.setAheadMode('off')
+    Q.startQueue(songs)
+    await settle()
+    Q.next(); await settle()
+    const heard = Q.current.value.id
+    Q.toggleShuffle()
+    Q.next(); await settle()
+    Q.prev(); await settle()
+    expect(Q.current.value.id).toBe(heard)
+    Q.toggleShuffle()
+  })
+})
