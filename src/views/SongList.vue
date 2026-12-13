@@ -30,7 +30,7 @@ import { session, canApprove, pageShare } from '../store.js'
 import { readCatalog, saveCatalog, offlineSince, savedDateLabel } from '../lib/offlineSongs.js'
 import { favorites, favoriteSongs, storageOk, addFavorites, favOrder, moveFavorite, toggleFavorite } from '../lib/favorites.js'
 import { favListLink, parseFavParam } from '../lib/favLink.js'
-import { isPicked, setPicked, setAllPicked, skipped, startQueue, setSoundOptions, setLauncher, current as qCurrent, status as qStatus, prepPct, prep, keyFor } from '../lib/favQueue.js'
+import { isPicked, setPicked, setAllPicked, skipped, bookSongPicks, bookPicks, startQueue, setSoundOptions, setLauncher, current as qCurrent, status as qStatus, prepPct, prep, keyFor } from '../lib/favQueue.js'
 import { stored } from '../lib/favAudioStore.js'
 import { queueSoundFor } from '../lib/favQueueSound.js'
 import Icon from '../components/Icon.vue'
@@ -112,7 +112,8 @@ function noteOf(s) {
 // (a computed: the fingerprints are worked out again only when the kept list or the sound choice changes)
 const keptIds = computed(() => {
   const have = stored.value
-  return new Set(favList.value.filter((s) => s?.content && have[keyFor(s)]).map((s) => String(s.id)))
+  const list = level.value === 'songs' ? inBook.value : favList.value
+  return new Set(list.filter((s) => s?.content && have[keyFor(s)]).map((s) => String(s.id)))
 })
 function playPicked() {
   if (!pickedSongs.value.length) return
@@ -572,9 +573,37 @@ watch(favCount, (n) => { if (!n) ordering.value = false }) // the last song take
 // the bottom play bar's ▶ starts the ticked songs (components/QueueBar.vue) — only while this list is on screen
 // (same test as the template's view chain: the fav <section> shows only when no search / drafts list is up)
 const favOnScreen = computed(() => level.value === 'fav' && !showDrafts.value && !showList.value)
-watch(() => (favOnScreen.value && favCount.value ? pickedSongs.value.length : -1), (n) => {
-  setLauncher(n < 0 ? null : { picked: n, total: favCount.value, play: playPicked })
-}, { immediate: true })
+// พี่เปา · พี่เอม 13 ธ.ค. 2569 — แถบเดียวกันทุกหน้า: ในเล่มเล่นเพลงที่ติ๊กของเล่มนั้น · หน้าแรกเล่นทุกเพลงของเล่มที่ติ๊ก
+const bookOnScreen = computed(() => level.value === 'songs' && !!activeBook.value && !showDrafts.value && !showList.value)
+const shelfOnScreen = computed(() => level.value === 'books' && !showDrafts.value && !showList.value)
+const pickedInBook = computed(() => { void bookSongPicks.off.value; return inBook.value.filter((s) => bookSongPicks.isPicked(s.id)) })
+function pickAllInBook(on) { bookSongPicks.setAllPicked(inBook.value.map((s) => s.id), on) }
+// เล่มที่ติ๊กบนหน้าแรก เรียงตามชั้น · เพลงในแต่ละเล่มเรียงแบบที่เล่มนั้นเรียงไว้ และข้ามเพลงที่เอาติ๊กออกในเล่ม
+const shelfBooks = computed(() => { void bookPicks.off.value; return shelf.value.filter((b) => b.count && bookPicks.isPicked(b.code)) })
+const shelfSongs = computed(() => {
+  void bookSongPicks.off.value
+  return shelfBooks.value.flatMap((b) => {
+    const st = bookSortState(b.code)
+    return songsInBook(shownSongs.value, b.code, st.by, st.dir).filter((s) => bookSongPicks.isPicked(s.id))
+  })
+})
+function playList(songs, album, what) {
+  if (!songs.length) return
+  trackAction(what) // หน้าสถิติ
+  setSoundOptions(queueSoundFor)
+  startQueue(songs, album)
+}
+const launcherNow = computed(() => {
+  if (favOnScreen.value && favCount.value) return { picked: pickedSongs.value.length, total: favCount.value, play: playPicked }
+  if (bookOnScreen.value && inBook.value.length) {
+    return { picked: pickedInBook.value.length, total: inBook.value.length, play: () => playList(pickedInBook.value, activeBookMeta.value?.name || '', 'book_play') }
+  }
+  if (shelfOnScreen.value && shelf.value.length) {
+    return { picked: shelfSongs.value.length, total: shelfSongs.value.length, play: () => playList(shelfSongs.value, shelfBooks.value.map((b) => b.name).join(' · '), 'shelf_play') }
+  }
+  return null
+})
+watch(launcherNow, (v) => setLauncher(v), { immediate: true })
 onUnmounted(() => setLauncher(null))
 onUnmounted(() => { pageShare.value = null })
 // a เล่ม link whose เล่ม is not on this site (renamed, emptied, or not open to this reader) → the shelf,
@@ -891,9 +920,35 @@ onMounted(async () => {
           </div>
         </div>
       </div>
+      <!-- พี่เปา · พี่เอม 13 ธ.ค. 2569 — ติ๊กเลือกเพลงในเล่ม แบบเดียวกับเพลงที่ชอบ · เริ่มติ๊กไว้ทุกเพลง ·
+           ☑ ทั้งหมด กดทีเดียวเอาออกทั้งเล่มแล้วค่อยติ๊กเฉพาะที่อยากฟัง · ปุ่มเล่นอยู่ที่แถบล่างจอ (QueueBar) -->
+      <div v-if="inBook.length" class="fq-bar" data-test="bq-bar">
+        <label class="fq-all">
+          <input
+            type="checkbox"
+            :checked="pickedInBook.length === inBook.length"
+            :indeterminate.prop="pickedInBook.length > 0 && pickedInBook.length < inBook.length"
+            :aria-label="t('เลือกทุกเพลง')"
+            data-test="bq-all"
+            @change="pickAllInBook($event.target.checked)"
+          >
+          <span>{{ t('ทั้งหมด') }}</span>
+        </label>
+      </div>
       <div class="song-list">
         <!-- one row piece for every list of songs (SongRow.vue · พี่เอม 18 พ.ย. 2569) -->
-        <SongRow v-for="s in inBook" :key="s.id" :song="s" :logged-in="loggedIn" from="book" />
+        <div v-for="s in inBook" :key="s.id" class="fq-row">
+          <label class="fq-tick" :title="t('เล่นเพลง {title}', { title: shownTitle(s) })">
+            <input
+              type="checkbox"
+              :checked="bookSongPicks.isPicked(s.id)"
+              :aria-label="t('เล่นเพลง {title} ในรายการ', { title: shownTitle(s) })"
+              data-test="bq-tick"
+              @change="bookSongPicks.setPicked(s.id, $event.target.checked)"
+            >
+          </label>
+          <SongRow :song="s" :logged-in="loggedIn" from="book" :now="nowOf(s)" :note="noteOf(s)" :kept="keptIds.has(String(s.id))" />
+        </div>
       </div>
       <p v-if="inBook.length === 0" class="muted empty">{{ t('ยังไม่มีเพลงในเล่มนี้') }}</p>
     </section>
@@ -1024,6 +1079,17 @@ onMounted(async () => {
           class="book-row-wrap"
           :class="{ fallback: b.fallback }"
         >
+          <!-- พี่เปา · พี่เอม 13 ธ.ค. 2569 — ติ๊กเลือกเล่มที่จะเล่นจากแถบล่างจอ · ช่องติ๊กอยู่ซ้าย แยกจากปุ่มเปิดเล่ม
+               ⛔ ★ เพลงที่ชอบไม่มีช่องติ๊ก เพราะเพลงในนั้นมาจากเล่มเหล่านี้อยู่แล้ว (N + G) -->
+          <label v-if="b.count" class="fq-tick bk-tick">
+            <input
+              type="checkbox"
+              :checked="bookPicks.isPicked(b.code)"
+              :aria-label="t('เล่นเล่ม {book}', { book: b.name })"
+              data-test="shelf-tick"
+              @change="bookPicks.setPicked(b.code, $event.target.checked)"
+            >
+          </label>
           <button type="button" class="book-row" @click="openBook(b.code)">
             <span class="bk-name">{{ b.name }}</span>
             <span class="bk-count">{{ t('{n} เพลง', { n: b.count }) }}</span>
@@ -1371,6 +1437,7 @@ onMounted(async () => {
   border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--brand); cursor: pointer;
 }
 .fq-move button:disabled { color: var(--line); cursor: default; }
+.book-row-wrap .bk-tick { margin: calc(-1 * var(--sp-3)) 0 calc(-1 * var(--sp-3)) calc(-1 * var(--sp-2)); width: 40px; flex-basis: 40px; justify-content: center; }
 .fq-tick { display: flex; align-items: center; justify-content: flex-start; width: 32px; flex: 0 0 32px; min-height: var(--touch-min); cursor: pointer; }
 /* ★ หน้าชื่อเพลง ในกรอบการ์ด (พี่เอม 5 พ.ย. 2569 — ดาวนอกการ์ดทำให้การ์ดแหว่ง).
    ดาวยังเป็น "พี่น้อง" ของลิงก์ ⛔ ไม่ซ้อนในลิงก์ — แค่วางทับขอบซ้ายของการ์ด แล้วดันเนื้อในการ์ดหลบ
