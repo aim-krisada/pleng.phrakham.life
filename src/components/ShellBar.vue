@@ -230,7 +230,10 @@ onUnmounted(() => clearTimeout(shareTimer))
 
     <div class="sb-right">
       <!-- 🔍 — go to the song search (home) and focus the search field -->
-      <button class="sb-icon-btn" aria-label="ค้นหาเพลง" @click="goSearch"><Icon name="search" :size="24" /></button>
+      <!-- 🔍 only where there is no search box: the home list (/) always has the box at its top, and there 🔍
+           only put the cursor in it — two ways into the same thing (พี่เอม 13 ธ.ค. 2569 · G: Material 3 Search —
+           one search entry per view; an icon is for pages where search is not on screen) -->
+      <button v-if="route.path !== '/'" class="sb-icon-btn" aria-label="ค้นหาเพลง" data-test="sb-search" @click="goSearch"><Icon name="search" :size="24" /></button>
 
       <!-- แชร์ (ใบ v3/pleng#151) — glyph + word, hidden on an unsaved new song / draft -->
       <div v-if="share" class="sb-share-wrap">

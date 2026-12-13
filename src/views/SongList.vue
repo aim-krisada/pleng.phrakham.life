@@ -1333,7 +1333,7 @@ onMounted(async () => {
    box above and the width never reflows with title length — the Google/Material pattern of a
    fixed-width centred column (P'Aim). Was fit-content, which shrank the list to its longest
    title and left it out of line with the search box. */
-.song-list { display: flex; flex-direction: column; gap: var(--sp-2); width: 100%; }
+.song-list { display: flex; flex-direction: column; gap: 0; width: 100%; } /* flat rows: the dividers space them */
 /* ▶ เล่นเพลงที่ชอบ — แถวปุ่มบนสุด + ช่องติ๊กหน้าแถว (32px กว้าง สูง 44 — WCAG 2.5.8 ขอ 24px) */
 
 .fq-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); margin-bottom: var(--sp-2); }
@@ -1375,9 +1375,9 @@ onMounted(async () => {
 .song-grid {
   display: grid;
   grid-template-columns: 1fr;
-  gap: var(--sp-3);
+  gap: 0;
 }
-@media (min-width: 640px) { .song-grid { grid-template-columns: repeat(2, 1fr); } }
+/* ⛔ ไม่ทำ 2 คอลัมน์อีกแล้ว — ผลค้นหาเป็นแถวเรียบแบบเดียวกับรายการเพลงในเล่ม (พี่เอม 13 ธ.ค. 2569 · M3 Lists) */
 /* ห่อ "การ์ด + ปุ่มดินสอ" ให้เป็นพี่น้องกัน (แบบเดียวกับ .song-row-wrap)
    ตัวห่อไม่มีหน้าตาของตัวเอง — กรอบและพื้นยังเป็นของ .card/.song-card เหมือนเดิม
    ดินสอเกาะขอบบนของการ์ด (align-items: flex-start) เพราะการ์ดสูงไม่เท่ากันในตารางสองคอลัมน์
@@ -1388,10 +1388,17 @@ onMounted(async () => {
   text-decoration: none;
   color: var(--ink);
   margin-bottom: 0;
+  /* แถวเรียบเหมือน .song-row (SongRow.vue): ไม่มีกรอบการ์ด · เส้นบางใต้แถว */
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  padding: var(--sp-3) var(--sp-2);
   flex: 1 1 auto;
   min-width: 0;
 }
 .song-card:hover { background: var(--cream-hover); }
+.song-card:active { background: var(--cream); }
 /* หัวการ์ด = ชื่อเพลง + ป้ายสถานะ/คีย์. ให้ป้ายตกลงบรรทัดใหม่เมื่อที่ไม่พอ
    ⭐ วัดจริงที่จอ 360px (การ์ดใบแรกของรายการที่คัดแล้ว):
       ของเดิม v1 (ไม่มีดินสอ)      → การ์ด 336px · ชื่อเพลงแตก 4 บรรทัด · ป้าย Key ขวาสุด 331 จากขอบใน 332 = **เกือบล้นอยู่แล้ว**
