@@ -12,13 +12,21 @@ import { trackFeature } from '../lib/analytics.js'
 import { readingFontScale, bumpFontScale, resetFontScale, setFontPct, siteFont, setSiteFont, fontBold, shellMenu } from '../store.js'
 import NumberEntry from './NumberEntry.vue'
 import { fontStepLabels } from '../lib/fontStepLabels.js'
+import { t, uiLang, setUiLang, UI_LANGS, UI_LANG_NAME } from '../lib/i18n.js'
 
 const open = computed(() => shellMenu.value === 'aa')
 const btnEl = ref(null)
 const popEl = ref(null)
 const pct = computed(() => Math.round(readingFontScale.value * 100))
-// ก− / ก+ on a Thai interface, A− / A+ on English (ใบ#159) — read once from <html lang>
-const step = fontStepLabels(typeof document !== 'undefined' ? document.documentElement.lang : '')
+// ก− / ก+ on a Thai interface, A− / A+ on English or Chinese (ใบ#159) — follows the screen language
+const step = computed(() => fontStepLabels(uiLang.value))
+// ภาษาของหน้าจอ (พี่เอม 13 ธ.ค. 2569) — each language's name is written in its own script, so a reader
+// who cannot read the current one still finds theirs (W3C: language names in their own language)
+function pickLang(v) {
+  if (uiLang.value === v) return
+  setUiLang(v)
+  trackFeature('ui_' + v)
+}
 
 // หน้าสถิติ (พี่เอม 18 พ.ย. 2569) — do people make the words bigger or smaller?
 function bump(d) {
@@ -58,47 +66,65 @@ watch(open, async (v) => {
       :class="{ on: open }"
       :aria-expanded="open"
       aria-haspopup="true"
-      aria-label="ขนาดตัวอักษร"
-      :title="'ขนาดตัวอักษร ' + pct + '%'"
+      :aria-label="t('ขนาดตัวอักษรและภาษา')"
+      :title="t('ขนาดตัวอักษรและภาษา')"
       @click.stop="toggle"
     >Aa</button>
-    <div v-if="open" ref="popEl" class="ft-menu" role="dialog" aria-label="ตัวอักษร" @click.stop>
-      <div class="ft-lbl">ขนาดตัวอักษร</div>
+    <div v-if="open" ref="popEl" class="ft-menu" role="dialog" :aria-label="t('ตัวอักษร')" @click.stop>
+      <div class="sb-font ft-lang">
+        <!-- written in all three languages at once, so a reader who cannot read the current one still finds it (G + N) -->
+        <div class="sb-font-lbl">ภาษา · Language · 语言</div>
+        <div class="sb-font-opts ft-lang-opts" role="radiogroup" aria-label="ภาษา · Language · 语言">
+          <button
+            v-for="l in UI_LANGS"
+            :key="l"
+            type="button"
+            role="radio"
+            :lang="l === 'zh' ? 'zh-Hans' : l"
+            :data-ui-lang="l"
+            :aria-checked="uiLang === l"
+            :class="{ on: uiLang === l }"
+            @click="pickLang(l)"
+          >{{ UI_LANG_NAME[l] }}</button>
+        </div>
+      </div>
+      <div class="ft-sep" role="separator"></div>
+      <div class="ft-lbl">{{ t('ขนาดตัวอักษร') }}</div>
       <div class="ft-row">
-        <button class="ft-step" aria-label="ตัวเล็กลง" :disabled="pct <= 80" @click="bump(-0.1)">
+        <button class="ft-step" :aria-label="t('ตัวเล็กลง')" :disabled="pct <= 80" @click="bump(-0.1)">
           <span class="ft-step-txt" aria-hidden="true">{{ step.smaller }}</span>
         </button>
-        <b class="ft-pct" aria-live="polite"><NumberEntry :value="pct" :min="80" :max="220" suffix="%" label="ขนาดตัวอักษร" @set="setFontPct" /></b>
-        <button class="ft-step" aria-label="ตัวใหญ่ขึ้น" :disabled="pct >= 220" @click="bump(0.1)">
+        <b class="ft-pct" aria-live="polite"><NumberEntry :value="pct" :min="80" :max="220" suffix="%" :label="t('ขนาดตัวอักษร')" @set="setFontPct" /></b>
+        <button class="ft-step" :aria-label="t('ตัวใหญ่ขึ้น')" :disabled="pct >= 220" @click="bump(0.1)">
           <span class="ft-step-txt" aria-hidden="true">{{ step.bigger }}</span>
         </button>
       </div>
-      <button class="ft-reset" :disabled="pct === 100" @click="resetFontScale">คืนค่าปกติ (100%)</button>
+      <button class="ft-reset" :disabled="pct === 100" @click="resetFontScale">{{ t('คืนค่าปกติ (100%)') }}</button>
       <div class="ft-sep" role="separator"></div>
       <div class="sb-font">
-        <div class="sb-font-lbl">ตัวอักษรไทย</div>
-        <div class="sb-font-opts" role="radiogroup" aria-label="ตัวอักษรไทย">
+        <div class="sb-font-lbl">{{ t('ตัวอักษรไทย') }}</div>
+        <div class="sb-font-opts" role="radiogroup" :aria-label="t('ตัวอักษรไทย')">
           <button type="button" role="radio" :aria-checked="siteFont === 'default'" :class="{ on: siteFont === 'default' }" @click="setSiteFont('default')">
             <span class="sb-font-eg">ก&nbsp;ข&nbsp;ค</span>
-            ไม่มีหัว
+            {{ t('ไม่มีหัว') }}
           </button>
           <button type="button" role="radio" :aria-checked="siteFont === 'looped'" :class="{ on: siteFont === 'looped' }" @click="setSiteFont('looped')">
             <span class="sb-font-eg looped">ก&nbsp;ข&nbsp;ค</span>
-            มีหัว
+            {{ t('มีหัว') }}
           </button>
         </div>
       </div>
       <!-- ใบ v3/pleng#188 — ปกติ / หนา for the song's words, default ปกติ -->
       <div class="sb-font ft-bold">
-        <div class="sb-font-lbl">ความหนาของเนื้อเพลง</div>
-        <div class="sb-font-opts" role="radiogroup" aria-label="ความหนาของเนื้อเพลง">
+        <div class="sb-font-lbl">{{ t('ความหนาของเนื้อเพลง') }}</div>
+        <div class="sb-font-opts" role="radiogroup" :aria-label="t('ความหนาของเนื้อเพลง')">
           <button type="button" role="radio" :aria-checked="!fontBold" :class="{ on: !fontBold }" @click="setBold(false)">
             <span class="sb-font-eg" :class="{ looped: siteFont === 'looped' }" style="font-weight: 400">ก&nbsp;ข&nbsp;ค</span>
-            ปกติ
+            {{ t('ปกติ') }}
           </button>
           <button type="button" role="radio" :aria-checked="fontBold" :class="{ on: fontBold }" @click="setBold(true)">
             <span class="sb-font-eg" :class="{ looped: siteFont === 'looped' }" style="font-weight: 700">ก&nbsp;ข&nbsp;ค</span>
-            หนา
+            {{ t('หนา') }}
           </button>
         </div>
       </div>
@@ -133,6 +159,7 @@ watch(open, async (v) => {
 .ft-step-txt { font-weight: 700; font-size: var(--fs-md); line-height: 1; white-space: nowrap; }
 .ft-step:disabled { opacity: 0.4; cursor: default; }
 @media (hover: hover) { .ft-step:not(:disabled):hover { border-color: var(--brand); color: var(--brand); } }
+.ft-lang-opts button { font-size: var(--fs-sm); }
 .ft-bold { margin-top: var(--sp-3); }
 .ft-pct { font-size: var(--fs-sm); font-variant-numeric: tabular-nums; min-width: 46px; text-align: center; }
 .ft-reset {

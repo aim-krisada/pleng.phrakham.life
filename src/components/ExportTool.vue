@@ -6,6 +6,7 @@
 // estimate + progress + ETA UX as the navbar DownloadTool (long-task de-facto pattern).
 import { ref, computed } from 'vue'
 import Icon from './Icon.vue'
+import { t } from '../lib/i18n.js'
 
 const props = defineProps({
   content: { type: Object, default: null }, // playable song content → MP3
@@ -42,7 +43,7 @@ const mp3Busy = computed(() => mp3Stage.value !== '')
 function fmtDur(s) {
   s = Math.max(0, Math.round(s))
   const m = Math.floor(s / 60)
-  return m ? `${m} นาที ${s % 60} วิ` : `${s % 60} วิ`
+  return m ? t('{m} นาที {s} วิ', { m, s: s % 60 }) : t('{s} วิ', { s: s % 60 })
 }
 function fmtSize(b) {
   return b >= 1024 * 1024 ? (b / 1024 / 1024).toFixed(1) + ' MB' : Math.round(b / 1024) + ' KB'
@@ -112,30 +113,31 @@ async function downloadMp3() {
       class="dk-btn et-trig"
       :class="{ on: open }"
       :aria-expanded="open"
-      :aria-label="label"
-      :title="label"
+      :aria-label="t(label)"
+      :title="t(label)"
       @click.stop="emit('toggle')"
     ><Icon name="download" :size="20" /></button>
 
     <div v-if="open" class="dk-pop et-menu" role="menu" @click.stop>
-      <button class="et-row" role="menuitem" @click="printPdf"><Icon name="printer" :size="16" /> พิมพ์ / บันทึก PDF (A4)</button>
-      <button class="et-row" role="menuitem" @click="downloadJson"><Icon name="download" :size="16" /> ข้อมูลเพลง (JSON)</button>
+      <button class="et-row" role="menuitem" @click="printPdf"><Icon name="printer" :size="16" /> {{ t('พิมพ์ / บันทึก PDF (A4)') }}</button>
+      <button class="et-row" role="menuitem" @click="downloadJson"><Icon name="download" :size="16" /> {{ t('ข้อมูลเพลง (JSON)') }}</button>
       <button class="et-row" role="menuitem" :disabled="mp3Busy" @click="downloadMp3">
         <Icon name="music" :size="16" />
-        <template v-if="!mp3Busy">เสียง (MP3)</template>
-        <template v-else-if="mp3Stage === 'encode'">กำลังบีบอัด · {{ mp3Pct }}%</template>
-        <template v-else>กำลังเตรียมเสียง…</template>
+        <template v-if="!mp3Busy">{{ t('เสียง (MP3)') }}</template>
+        <template v-else-if="mp3Stage === 'encode'">{{ t('กำลังบีบอัด · {pct}%', { pct: mp3Pct }) }}</template>
+        <template v-else>{{ t('กำลังเตรียมเสียง…') }}</template>
       </button>
       <div v-if="mp3Busy" class="et-prog" role="status" aria-live="polite">
-        <p v-if="mp3Est" class="et-est">ไฟล์เสียง ~{{ fmtSize(mp3Est.bytes) }} · ยาว {{ fmtDur(mp3Est.seconds) }}</p>
-        <progress v-if="mp3Stage === 'encode'" :value="mp3Pct" max="100" :aria-label="`บีบอัด MP3 ${mp3Pct}%`"></progress>
-        <progress v-else aria-label="กำลังเรนเดอร์เสียง"></progress>
+        <p v-if="mp3Est" class="et-est">{{ t('ไฟล์เสียง ~{size} · ยาว {dur}', { size: fmtSize(mp3Est.bytes), dur: fmtDur(mp3Est.seconds) }) }}</p>
+        <progress v-if="mp3Stage === 'encode'" :value="mp3Pct" max="100" :aria-label="t('บีบอัด MP3 {pct}%', { pct: mp3Pct })"></progress>
+        <progress v-else :aria-label="t('กำลังเรนเดอร์เสียง')"></progress>
         <p class="et-step">
-          <template v-if="mp3Stage === 'encode'">บีบอัด MP3 · {{ mp3Pct }}%<template v-if="mp3Eta != null"> · เหลือ ~{{ fmtDur(mp3Eta) }}</template></template>
-          <template v-else>กำลังเรนเดอร์เสียง…</template>
+          <template v-if="mp3Stage === 'encode' && mp3Eta != null">{{ t('บีบอัด MP3 · {pct}% · เหลือ ~{eta}', { pct: mp3Pct, eta: fmtDur(mp3Eta) }) }}</template>
+          <template v-else-if="mp3Stage === 'encode'">{{ t('บีบอัด MP3 · {pct}%', { pct: mp3Pct }) }}</template>
+          <template v-else>{{ t('กำลังเรนเดอร์เสียง…') }}</template>
         </p>
       </div>
-      <p v-if="mp3Error" class="et-err" role="alert">{{ mp3Error }}</p>
+      <p v-if="mp3Error" class="et-err" role="alert">{{ t(mp3Error) }}</p>
     </div>
   </span>
 </template>

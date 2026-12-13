@@ -24,6 +24,7 @@ import { currentSong, readingFontScale, soundMode, setSoundMode, playStyle, setP
 import { presetCfg, presetIdFor, recommendRecipe, songFeatures } from '../lib/arranger/presets.js'
 import { buildArrangeCfg, readTechniques } from '../lib/arranger/techniques.js'
 import { SOUND_OPTS, ENSEMBLE_OPTS, INSTRUMENT_OPTS, STYLE_OPTS } from '../lib/soundOptions.js'
+import { t } from '../lib/i18n.js'
 import { songBookRefs } from '../lib/bookCodes.js'
 import { songHeadInfo } from '../lib/songHead.js'
 import { ownsSpaceKey } from '../lib/focusClear.js'
@@ -98,7 +99,7 @@ const soundDef = computed(() => SOUND_OPTS.find((o) => o.value === soundMode.val
 const ensembleDef = computed(() => ENSEMBLE_OPTS.find((o) => o.value === ensembleMode.value) || ENSEMBLE_OPTS[0])
 const instrumentDef = computed(() => INSTRUMENT_OPTS.find((o) => o.value === leadInstrument.value) || INSTRUMENT_OPTS[0])
 // the loading pill's label — the whole band in ensemble mode, else the chosen solo instrument
-const loadingLabel = computed(() => (ensembleMode.value === 'ensemble' ? 'วงดนตรี' : instrumentDef.value.short))
+const loadingLabel = computed(() => (ensembleMode.value === 'ensemble' ? t('วงดนตรี') : t(instrumentDef.value.short)))
 // ข้อ 1 (BPM auto · P'Aim 13 ก.ค.): on first open (styleAuto = no explicit pick yet) choose the
 // left-hand style by the song's tempo — slow → บรรเลง (arpeggio, flowing), fast → สงบ (held,
 // uncluttered) — and highlight that button. The instant the listener taps a style, setPlayStyle
@@ -294,7 +295,7 @@ watchEffect(() => { if (lyricJoin.value === 'book') loadBookPhrases(props.song) 
 const printTitle = computed(() => {
   const s = props.song
   if (!s) return ''
-  const base = (s.number != null ? s.number + '. ' : '') + (s.title_th || 'เพลง')
+  const base = (s.number != null ? s.number + '. ' : '') + (s.title_th || t('เพลง'))
   // print takes the SELECTED set only, so the paper has to say which one — otherwise two
   // printouts of the same song number carry different words under the same heading.
   const set = lyricSets.value ? lyricSetLabels.value[activeSet.value] : ''
@@ -344,13 +345,13 @@ const tags = computed(() => {
   return out
 })
 const keyOptions = computed(() =>
-  KEYS.map((k) => ({ value: k, label: k + (k === props.song?.content?.key ? ' (ต้นฉบับ)' : '') })),
+  KEYS.map((k) => ({ value: k, label: k === props.song?.content?.key ? t('{key} (ต้นฉบับ)', { key: k }) : k })),
 )
 const tempoOptions = computed(() => {
   const base = props.song?.content?.bpm
-    ? [{ value: props.song.content.bpm, label: `ตามเพลง ♩=${props.song.content.bpm}` }]
+    ? [{ value: props.song.content.bpm, label: t('ตามเพลง ♩={bpm}', { bpm: props.song.content.bpm }) }]
     : []
-  return [...base, ...TEMPO_MARKS]
+  return [...base, ...TEMPO_MARKS.map((m) => ({ ...m, label: t(m.label) }))]
 })
 
 // ---------- what PLAYS: the selection order (SSOT shared with the audio engine) ----------
@@ -743,29 +744,29 @@ const mp3Transpose = computed(() => keyTranspose(props.song?.content?.key, displ
 const CHORD_BADGE = { letter: 'ABC', roman: 'I·V', hidden: '—' }
 const settingDescs = computed(() => [
   {
-    id: 'display', icon: 'layers', label: 'แสดงผล', kind: 'menu', value: display.value, badge: displayDef.value.short,
-    options: DISPLAY_OPTS.map((o) => ({ value: o.value, label: o.label })), onPick: (v) => (display.value = v),
+    id: 'display', icon: 'layers', label: t('แสดงผล'), kind: 'menu', value: display.value, badge: t(displayDef.value.short),
+    options: DISPLAY_OPTS.map((o) => ({ value: o.value, label: t(o.label) })), onPick: (v) => (display.value = v),
   },
   // ใบ#100 — only meaningful when just the words show
   ...(display.value === 'lyric' ? [{
-    id: 'lyricjoin', icon: 'file-text', label: 'เนื้อร้อง', kind: 'menu', value: lyricJoin.value, badge: lyricJoinDef.value.short,
-    options: LYRIC_JOIN_OPTS.map((o) => ({ value: o.value, label: o.label })), onPick: (v) => (lyricJoin.value = v),
+    id: 'lyricjoin', icon: 'file-text', label: t('เนื้อร้อง'), kind: 'menu', value: lyricJoin.value, badge: t(lyricJoinDef.value.short),
+    options: LYRIC_JOIN_OPTS.map((o) => ({ value: o.value, label: t(o.label) })), onPick: (v) => (lyricJoin.value = v),
   }] : []),
   {
-    id: 'sound', icon: 'volume-2', label: 'เสียงที่เล่น', kind: 'menu', value: soundMode.value, badge: soundDef.value.short,
-    options: SOUND_OPTS.map((o) => ({ value: o.value, label: o.label, short: o.short })), onPick: (v) => setSoundMode(v),
+    id: 'sound', icon: 'volume-2', label: t('เสียงที่เล่น'), kind: 'menu', value: soundMode.value, badge: t(soundDef.value.short),
+    options: SOUND_OPTS.map((o) => ({ value: o.value, label: t(o.label), short: t(o.short) })), onPick: (v) => setSoundMode(v),
   },
   {
-    id: 'ensemble', icon: 'blend', label: 'การบรรเลง', kind: 'menu', value: ensembleMode.value, badge: ensembleDef.value.short,
-    options: ENSEMBLE_OPTS.map((o) => ({ value: o.value, label: o.label, short: o.short, disabled: o.disabled })), onPick: (v) => setEnsembleMode(v),
+    id: 'ensemble', icon: 'blend', label: t('การบรรเลง'), kind: 'menu', value: ensembleMode.value, badge: t(ensembleDef.value.short),
+    options: ENSEMBLE_OPTS.map((o) => ({ value: o.value, label: t(o.label), short: t(o.short), disabled: o.disabled })), onPick: (v) => setEnsembleMode(v),
   },
   {
-    id: 'instrument', icon: 'music', label: 'เครื่องดนตรี', kind: 'menu', value: leadInstrument.value, badge: instrumentDef.value.short,
-    options: INSTRUMENT_OPTS.map((o) => ({ value: o.value, label: o.label, short: o.short, disabled: o.disabled })), onPick: (v) => setLeadInstrument(v),
+    id: 'instrument', icon: 'music', label: t('เครื่องดนตรี'), kind: 'menu', value: leadInstrument.value, badge: t(instrumentDef.value.short),
+    options: INSTRUMENT_OPTS.map((o) => ({ value: o.value, label: t(o.label), short: t(o.short), disabled: o.disabled })), onPick: (v) => setLeadInstrument(v),
   },
   {
-    id: 'style', icon: 'sliders-horizontal', label: 'อารมณ์ / สไตล์', kind: 'menu', value: effectiveStyle.value, badge: styleDef.value.short,
-    options: STYLE_OPTS.map((o) => ({ value: o.value, label: o.label, short: o.short })), onPick: (v) => setPlayStyle(v),
+    id: 'style', icon: 'sliders-horizontal', label: t('อารมณ์ / สไตล์'), kind: 'menu', value: effectiveStyle.value, badge: t(styleDef.value.short),
+    options: STYLE_OPTS.map((o) => ({ value: o.value, label: t(o.label), short: t(o.short) })), onPick: (v) => setPlayStyle(v),
   },
   // (วาทยกร · golden-piano: the referee is now INTRINSIC — always on, no user toggle — P'Aim 15 ก.ค.
   // "ซ่อนวาทยกร เป็นเปิดตลอด". It's a discipline rule, not a taste, so it isn't a menu item.)
@@ -774,18 +775,18 @@ const settingDescs = computed(() => [
   // ROUND 2 — "ปรับละเอียด": the collapsible technique panel (toggle/slider/choice per technique) so
   // the listener switches each on/off and finds what's the problem (P'Aim 14 ก.ค.). Only when arranger on.
   ...(showAdvanced.value ? [{
-    id: 'advanced', icon: 'sliders-horizontal', label: 'ปรับละเอียด', kind: 'advanced',
+    id: 'advanced', icon: 'sliders-horizontal', label: t('ปรับละเอียด'), kind: 'advanced',
     rows: techniqueRows.value,
     onSet: (key, value) => setArrangeOverride(key, value),
     onReset: () => resetArrangeOverrides(techniqueRows.value.map((r) => r.key)),
     canReset: hasOverrides.value,
   }] : []),
   {
-    id: 'chord', icon: 'guitar', label: 'คอร์ด', kind: 'menu', value: chordSystem.value, badge: CHORD_BADGE[chordSystem.value],
-    options: CHORD_OPTS, onPick: (v) => { if (v !== chordSystem.value) trackFeature('chord_system'); chordSystem.value = v },
+    id: 'chord', icon: 'guitar', label: t('คอร์ด'), kind: 'menu', value: chordSystem.value, badge: CHORD_BADGE[chordSystem.value],
+    options: CHORD_OPTS.map((o) => ({ ...o, label: t(o.label) })), onPick: (v) => { if (v !== chordSystem.value) trackFeature('chord_system'); chordSystem.value = v },
   },
   {
-    id: 'key', icon: 'key-round', label: 'คีย์', kind: 'menu', value: displayKey.value, badge: displayKey.value,
+    id: 'key', icon: 'key-round', label: t('คีย์'), kind: 'menu', value: displayKey.value, badge: displayKey.value,
     options: keyOptions.value, onPick: (v) => { trackKeyChange(props.song?.content?.key, v); displayKey.value = v; setSongPref(sid(), 'key', v, props.song?.content?.key || 'C') },
   },
   // ใบ v3/pleng#102 — ความเร็ว accepts ANY bpm in TEMPO_MIN..TEMPO_MAX, not only the nine marks, so
@@ -793,7 +794,7 @@ const settingDescs = computed(() => [
   // back to the stored speed). `options` stays for any consumer that still wants a plain menu —
   // TempoControl draws its quick-pick chips from TEMPO_MARKS itself (the same SSOT tempoOptions uses).
   {
-    id: 'tempo', icon: 'gauge', label: 'ความเร็ว', kind: 'menu', value: tempo.value, badge: String(tempo.value),
+    id: 'tempo', icon: 'gauge', label: t('ความเร็ว'), kind: 'menu', value: tempo.value, badge: String(tempo.value),
     options: tempoOptions.value, songBpm: Number(props.song?.content?.bpm) || 0,
     // ใบ v3/pleng#103 — the meter goes with it so the tap pad can read a tap as a whole bar
     // (3/4 · 6/8), and `src` says whether this change came from tapping or from a knob.
@@ -888,12 +889,12 @@ function onSeek({ li, si, syk }) {
         aria-controls="lset-tabs"
         @click="toggleSets"
       >
-        <span class="lset-summary-k">ชุดเนื้อร้อง:</span>
+        <span class="lset-summary-k">{{ t('ชุดเนื้อร้อง:') }}</span>
         <span class="lset-summary-v">{{ activeSetName }}</span>
         <!-- the COUNT is what P'Aim settled on (26 ก.ค.): a singer must learn this song has
              other words without having to open anything first — progressive disclosure, not
              a hidden feature. -->
-        <span class="lset-count">{{ lyricSets.length }} ชุด</span>
+        <span class="lset-count">{{ t('{n} ชุด', { n: lyricSets.length }) }}</span>
         <span class="lset-chev" aria-hidden="true">{{ setsOpen ? '▴' : '▾' }}</span>
       </button>
       <div
@@ -902,7 +903,7 @@ function onSeek({ li, si, syk }) {
         ref="setsPanel"
         class="lyric-set-tabs"
         role="tablist"
-        aria-label="เลือกเนื้อร้อง"
+        :aria-label="t('เลือกเนื้อร้อง')"
         @keydown="onSetKey"
       >
         <button
@@ -920,7 +921,7 @@ function onSeek({ li, si, syk }) {
       </div>
       <!-- a screen reader hears WHICH words are on the sheet now; sighted users read it in the
            summary above. Collapsing hides the tabs, so this is the only spoken confirmation. -->
-      <p class="sv-sr-only" aria-live="polite">กำลังแสดงเนื้อร้อง: {{ activeSetName }}</p>
+      <p class="sv-sr-only" aria-live="polite">{{ t('กำลังแสดงเนื้อร้อง: {name}', { name: activeSetName }) }}</p>
     </div>
 
     <!-- ใบ v1#158 — ไทย · English · 中文: only for a song with words in more than one language
@@ -962,9 +963,9 @@ function onSeek({ li, si, syk }) {
          this pill shows the progress, like the MP3 export. Playback starts once it's ready.
          Pressing พัก during the wait cancels (the pill hides via stopPlay). -->
     <div v-if="instrumentLoading" class="inst-loading sv-keep" role="status" aria-live="polite">
-      🎵 กำลังโหลดเสียง{{ loadingLabel }}… {{ Math.round(instrumentProgress * 100) }}%
+      {{ t('🎵 กำลังโหลดเสียง{name}… {n}%', { name: loadingLabel, n: Math.round(instrumentProgress * 100) }) }}
       <progress class="inst-bar" :value="Math.round(instrumentProgress * 100)" max="100"
-                :aria-label="`โหลดเสียง${loadingLabel} ${Math.round(instrumentProgress * 100)}%`"></progress>
+                :aria-label="t('โหลดเสียง{name} {n}%', { name: loadingLabel, n: Math.round(instrumentProgress * 100) })"></progress>
     </div>
 
     <!-- the sing dock — DockKey core engine, fed the ITEMS_SING descriptor list by

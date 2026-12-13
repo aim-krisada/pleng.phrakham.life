@@ -30,6 +30,7 @@ import FontTool from './FontTool.vue'
 import ProfileTool from './ProfileTool.vue'
 import InstallAppTool from './InstallAppTool.vue'
 import Icon from './Icon.vue'
+import { t, uiLang } from '../lib/i18n.js'
 
 defineProps({ title: { type: String, default: '' } })
 const route = useRoute()
@@ -55,7 +56,7 @@ onMounted(() => {
     side: 'left',
     trigger: burgerBtn.value,
     panel: drawerPanel.value,
-    label: 'เมนู',
+    label: t('เมนู'),
     scrim: true,
     onOpen() { shellMenu.value = 'site' },
     onClose() { if (shellMenu.value === 'site') shellMenu.value = null },
@@ -64,6 +65,8 @@ onMounted(() => {
   watch(shellMenu, (v) => { if (v !== 'site' && drawer && drawer.isOpen()) drawer.close() })
   // Crossing to desktop while open (rotate/resize): the ☰ is gone, so close the off-canvas.
   if (desktopMq) desktopMq.addEventListener('change', onDesktop)
+  // the core sets the panel's name once — follow a language change (Aa ⇒ ภาษา)
+  watch(uiLang, () => { if (drawerPanel.value && drawer) drawerPanel.value.setAttribute('aria-label', t('เมนู')) })
 })
 
 function onDesktop(e) { if (e.matches && drawer && drawer.isOpen()) drawer.close() }
@@ -171,12 +174,12 @@ async function doShare() {
   if (!page) return
   // ใบ v3/pleng#156 — every shared link carries ?openExternalBrowser=1 (before the '#'), so a link
   // tapped inside a LINE group opens in Chrome / Safari, where the reader can install the app.
-  const t = { ...page, url: lineExternalUrl(page.url) }
-  const r = await shareLink(t, navigator)
+  const tgt = { ...page, url: lineExternalUrl(page.url) }
+  const r = await shareLink(tgt, navigator)
   // หน้าสถิติ (พี่เอม 18 พ.ย. 2569) — what got shared: one song, a list of starred songs, or the site
-  if (r !== 'cancel') trackAction(isSongPath(route.path) ? 'share_song' : /[?&]fav=/.test(t.url) ? 'fav_send' : 'share_site')
+  if (r !== 'cancel') trackAction(isSongPath(route.path) ? 'share_song' : /[?&]fav=/.test(tgt.url) ? 'fav_send' : 'share_site')
   clearTimeout(shareTimer)
-  shareUrl.value = t.url
+  shareUrl.value = tgt.url
   shareNote.value = r === 'copied' || r === 'manual' ? r : ''
   if (r === 'copied') shareTimer = setTimeout(() => { shareNote.value = '' }, 2000)
 }
@@ -191,15 +194,15 @@ onUnmounted(() => clearTimeout(shareTimer))
 
     <!-- Brand: mobile shows the app icon only (มุมซ้ายบน · ไม่มีชื่อ); desktop shows the name
          only (เพลง.พระคำ.ชีวิต · ไม่มี icon) — phrakham-style. One link; CSS swaps per width. -->
-    <router-link to="/" class="sb-brand" aria-label="หน้าแรก · เพลง.พระคำ.ชีวิต">
+    <router-link to="/" class="sb-brand" :aria-label="t('หน้าแรก · เพลง.พระคำ.ชีวิต')">
       <img class="sb-app-ico" :src="appIcon" alt="" width="40" height="40" />
       <span class="sb-brand-text">เพลง.พระคำ.ชีวิต</span>
     </router-link>
 
     <!-- Desktop inline nav (phrakham navbar-nav). Hidden on mobile → moves into the drawer.
          Order (P'Aim 13 ก.ค.): รายการเพลง · คู่มือ · พระคำ.ชีวิต↗ · เกี่ยวกับเรา. -->
-    <nav class="sb-nav" aria-label="เมนูหลัก">
-      <router-link to="/" :class="{ here: route.path === '/' }">รายการเพลง</router-link>
+    <nav class="sb-nav" :aria-label="t('เมนูหลัก')">
+      <router-link to="/" :class="{ here: route.path === '/' }">{{ t('รายการเพลง') }}</router-link>
       <!-- คู่มือ ▾ — APG menu button opening 2 sub-guides (GATE 1). Shown to every tier. -->
       <div class="sb-menu sb-guide">
         <button
@@ -210,22 +213,22 @@ onUnmounted(() => clearTimeout(shareTimer))
           aria-haspopup="true"
           @click.stop="toggleGuide"
           @keydown="onGuideBtnKey"
-        >คู่มือ<span class="sb-chev" aria-hidden="true">▾</span></button>
+        >{{ t('คู่มือ') }}<span class="sb-chev" aria-hidden="true">▾</span></button>
         <div
           v-if="shellMenu === 'guide'"
           ref="guideMenu"
           class="sb-dropdown sb-guide-menu"
           role="menu"
-          aria-label="คู่มือ"
+          :aria-label="t('คู่มือ')"
           @keydown="onGuideMenuKey"
           @click.stop
         >
-          <router-link to="/guide" role="menuitem" :class="{ here: route.path === '/guide' }" @click="closeGuide(false)">คู่มือใช้งานโปรแกรม</router-link>
-          <router-link to="/notation" role="menuitem" :class="{ here: route.path === '/notation' }" @click="closeGuide(false)">คู่มือทำเพลง</router-link>
+          <router-link to="/guide" role="menuitem" :class="{ here: route.path === '/guide' }" @click="closeGuide(false)">{{ t('คู่มือใช้งานโปรแกรม') }}</router-link>
+          <router-link to="/notation" role="menuitem" :class="{ here: route.path === '/notation' }" @click="closeGuide(false)">{{ t('คู่มือทำเพลง') }}</router-link>
         </div>
       </div>
       <a href="https://phrakham.life" class="sb-nav-ext">พระคำ.ชีวิต<span class="sb-ext" aria-hidden="true">↗</span></a>
-      <router-link to="/about" :class="{ here: route.path === '/about' }">เกี่ยวกับเรา</router-link>
+      <router-link to="/about" :class="{ here: route.path === '/about' }">{{ t('เกี่ยวกับเรา') }}</router-link>
     </nav>
 
     <div id="shell-title" class="shell-title-wrap">
@@ -238,15 +241,15 @@ onUnmounted(() => clearTimeout(shareTimer))
       <!-- 🔍 only where there is no search box: the home list (/) always has the box at its top, and there 🔍
            only put the cursor in it — two ways into the same thing (พี่เอม 13 ธ.ค. 2569 · G: Material 3 Search —
            one search entry per view; an icon is for pages where search is not on screen) -->
-      <button v-if="route.path !== '/'" class="sb-icon-btn" aria-label="ค้นหาเพลง" data-test="sb-search" @click="goSearch"><Icon name="search" :size="24" /></button>
+      <button v-if="route.path !== '/'" class="sb-icon-btn" :aria-label="t('ค้นหาเพลง')" data-test="sb-search" @click="goSearch"><Icon name="search" :size="24" /></button>
 
       <!-- แชร์ (ใบ v3/pleng#151) — glyph + word, hidden on an unsaved new song / draft -->
       <div v-if="share" class="sb-share-wrap">
-        <button type="button" class="sb-share" aria-label="แชร์" @click="doShare"><Icon :name="shareIcon" :size="20" /><span class="sb-share-label">แชร์</span></button>
-        <div v-if="shareNote === 'copied'" class="sb-share-note" role="status">คัดลอกลิงก์แล้ว</div>
+        <button type="button" class="sb-share" :aria-label="t('แชร์')" @click="doShare"><Icon :name="shareIcon" :size="20" /><span class="sb-share-label">{{ t('แชร์') }}</span></button>
+        <div v-if="shareNote === 'copied'" class="sb-share-note" role="status">{{ t('คัดลอกลิงก์แล้ว') }}</div>
         <div v-else-if="shareNote === 'manual'" class="sb-share-note sb-share-manual" role="status">
-          <label>คัดลอกลิงก์นี้<input :value="shareUrl" readonly @focus="selectAll" /></label>
-          <button type="button" class="sb-share-x" aria-label="ปิด" @click="shareNote = ''"><Icon name="x" :size="18" /></button>
+          <label>{{ t('คัดลอกลิงก์นี้') }}<input :value="shareUrl" readonly @focus="selectAll" /></label>
+          <button type="button" class="sb-share-x" :aria-label="t('ปิด')" @click="shareNote = ''"><Icon name="x" :size="18" /></button>
         </div>
       </div>
 
@@ -255,12 +258,12 @@ onUnmounted(() => clearTimeout(shareTimer))
 
       <!-- สร้างเพลงใหม่ — desktop only, icon + name, between Aa and login (ใบ v3/pleng#147). On a phone
            the same action is a row in ☰ เครื่องมือ (CSS hides this one under 992px). -->
-      <button type="button" class="sb-new" aria-label="สร้างเพลงใหม่" title="สร้างเพลงใหม่" @click="newSong"><Icon name="file-plus" :size="20" /><span>สร้างเพลงใหม่</span></button>
+      <button type="button" class="sb-new" :aria-label="t('สร้างเพลงใหม่')" :title="t('สร้างเพลงใหม่')" @click="newSong"><Icon name="file-plus" :size="20" /><span>{{ t('สร้างเพลงใหม่') }}</span></button>
       <!-- สถิติ — logged-in only, right after สร้างเพลงใหม่, desktop (ใบ v3/pleng#163); on a phone it is in ☰ -->
       <button v-if="loggedIn" type="button" class="sb-stats" aria-label="สถิติ" title="สถิติ" @click="openStats"><Icon name="bar-chart-3" :size="20" /><span>สถิติ</span></button>
 
       <!-- ☰ hamburger — mobile only; the PKDrawer core wires its click + syncs aria-expanded. -->
-      <button ref="burgerBtn" class="sb-icon-btn sb-burger" aria-label="เมนู">
+      <button ref="burgerBtn" class="sb-icon-btn sb-burger" :aria-label="t('เมนู')">
         <Icon name="menu" :size="24" />
       </button>
 
@@ -278,23 +281,23 @@ onUnmounted(() => clearTimeout(shareTimer))
            Desktop .sb-nav is already text-only; this mirrors it in the drawer. ↗ on พระคำ.ชีวิต is a
            text external-link marker (same as desktop .sb-ext), not a leading icon. -->
       <nav class="sb-drawer-nav" @click="closeMenus">
-        <router-link to="/" :class="{ here: route.path === '/' }">รายการเพลง</router-link>
+        <router-link to="/" :class="{ here: route.path === '/' }">{{ t('รายการเพลง') }}</router-link>
         <!-- คู่มือ = 2 sub-guides (GATE 1). Flattened as two rows in the drawer (a menu-button
              popover isn't the mobile idiom); same 2 destinations, shown to every tier. -->
-        <router-link to="/guide" :class="{ here: route.path === '/guide' }">คู่มือใช้งานโปรแกรม</router-link>
-        <router-link to="/notation" :class="{ here: route.path === '/notation' }">คู่มือทำเพลง</router-link>
+        <router-link to="/guide" :class="{ here: route.path === '/guide' }">{{ t('คู่มือใช้งานโปรแกรม') }}</router-link>
+        <router-link to="/notation" :class="{ here: route.path === '/notation' }">{{ t('คู่มือทำเพลง') }}</router-link>
         <a href="https://phrakham.life">พระคำ.ชีวิต <span class="sb-k">↗</span></a>
-        <router-link to="/about" :class="{ here: route.path === '/about' }">เกี่ยวกับเรา</router-link>
+        <router-link to="/about" :class="{ here: route.path === '/about' }">{{ t('เกี่ยวกับเรา') }}</router-link>
       </nav>
       <div class="sb-drawer-sep" role="separator"></div>
       <div class="sb-drawer-tools">
-        <div class="sb-drawer-lbl">เครื่องมือ</div>
+        <div class="sb-drawer-lbl">{{ t('เครื่องมือ') }}</div>
         <!-- สร้างเพลงใหม่ — same name and icon as the desktop top-right button (ใบ v3/pleng#147) -->
-        <button type="button" class="sb-drawer-act sb-drawer-new" @click="newSong"><Icon name="file-plus" :size="20" /><span>สร้างเพลงใหม่</span></button>
+        <button type="button" class="sb-drawer-act sb-drawer-new" @click="newSong"><Icon name="file-plus" :size="20" /><span>{{ t('สร้างเพลงใหม่') }}</span></button>
         <!-- สถิติ — logged-in only, the row under สร้างเพลงใหม่ (ใบ v3/pleng#163) -->
         <button v-if="loggedIn" type="button" class="sb-drawer-act sb-drawer-stats" @click="openStats"><Icon name="bar-chart-3" :size="20" /><span>สถิติ</span></button>
         <!-- จัดการพื้นที่ในเครื่อง (คำจาก N) — what the site keeps on the phone, and how much (views/Storage.vue · พี่เอม 13 ธ.ค. 2569) -->
-        <button type="button" class="sb-drawer-act" data-test="sb-storage" @click="openStorage"><Icon name="download" :size="20" /><span>จัดการพื้นที่ในเครื่อง</span></button>
+        <button type="button" class="sb-drawer-act" data-test="sb-storage" @click="openStorage"><Icon name="download" :size="20" /><span>{{ t('จัดการพื้นที่ในเครื่อง') }}</span></button>
         <!-- "ติดตั้งแอพ" affordance — self-contained (lib/pwaInstall.js). An action row per
              docs/ds/menu-drawer-spec.md §3. Renders nothing when already installed. -->
         <InstallAppTool />

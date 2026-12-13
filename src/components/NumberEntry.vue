@@ -5,6 +5,7 @@
 // Esc puts the old value back. Out of range → the nearest allowed value. Not a number → nothing changes.
 // The phone shows the number pad (inputmode numeric); the box is as wide as the number, so nothing jumps.
 import { ref, nextTick } from 'vue'
+import { t } from '../lib/i18n.js'
 
 const props = defineProps({
   value: { type: Number, required: true },
@@ -49,7 +50,7 @@ function cancel() { editing.value = false }
       inputmode="numeric"
       pattern="[0-9]*"
       maxlength="3"
-      :aria-label="`พิมพ์${label} ${min} ถึง ${max}`"
+      :aria-label="t('พิมพ์{label} {min} ถึง {max}', { label, min, max })"
       :style="{ width: Math.max(2, String(draft).length) + 1 + 'ch' }"
       @keydown.enter.prevent="commit"
       @keydown.esc.stop.prevent="cancel"
@@ -59,8 +60,8 @@ function cancel() { editing.value = false }
       v-else
       type="button"
       class="ne-val"
-      :aria-label="`${label} ${value}${suffix} แตะเพื่อพิมพ์ค่า`"
-      title="แตะแล้วพิมพ์ค่าได้"
+      :aria-label="t('{label} {value}{suffix} แตะเพื่อพิมพ์ค่า', { label, value, suffix })"
+      :title="t('แตะแล้วพิมพ์ค่าได้')"
       @click.stop="start"
     >{{ value }}</button><span v-if="suffix" class="ne-suf">{{ suffix }}</span>
   </span>

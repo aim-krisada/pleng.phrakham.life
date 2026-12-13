@@ -10,6 +10,7 @@
 import Icon from './Icon.vue'
 import { isStandalone, appInstalled, startInstall } from '../lib/pwaInstall.js'
 import { shellMenu } from '../store.js'
+import { t } from '../lib/i18n.js'
 
 function onInstall() {
   // Close the drawer first (ShellBar closes it when the shared menu channel leaves 'site');
@@ -26,7 +27,7 @@ function onInstall() {
   <div v-if="!isStandalone && !appInstalled" class="ia">
     <button type="button" class="ia-btn" @click="onInstall">
       <Icon name="smartphone" :size="20" />
-      <span>ติดตั้งแอพ</span>
+      <span>{{ t('ติดตั้งแอพ') }}</span>
     </button>
   </div>
 </template>

@@ -19,12 +19,15 @@ import { aheadMode, setAheadMode, aheadPaused, lowSpec, keyFor, current, active 
 import { INSTRUMENT_OPTS } from '../lib/soundOptions.js'
 import { leadInstrument } from '../store.js'
 import { offlineStatus, shortDate } from '../lib/offlineReady.js'
+import { t } from '../lib/i18n.js'
 
 const route = useRoute()
 const router = useRouter()
 const inst = computed(() => route.params.inst || '')
 const instOpts = INSTRUMENT_OPTS.filter((o) => !o.disabled)
-const instName = (v) => { const o = instOpts.find((x) => x.value === v) || { label: v, short: v }; return `${o.label.split(' ')[0]} ${o.short}` }
+const instName = (v) => { const o = instOpts.find((x) => x.value === v) || { label: v, short: v }; return `${o.label.split(' ')[0]} ${t(o.short)}` }
+// the instrument's short name on screen ("เปียโน"), or `fallback` when the code is unknown
+const instShortName = (v, fallback = '') => { const o = instOpts.find((x) => x.value === v); return o ? t(o.short) : fallback }
 
 
 // ---- what the phone says ----
@@ -102,9 +105,9 @@ function chooseLimit(b, e) {
   const n = droppedBy(b)
   if (!n) return setLimit(b, protect())
   confirm({
-    title: `จำกัดพื้นที่เสียงเพลงไม่เกิน ${fmtSize(b)}?`,
-    text: `ต้องลบเสียงของเพลงที่ไม่ได้ฟังนานที่สุด ${n} เพลง · ฟังครั้งหน้าจะเตรียมให้ใหม่เอง`,
-    ok: 'ลบ',
+    title: t('จำกัดพื้นที่เสียงเพลงไม่เกิน {size}?', { size: fmtSize(b) }),
+    text: t('ต้องลบเสียงของเพลงที่ไม่ได้ฟังนานที่สุด {n} เพลง · ฟังครั้งหน้าจะเตรียมให้ใหม่เอง', { n }),
+    ok: t('ลบ'),
     run: () => setLimit(b, protect()),
   }, e)
 }
@@ -119,19 +122,19 @@ function ago(at) {
   if (!at) return ''
   const day = (t) => Math.floor((t - new Date(t).getTimezoneOffset() * 60000) / 86400000)
   const d = day(Date.now()) - day(at)
-  return d <= 0 ? 'ฟังล่าสุด วันนี้' : d === 1 ? 'ฟังล่าสุด เมื่อวาน' : `ฟังล่าสุด ${d} วันก่อน`
+  return d <= 0 ? t('ฟังล่าสุด วันนี้') : d === 1 ? t('ฟังล่าสุด เมื่อวาน') : t('ฟังล่าสุด {n} วันก่อน', { n: d })
 }
 const live = ref('') // said to a screen reader after a remove
 function removeOne(e) {
   removeStored([e.k])
-  live.value = `ลบเสียงเพลง ${e.title || ''} แล้ว`
+  live.value = t('ลบเสียงเพลง {title} แล้ว', { title: e.title || '' })
 }
 function removeAll(ev) {
   const n = items.value.length
   confirm({
-    title: `ลบเสียง${instOpts.find((o) => o.value === inst.value)?.short || ''}ทั้งหมด ${n} เพลงใช่ไหม`,
-    text: `จะได้พื้นที่ในเครื่องคืน ${fmtSize(instBytes.value)} · เนื้อเพลงและโน้ตเพลงยังอยู่ครบ · ฟังครั้งหน้าจะเตรียมเสียงใหม่ให้เอง`,
-    ok: 'ลบ',
+    title: t('ลบเสียง{inst}ทั้งหมด {n} เพลงใช่ไหม', { inst: instShortName(inst.value), n }),
+    text: t('จะได้พื้นที่ในเครื่องคืน {size} · เนื้อเพลงและโน้ตเพลงยังอยู่ครบ · ฟังครั้งหน้าจะเตรียมเสียงใหม่ให้เอง', { size: fmtSize(instBytes.value) }),
+    ok: t('ลบ'),
     run: async () => { await removeStored(keysOfInstrument(inst.value)); router.replace('/storage') },
   }, ev)
 }
@@ -141,59 +144,59 @@ function removeAll(ev) {
   <div class="reading-page st-page">
     <!-- ======== one instrument ======== -->
     <template v-if="inst">
-      <router-link to="/storage" class="st-back"><Icon name="arrow-left" :size="18" />พื้นที่ในเครื่อง</router-link>
-      <h1 class="st-h1">เพลงที่ทำเสียงไว้แล้ว · {{ instOpts.find((o) => o.value === inst)?.short || inst }}</h1>
-      <p v-if="!items.length" class="st-muted" data-test="st-empty">ยังไม่มีเพลงที่ทำเสียงไว้</p>
+      <router-link to="/storage" class="st-back"><Icon name="arrow-left" :size="18" />{{ t('พื้นที่ในเครื่อง') }}</router-link>
+      <h1 class="st-h1">{{ t('เพลงที่ทำเสียงไว้แล้ว · {inst}', { inst: instShortName(inst, inst) }) }}</h1>
+      <p v-if="!items.length" class="st-muted" data-test="st-empty">{{ t('ยังไม่มีเพลงที่ทำเสียงไว้') }}</p>
       <ul v-else class="st-list" data-test="st-items">
         <li v-for="e in items" :key="e.k" class="st-li">
-          <span class="st-t">{{ [e.number, e.title].filter((x) => x !== '' && x != null).join(' ') || 'เพลงที่ทำเสียงไว้' }}<small v-if="ago(e.at)">{{ ago(e.at) }}</small></span>
+          <span class="st-t">{{ [e.number, e.title].filter((x) => x !== '' && x != null).join(' ') || t('เพลงที่ทำเสียงไว้') }}<small v-if="ago(e.at)">{{ ago(e.at) }}</small></span>
           <span class="st-sz">{{ fmtSize(e.size) }}</span>
-          <button type="button" class="st-icon" :aria-label="`ลบเสียงเพลง ${e.title || ''}`" data-test="st-remove" @click="removeOne(e)"><Icon name="minus-circle" :size="22" /></button>
+          <button type="button" class="st-icon" :aria-label="t('ลบเสียงเพลง {title}', { title: e.title || '' })" data-test="st-remove" @click="removeOne(e)"><Icon name="minus-circle" :size="22" /></button>
         </li>
       </ul>
       <button v-if="items.length" type="button" class="st-danger" data-test="st-remove-all" @click="removeAll">
-        ลบเสียง{{ instOpts.find((o) => o.value === inst)?.short }}ทั้งหมด (คืนพื้นที่ {{ fmtSize(instBytes) }})
+        {{ t('ลบเสียง{inst}ทั้งหมด (คืนพื้นที่ {size})', { inst: instShortName(inst), size: fmtSize(instBytes) }) }}
       </button>
       <p class="sr-only" aria-live="polite">{{ live }}</p>
     </template>
 
     <!-- ======== overview ======== -->
     <template v-else>
-      <h1 class="st-h1">พื้นที่ในเครื่อง</h1>
+      <h1 class="st-h1">{{ t('พื้นที่ในเครื่อง') }}</h1>
       <section class="st-card" data-test="st-summary">
-        <div class="st-big">ใช้พื้นที่ในเครื่อง {{ fmtSize(total) }}</div>
+        <div class="st-big">{{ t('ใช้พื้นที่ในเครื่อง {size}', { size: fmtSize(total) }) }}</div>
         <div class="st-meter" aria-hidden="true">
           <i :style="{ width: pct(restBytes), background: '#c9b79c' }" />
           <i :style="{ width: pct(samplesBytes), background: '#d9a066' }" />
           <i :style="{ width: pct(storedBytes), background: 'var(--brand)' }" />
         </div>
         <div class="st-legend">
-          <span><b style="background:#c9b79c" />รายชื่อเพลง เนื้อเพลง และโน้ต</span>
-          <span><b style="background:#d9a066" />ชุดเสียงเครื่องดนตรี</span>
-          <span><b style="background:var(--brand)" />เพลงที่ทำเสียงไว้แล้ว</span>
+          <span><b style="background:#c9b79c" />{{ t('รายชื่อเพลง เนื้อเพลง และโน้ต') }}</span>
+          <span><b style="background:#d9a066" />{{ t('ชุดเสียงเครื่องดนตรี') }}</span>
+          <span><b style="background:var(--brand)" />{{ t('เพลงที่ทำเสียงไว้แล้ว') }}</span>
         </div>
-        <p v-if="persisted === true" class="st-ok">✓ เครื่องจะไม่ลบของเหล่านี้เอง<template v-if="freeBytes"> · ยังใช้ได้อีก {{ fmtSize(freeBytes) }}</template></p>
-        <p v-else class="st-muted">ถ้าพื้นที่ในเครื่องเหลือน้อย เครื่องอาจลบของเหล่านี้เอง · ติดตั้งเป็นแอปจะช่วยกันไว้<template v-if="freeBytes"> · ยังใช้ได้อีก {{ fmtSize(freeBytes) }}</template></p>
+        <p v-if="persisted === true" class="st-ok">{{ t('✓ เครื่องจะไม่ลบของเหล่านี้เอง') }}<template v-if="freeBytes"> · {{ t('ยังใช้ได้อีก {size}', { size: fmtSize(freeBytes) }) }}</template></p>
+        <p v-else class="st-muted">{{ t('ถ้าพื้นที่ในเครื่องเหลือน้อย เครื่องอาจลบของเหล่านี้เอง · ติดตั้งเป็นแอปจะช่วยกันไว้') }}<template v-if="freeBytes"> · {{ t('ยังใช้ได้อีก {size}', { size: fmtSize(freeBytes) }) }}</template></p>
       </section>
 
       <section class="st-sec">
-        <h2>เพลงที่ทำเสียงไว้แล้ว</h2>
+        <h2>{{ t('เพลงที่ทำเสียงไว้แล้ว') }}</h2>
         <router-link v-for="o in instOpts" :key="o.value" :to="`/storage/${o.value}`" class="st-li st-row" :data-test="`st-inst-${o.value}`">
-          <span class="st-t">{{ instName(o.value) }}<small>{{ byInstrument[o.value]?.count || 0 }} เพลง</small></span>
+          <span class="st-t">{{ instName(o.value) }}<small>{{ t('{n} เพลง', { n: byInstrument[o.value]?.count || 0 }) }}</small></span>
           <span class="st-sz">{{ fmtSize(byInstrument[o.value]?.bytes || 0) }}</span>
           <Icon name="chevron-down" :size="18" class="st-chev" />
         </router-link>
 
         <fieldset class="st-field">
-          <legend>เตรียมเสียงเพลงล่วงหน้า</legend>
+          <legend>{{ t('เตรียมเสียงเพลงล่วงหน้า') }}</legend>
           <div class="st-seg" data-test="st-ahead">
             <label v-for="a in AHEAD" :key="a.v" :class="{ on: aheadMode === a.v }">
-              <input type="radio" name="st-ahead" :value="a.v" :checked="aheadMode === a.v" @change="setAheadMode(a.v)" />{{ a.t }}
+              <input type="radio" name="st-ahead" :value="a.v" :checked="aheadMode === a.v" @change="setAheadMode(a.v)" />{{ t(a.t) }}
             </label>
           </div>
         </fieldset>
         <fieldset class="st-field">
-          <legend>จำกัดพื้นที่เสียงเพลงไม่เกิน</legend>
+          <legend>{{ t('จำกัดพื้นที่เสียงเพลงไม่เกิน') }}</legend>
           <div class="st-seg" data-test="st-limit">
             <label v-for="b in LIMITS" :key="b" :class="{ on: limitBytes === b }">
               <input type="radio" name="st-limit" :value="b" :checked="limitBytes === b" @click.prevent="limitBytes !== b && chooseLimit(b, $event)" />{{ fmtSize(b) }}
@@ -201,28 +204,28 @@ function removeAll(ev) {
           </div>
         </fieldset>
         <p class="st-hint">
-          เต็มแล้วจะลบเสียงของเพลงที่ไม่ได้ฟังนานที่สุดออกเอง · หยุดเตรียมเองเมื่อแบตเหลือน้อยและไม่ได้ชาร์จ หรือเปิดโหมดประหยัดเน็ต
-          <template v-if="weak"><br>เครื่องนี้หน่วยความจำน้อย จะเตรียมแค่เพลงถัดไป</template>
-          <template v-if="aheadPaused"><br><b data-test="st-paused">ตอนนี้หยุดเตรียมไว้ก่อน เพราะ{{ aheadPaused }}</b></template>
+          {{ t('เต็มแล้วจะลบเสียงของเพลงที่ไม่ได้ฟังนานที่สุดออกเอง · หยุดเตรียมเองเมื่อแบตเหลือน้อยและไม่ได้ชาร์จ หรือเปิดโหมดประหยัดเน็ต') }}
+          <template v-if="weak"><br>{{ t('เครื่องนี้หน่วยความจำน้อย จะเตรียมแค่เพลงถัดไป') }}</template>
+          <template v-if="aheadPaused"><br><b data-test="st-paused">{{ t('ตอนนี้หยุดเตรียมไว้ก่อน เพราะ{reason}', { reason: t(aheadPaused) }) }}</b></template>
         </p>
       </section>
 
       <section class="st-sec">
-        <h2>ชุดเสียงเครื่องดนตรี</h2>
+        <h2>{{ t('ชุดเสียงเครื่องดนตรี') }}</h2>
         <div v-for="o in instOpts" :key="o.value" class="st-li">
-          <span class="st-t">{{ instName(o.value) }}<small v-if="o.value === leadInstrument">ใช้อยู่</small></span>
+          <span class="st-t">{{ instName(o.value) }}<small v-if="o.value === leadInstrument">{{ t('ใช้อยู่') }}</small></span>
           <span class="st-sz">{{ samples[o.value] ? fmtSize(samples[o.value]) : '–' }}</span>
         </div>
-        <p class="st-hint">จำเป็น ใช้เล่นเพลงตอนไม่มีเน็ต</p>
+        <p class="st-hint">{{ t('จำเป็น ใช้เล่นเพลงตอนไม่มีเน็ต') }}</p>
       </section>
 
       <section class="st-sec">
-        <h2>รายชื่อเพลง เนื้อเพลง และโน้ต</h2>
+        <h2>{{ t('รายชื่อเพลง เนื้อเพลง และโน้ต') }}</h2>
         <div class="st-li">
-          <span class="st-t">{{ offlineStatus.count ? `${offlineStatus.count.toLocaleString('th-TH')} เพลง` : 'รายการเพลง' }}<small v-if="offlineStatus.at">บันทึกล่าสุด {{ shortDate(offlineStatus.at) }}</small></span>
+          <span class="st-t">{{ offlineStatus.count ? t('{n} เพลง', { n: offlineStatus.count.toLocaleString('th-TH') }) : t('รายการเพลง') }}<small v-if="offlineStatus.at">{{ t('บันทึกล่าสุด {date}', { date: shortDate(offlineStatus.at) }) }}</small></span>
           <span class="st-sz">{{ idb != null ? fmtSize(idb) : '' }}</span>
         </div>
-        <p class="st-hint">จำเป็น ใช้เปิดเพลงตอนไม่มีเน็ต</p>
+        <p class="st-hint">{{ t('จำเป็น ใช้เปิดเพลงตอนไม่มีเน็ต') }}</p>
       </section>
     </template>
 
@@ -232,7 +235,7 @@ function removeAll(ev) {
         <h2 id="st-dlg-h">{{ ask.title }}</h2>
         <p id="st-dlg-p">{{ ask.text }}</p>
         <div class="st-btns">
-          <button type="button" data-test="dlg-cancel" @click="closeAsk">ไม่ลบ</button>
+          <button type="button" data-test="dlg-cancel" @click="closeAsk">{{ t('ไม่ลบ') }}</button>
           <button type="button" class="red" data-test="dlg-ok" @click="runAsk">{{ ask.ok }}</button>
         </div>
       </div>

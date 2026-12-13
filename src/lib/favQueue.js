@@ -12,6 +12,7 @@
 // Nothing leaves the device. Which favorites are ticked, the repeat mode and shuffle stay in localStorage.
 import { ref, computed, shallowRef } from 'vue'
 import { storeKey, getStored, putStored, isStored } from './favAudioStore.js'
+import { t } from './i18n.js'
 
 export const PICK_KEY = 'pleng.favQueue.skip' // the favorites NOT ticked (so a new ★ starts ticked)
 export const MODE_KEY = 'pleng.favQueue.mode'
@@ -359,7 +360,7 @@ async function playAt(i) {
   let url
   try { url = await renderUrl(song) } catch {
     if (my !== gen) return
-    errorText.value = `เตรียมเพลง ${song.title_th || ''} ไม่สำเร็จ — ข้ามไปเพลงถัดไป`
+    errorText.value = t('เตรียมเพลง {title} ไม่สำเร็จ — ข้ามไปเพลงถัดไป', { title: song.title_th || '' })
     const n = nextAfterEnd(i, queue.value.length, repeatMode.value === 'one' ? 'all' : repeatMode.value)
     return n == null || n === i ? stop() : playAt(n)
   }
@@ -464,8 +465,8 @@ function setMetadata(song) {
   const base = import.meta.env?.BASE_URL || '/'
   s.metadata = new window.MediaMetadata({
     title: [song.number, song.title_th].filter((x) => x != null && x !== '').join(' '),
-    artist: 'เพลง.พระคำ.ชีวิต',
-    album: 'เพลงที่ชอบ',
+    artist: t('เพลง.พระคำ.ชีวิต'),
+    album: t('เพลงที่ชอบ'),
     artwork: [
       { src: base + 'android-chrome-192x192.png', sizes: '192x192', type: 'image/png' },
       { src: base + 'android-chrome-512x512.png', sizes: '512x512', type: 'image/png' },

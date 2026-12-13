@@ -10,6 +10,7 @@
 import { computed } from 'vue'
 import { isFavorite, toggleFavorite, favorites } from '../lib/favorites.js'
 import { trackAction } from '../lib/analytics.js'
+import { t } from '../lib/i18n.js'
 
 const props = defineProps({
   id: { type: [String, Number], required: true },
@@ -19,8 +20,9 @@ const props = defineProps({
 // `favorites.value` read so the computed re-runs on every toggle (the store swaps the Set).
 const on = computed(() => (favorites.value, isFavorite(props.id)))
 const label = computed(() => {
-  const name = props.title ? ` ${props.title}` : ''
-  return on.value ? `เอา${name} ออกจากเพลงที่ชอบ` : `เก็บ${name} ไว้ในเพลงที่ชอบ`
+  const title = props.title
+  if (on.value) return title ? t('เอา {title} ออกจากเพลงที่ชอบ', { title }) : t('เอา ออกจากเพลงที่ชอบ')
+  return title ? t('เก็บ {title} ไว้ในเพลงที่ชอบ', { title }) : t('เก็บ ไว้ในเพลงที่ชอบ')
 })
 
 function toggle(e) {

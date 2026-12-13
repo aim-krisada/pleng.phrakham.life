@@ -1,4 +1,5 @@
 import { numberFootnoteStars } from './footnotes.js'
+import { t } from './i18n.js'
 import { syllableSlots, attackSlots, noteBoxKinds, parseNotes, beatCount, expectedBeats } from './notation.js'
 
 export function isV2(content) {
@@ -16,7 +17,7 @@ export function isV2(content) {
 // ARABIC digits: every other number the app puts on screen is Arabic, and the retired Thai form
 // even changed base mid-list ("ทำนอง ๑๐" at i=9 but "ทำนอง 11" at i=10).
 export function setCaption(i) {
-  return 'เนื้อร้องที่ ' + (i + 1)
+  return t('เนื้อร้องที่ {n}', { n: i + 1 })
 }
 
 // Is this stored text merely a caption the APP wrote, rather than something a person named?
@@ -166,7 +167,10 @@ export function toggleLangChoice(chosen, has, lang) {
 export function missingLangText(chosen, has) {
   const { missing } = shownLangs(chosen, has)
   if (!missing.length) return ''
-  return 'เพลงนี้ยังไม่มี ' + missing.map((l) => LANG_LABEL[l]).join(' · ') + ' · มี ' + orderLangs(has).map((l) => LANG_LABEL[l]).join(' · ')
+  return t('เพลงนี้ยังไม่มี {missing} · มี {has}', {
+    missing: missing.map((l) => LANG_LABEL[l]).join(' · '),
+    has: orderLangs(has).map((l) => LANG_LABEL[l]).join(' · '),
+  })
 }
 
 // A non-Thai line as it is shown under the notes: "trea" + "-sure" reads "trea-" · "sure",

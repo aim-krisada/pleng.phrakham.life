@@ -11,6 +11,7 @@
 // The app's ONE song-ordering rule (B131) — this file used to carry its own comparator.
 import { reactive } from 'vue'
 import { sortSongs, DEFAULT_SORT, DEFAULT_DIR } from './songSort.js'
+import { t } from './i18n.js'
 
 // The real books, in shelf order, with their display names.
 //
@@ -131,7 +132,7 @@ export function categoryName(code) {
 // เล่มไหน" — a search runs across every book, and "30." alone is in each of them).
 export function songBookName(song) {
   const c = songCategory(song)
-  return c ? categoryName(c) : 'ยังไม่จัดเล่ม'
+  return c ? categoryName(c) : t('ยังไม่จัดเล่ม')
 }
 
 // Tally songs per category + count the unclassified ones. Returns { counts: Map<code,n>,
@@ -187,7 +188,7 @@ export function orderedBooks(songs, { includeEmpty = false } = {}) {
   if (none > 0) {
     shelf.push({
       code: FALLBACK_KEY,
-      name: 'อื่นๆ / ยังไม่จัดเล่ม',
+      name: t('อื่นๆ / ยังไม่จัดเล่ม'),
       count: none,
       unfinished: noneUnfinished,
       fallback: true,

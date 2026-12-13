@@ -38,6 +38,7 @@ import { SITE_NAME } from '../lib/songName.js'
 import FavStar from '../components/FavStar.vue'
 import SongRow from '../components/SongRow.vue'
 import { songLangNames } from '../lib/songLangNames.js'
+import { t, uiLang } from '../lib/i18n.js'
 import { currentBook, noteBook } from '../lib/currentBook.js'
 import { trackSearch, trackSearchSelect, noteOpenFrom, trackAction } from '../lib/analytics.js'
 
@@ -79,7 +80,7 @@ function moveSong(i, d) {
   const to = moveFavorite(ids, i, d)
   if (to === i) return
   const s = favList.value[to]
-  moveNote.value = `ย้าย ${s?.title_th || ''} ไปลำดับที่ ${to + 1}`
+  moveNote.value = t('ย้าย {title} ไปลำดับที่ {n}', { title: s?.title_th || '', n: to + 1 })
   const want = d < 0 && to > 0 ? 'up' : d > 0 && to < ids.length - 1 ? 'down' : d < 0 ? 'down' : 'up'
   nextTick(() => document.querySelector(`[data-move="${want}-${ids[i]}"]`)?.focus())
 }
@@ -87,7 +88,7 @@ function moveSong(i, d) {
 function removeSong(s) {
   const i = favList.value.findIndex((x) => x.id === s.id)
   toggleFavorite(s.id)
-  moveNote.value = `เอา ${s.title_th || ''} ออกจากเพลงที่ชอบแล้ว`
+  moveNote.value = t('เอา {title} ออกจากเพลงที่ชอบแล้ว', { title: s.title_th || '' })
   nextTick(() => {
     const btns = document.querySelectorAll('[data-test="fq-remove"]')
     ;(btns[Math.min(i, btns.length - 1)] || document.querySelector('[data-test="fq-order"]'))?.focus()
@@ -100,10 +101,10 @@ function nowOf(s) {
 }
 // "กำลังเตรียมเพลง 45%" on the song being made — the one about to play, or one prepared ahead
 function noteOf(s) {
-  if (nowOf(s) === 'preparing') return `กำลังเตรียมเพลง ${prepPct.value}%`
+  if (nowOf(s) === 'preparing') return t('กำลังเตรียมเพลง {n}%', { n: prepPct.value })
   if (keptIds.value.has(String(s.id)) || qStatus.value === 'idle') return ''
   const f = prep.value[String(s.id)]
-  return f > 0 && f < 1 ? `กำลังเตรียมเพลง ${Math.round(f * 100)}%` : ''
+  return f > 0 && f < 1 ? t('กำลังเตรียมเพลง {n}%', { n: Math.round(f * 100) }) : ''
 }
 // ✓ อยู่ในเครื่อง — the songs whose sound, with the instrument chosen now, is kept on this device
 // (a computed: the fingerprints are worked out again only when the kept list or the sound choice changes)
@@ -456,9 +457,9 @@ function sortArrow(id) {
 // ปุ่มอีกอัน   → "เรียงตาม ชื่อเพลง" เฉย ๆ (กดแล้วเริ่มที่น้อยไปมาก ไม่ใช่กลับทิศ จะสัญญาว่ากลับทิศไม่ได้)
 // คำบอกทิศมาจาก songSort.js แยกตามวิธีเรียง — "น้อยไปมาก" ใช้กับเลข "ก ไป ฮ" ใช้กับชื่อ
 function sortAria(o) {
-  if (sortState.value.by !== o.id) return `เรียงตาม ${o.label}`
+  if (sortState.value.by !== o.id) return t('เรียงตาม {sort}', { sort: t(o.label) })
   const dir = sortState.value.dir
-  return `เรียงตาม ${o.label} ${dirLabel(o.id, dir)} — กดเพื่อสลับเป็น ${dirLabel(o.id, flipDir(dir))}`
+  return t('เรียงตาม {sort} {dir} — กดเพื่อสลับเป็น {other}', { sort: t(o.label), dir: dirLabel(o.id, dir), other: dirLabel(o.id, flipDir(dir)) })
 }
 const activeBookMeta = computed(() => shelf.value.find((b) => b.code === activeBook.value) || null)
 
@@ -467,8 +468,8 @@ const activeBookMeta = computed(() => shelf.value.find((b) => b.code === activeB
 // while 100+ songs sit unverified. (Wording is a suggestion — PM/P'Aim can adjust.)
 const booksEmptyMsg = computed(() =>
   !loggedIn.value && songs.value.length
-    ? 'เพลงกำลังอยู่ระหว่างตรวจทาน จะเปิดให้ชมเร็วๆ นี้'
-    : 'ยังไม่มีเพลงในระบบ',
+    ? t('เพลงกำลังอยู่ระหว่างตรวจทาน จะเปิดให้ชมเร็วๆ นี้')
+    : t('ยังไม่มีเพลงในระบบ'),
 )
 
 // ---- search results (existing flat list, narrowed by the review facets) ----
@@ -497,8 +498,8 @@ const results = computed(() => {
 // song from another book does not come up), or the whole catalog on the landing.
 const searchPlaceholder = computed(() =>
   activeBook.value && activeBookMeta.value
-    ? `ค้นในเล่ม ${activeBookMeta.value.name}…`
-    : 'ค้นหา: ชื่อเพลง หมายเลข เนื้อร้อง คีย์ หรือโน้ตตัวเลข (เช่น 5 5 6 1)',
+    ? t('ค้นในเล่ม {book}…', { book: activeBookMeta.value.name })
+    : t('ค้นหา: ชื่อเพลง หมายเลข เนื้อร้อง คีย์ หรือโน้ตตัวเลข (เช่น 5 5 6 1)'),
 )
 
 // 717 — the preview line, and WHICH set of words it was taken from.
@@ -525,7 +526,7 @@ function snip(s) {
 // so the card can never disagree with the reader tabs, the print heading or the editor.
 function foundInLabel(s) {
   const i = snip(s).set
-  return 'พบใน ' + lyricSetName(s.content?.lyricSets?.[i], i)
+  return t('พบใน {name}', { name: lyricSetName(s.content?.lyricSets?.[i], i) })
 }
 
 function openBook(code) {
@@ -548,20 +549,20 @@ function backToBooks() {
 //   เพลงที่ชอบ → ONE link with the starred songs (lib/favLink.js), opened as รายการที่ส่งมา elsewhere ·
 //   none starred → the site · a เล่ม → that เล่ม · a list someone sent → the same list · else → the site.
 watch(
-  () => [level.value, activeBook.value, favList.value, route.query?.fav, searching.value, showList.value],
+  () => [level.value, activeBook.value, favList.value, route.query?.fav, searching.value, showList.value, uiLang.value],
   () => {
     const root = siteRoot()
-    let t = null
-    if (searching.value || showList.value) t = null
+    let share = null
+    if (searching.value || showList.value) share = null
     else if (level.value === 'fav' && favCount.value) {
-      t = { url: favListLink(favList.value.map((s) => s.id), root), title: `เพลงที่ชอบ ${favCount.value} เพลง · ${SITE_NAME}` }
+      share = { url: favListLink(favList.value.map((s) => s.id), root), title: t('เพลงที่ชอบ {n} เพลง · {site}', { n: favCount.value, site: SITE_NAME }) }
     } else if (level.value === 'import' && incoming.value.ok) {
-      t = { url: favListLink(incoming.value.ids, root), title: `รายการเพลง ${incoming.value.ids.length} เพลง · ${SITE_NAME}` }
+      share = { url: favListLink(incoming.value.ids, root), title: t('รายการเพลง {n} เพลง · {site}', { n: incoming.value.ids.length, site: SITE_NAME }) }
     } else if (level.value === 'songs' && activeBook.value) {
       const name = activeBookMeta.value?.name
-      t = { url: `${root.endsWith('/') ? root : root + '/'}#/?book=${encodeURIComponent(activeBook.value)}`, title: name ? `${name} · ${SITE_NAME}` : SITE_NAME }
+      share = { url: `${root.endsWith('/') ? root : root + '/'}#/?book=${encodeURIComponent(activeBook.value)}`, title: name ? `${name} · ${SITE_NAME}` : SITE_NAME }
     }
-    pageShare.value = t
+    pageShare.value = share
   },
   { immediate: true, flush: 'post' },
 )
@@ -674,10 +675,10 @@ onMounted(async () => {
         @blur="dropRing"
       />
       <p v-if="dbError" class="muted db-note">
-        ยังเชื่อมต่อฐานข้อมูลไม่ได้ — แสดงเพลงตัวอย่างไปก่อน
+        {{ t('ยังเชื่อมต่อฐานข้อมูลไม่ได้ — แสดงเพลงตัวอย่างไปก่อน') }}
       </p>
       <p v-else-if="offlineSince" class="muted db-note" data-test="offline-note">
-        ไม่มีอินเทอร์เน็ต — แสดงเพลงที่เก็บไว้ในเครื่อง (ล่าสุด {{ savedDateLabel(offlineSince) }})
+        {{ t('ไม่มีอินเทอร์เน็ต — แสดงเพลงที่เก็บไว้ในเครื่อง (ล่าสุด {date})', { date: savedDateLabel(offlineSince) }) }}
       </p>
       <!-- ===== แถบ "งานของฉัน" — เห็นเฉพาะเมื่อล็อกอินแล้ว (พี่เปา 30 ก.ค. บรรทัด 227) =====
            หน้าของคนที่ยังไม่ล็อกอินไม่เปลี่ยนแม้แต่ตัวอักษรเดียว: ทั้งบล็อกนี้ v-if="showWorkBar".
@@ -729,7 +730,7 @@ onMounted(async () => {
       </div>
     </div>
 
-    <p v-if="loading" class="muted">กำลังโหลด…</p>
+    <p v-if="loading" class="muted">{{ t('กำลังโหลด…') }}</p>
 
     <!-- ===== รอตรวจ · รายการงานร่างที่คนอื่นส่งมา — อยู่ในหน้าแรกแล้ว ไม่กระเด็นออกไป =====
          เรียบง่ายที่สุดตามที่สั่ง: เลข + ชื่อ + วันที่ส่ง · กดแถวแล้วเข้าไปทำงานต่อในหน้าแก้ไข
@@ -766,9 +767,9 @@ onMounted(async () => {
         <!-- หัวข้อบอกตรง ๆ ว่ากำลังดูอะไรอยู่: ค้นหา / เฉพาะที่ยังทำไม่เสร็จ (+ ชื่อเล่มถ้าจำกัดเล่ม)
              ⛔ ห้ามค้างคำว่า "ผลการค้นหา" ตอนที่ไม่มีใครค้นอะไร — คนจะไม่รู้ว่าทำไมได้รายการนี้มา -->
         <!-- ใบ v3/pleng#189 — inside a เล่ม the cards carry no book chip, so the heading names the เล่ม -->
-        <h2 v-if="searching">ผลการค้นหา{{ activeBookMeta ? ' · ' + activeBookMeta.name : '' }}</h2>
+        <h2 v-if="searching">{{ activeBookMeta ? t('ผลการค้นหา · {book}', { book: activeBookMeta.name }) : t('ผลการค้นหา') }}</h2>
         <h2 v-else>{{ W.unfinished }}{{ activeBookMeta ? ' · ' + activeBookMeta.name : ' · ทุกเล่ม' }}</h2>
-        <span class="count muted" aria-live="polite">{{ results.length }} เพลง</span>
+        <span class="count muted" aria-live="polite">{{ t('{n} เพลง', { n: results.length }) }}</span>
         <!-- ทางออก: กลับไปหน้าแรก/เข้าเล่ม โดยไม่ต้องไปงมปิดสวิตช์เอง (ปิดสวิตช์ก็ยังทำได้อยู่) -->
         <button v-if="!searching" type="button" class="crumb" @click="clearUnfinished">
           ← {{ activeBookMeta ? 'ดูทั้งเล่ม' : 'เล่มทั้งหมด' }}
@@ -810,7 +811,7 @@ onMounted(async () => {
               <span v-if="!activeBook" class="key-chip book-chip">{{ songBookName(s) }}</span>
               <!-- พี่เอม 17 พ.ย. 2569 — which languages the song has; only when it has more than one
                    (a Thai-only song shows nothing, like the language buttons on the song page · ใบ 158 AC 2) -->
-              <span v-if="langNames(s)" class="key-chip lang-chip" :aria-label="'ภาษา ' + langNames(s)">{{ langNames(s) }}</span>
+              <span v-if="langNames(s)" class="key-chip lang-chip" :aria-label="t('ภาษา {langs}', { langs: langNames(s) })">{{ langNames(s) }}</span>
               <span class="key-chip">Key {{ s.content.key }}</span>
             </span>
           </div>
@@ -820,13 +821,13 @@ onMounted(async () => {
                set N" label. Only one of them ever shows: the label already implies the song has
                more than one set, so printing the count beside it is noise. -->
           <div v-if="lyricSetCount(s) && !snip(s).set" class="lset-tag muted">
-            ♪ ทำนองเดียวกัน · {{ lyricSetCount(s) }} ชุดเนื้อร้อง
+            {{ t('♪ ทำนองเดียวกัน · {n} ชุดเนื้อร้อง', { n: lyricSetCount(s) }) }}
           </div>
           <div v-if="snip(s).set" class="found-in">{{ foundInLabel(s) }}</div>
           <div v-if="snip(s).text" class="muted">{{ snip(s).text }}…</div>
           <div v-if="s.theme" class="theme-tag muted">{{ s.theme }}</div>
           <div v-if="songRefLabels(s).length" class="src-tag muted">
-            แหล่งเพลง: {{ songRefLabels(s).join(' · ') }}
+            {{ t('แหล่งเพลง: {refs}', { refs: songRefLabels(s).join(' · ') }) }}
           </div>
           <div v-if="s.scripture" class="scripture-tag muted">📖 {{ s.scripture }}</div>
         </router-link>
@@ -840,7 +841,7 @@ onMounted(async () => {
         ><span aria-hidden="true">✏️</span></button>
         </div>
       </div>
-      <p v-if="results.length === 0" class="muted empty" aria-live="polite">ไม่พบเพลงที่ค้นหา</p>
+      <p v-if="results.length === 0" class="muted empty" aria-live="polite">{{ t('ไม่พบเพลงที่ค้นหา') }}</p>
     </section>
 
     <!-- The old in-catalog "ยังไม่ตรวจ" queue section lived here. It listed published songs
@@ -862,16 +863,16 @@ onMounted(async () => {
            (songSort.js เป็นตัวจริงที่เดียว) · "เรียงตาม" เป็นชื่อกลุ่มให้ตัวช่วยอ่านจอ และ
            aria-pressed บอกว่าอันไหนกำลังใช้ -->
       <div class="book-bar">
-        <button type="button" class="crumb" @click="backToBooks">← เล่มทั้งหมด</button>
+        <button type="button" class="crumb" @click="backToBooks">{{ t('← เล่มทั้งหมด') }}</button>
         <h2>{{ activeBookMeta ? activeBookMeta.name : '' }}</h2>
-        <span class="count muted">{{ inBook.length }} เพลง</span>
+        <span class="count muted">{{ t('{n} เพลง', { n: inBook.length }) }}</span>
         <span v-if="loggedIn" class="count progress" aria-live="polite">
           ✓ {{ W.done }} {{ bookProgress.verified }} / {{ bookProgress.total }}
         </span>
         <!-- ใบ v3/pleng#182 — ผู้อนุมัติใส่เลขเพลงทั้งเล่มในหน้าเดียว (views/BookNumbers.vue) -->
         <router-link v-if="canApprove" :to="`/numbers/${activeBook}`" class="facet-chip book-numbers" data-test="book-numbers">ใส่เลขเพลง</router-link>
         <div class="sort-row">
-          <span :id="`sort-label-${activeBook}`" class="sort-label muted">เรียงตาม</span>
+          <span :id="`sort-label-${activeBook}`" class="sort-label muted">{{ t('เรียงตาม') }}</span>
           <div class="sort-btns" role="group" :aria-labelledby="`sort-label-${activeBook}`">
             <button
               v-for="o in PICKABLE_SORTS"
@@ -883,7 +884,7 @@ onMounted(async () => {
               :aria-label="sortAria(o)"
               :title="sortAria(o)"
               @click="pickSort(o.id)"
-            >{{ o.label
+            >{{ t(o.label)
               }}<span v-if="sortState.by === o.id" class="sort-arrow" aria-hidden="true">{{ sortArrow(o.id) }}</span></button>
           </div>
         </div>
@@ -892,23 +893,23 @@ onMounted(async () => {
         <!-- one row piece for every list of songs (SongRow.vue · พี่เอม 18 พ.ย. 2569) -->
         <SongRow v-for="s in inBook" :key="s.id" :song="s" :logged-in="loggedIn" from="book" />
       </div>
-      <p v-if="inBook.length === 0" class="muted empty">ยังไม่มีเพลงในเล่มนี้</p>
+      <p v-if="inBook.length === 0" class="muted empty">{{ t('ยังไม่มีเพลงในเล่มนี้') }}</p>
     </section>
 
     <!-- ===== รายการที่ส่งมา (ใบ v3/pleng#153) — a link opened on this device. Shown first, stored only on
          เก็บเข้าเพลงที่ชอบ. Broken link → say so and touch nothing (AC 7). ===== -->
     <section v-else-if="level === 'import'" data-test="fav-import">
       <div class="book-bar">
-        <button type="button" class="crumb" @click="backToBooks">← เล่มทั้งหมด</button>
-        <h2>รายการเพลงที่ส่งมา</h2>
-        <span v-if="incoming.ok" class="count muted">{{ incomingSongs.length }} เพลง</span>
+        <button type="button" class="crumb" @click="backToBooks">{{ t('← เล่มทั้งหมด') }}</button>
+        <h2>{{ t('รายการเพลงที่ส่งมา') }}</h2>
+        <span v-if="incoming.ok" class="count muted">{{ t('{n} เพลง', { n: incomingSongs.length }) }}</span>
       </div>
       <p v-if="!incoming.ok" class="muted empty" role="alert" data-test="fav-bad-link">
-        ลิงก์นี้เปิดรายการไม่ได้ — ลองขอลิงก์ใหม่จากคนที่ส่งมา เพลงที่ชอบในเครื่องนี้ยังอยู่ครบ
+        {{ t('ลิงก์นี้เปิดรายการไม่ได้ — ลองขอลิงก์ใหม่จากคนที่ส่งมา เพลงที่ชอบในเครื่องนี้ยังอยู่ครบ') }}
       </p>
       <template v-else>
         <p v-if="incomingMissing > 0" class="muted db-note" data-test="fav-missing">
-          ไม่พบ {{ incomingMissing }} เพลงในเว็บแล้ว — ข้ามเพลงนั้นไป
+          {{ t('ไม่พบ {n} เพลงในเว็บแล้ว — ข้ามเพลงนั้นไป', { n: incomingMissing }) }}
         </p>
         <div class="fav-actions">
           <button
@@ -918,10 +919,10 @@ onMounted(async () => {
             data-test="fav-take"
             :disabled="!incomingSongs.length"
             @click="takeIn"
-          >★ เก็บเข้าเพลงที่ชอบ</button>
+          >{{ t('★ เก็บเข้าเพลงที่ชอบ') }}</button>
           <template v-else>
-            <p class="fav-note" role="status" data-test="fav-taken">เก็บแล้ว {{ importDone }} เพลง</p>
-            <button type="button" class="facet-chip" data-test="fav-go" @click="openFav">ไปที่เพลงที่ชอบ ›</button>
+            <p class="fav-note" role="status" data-test="fav-taken">{{ t('เก็บแล้ว {n} เพลง', { n: importDone }) }}</p>
+            <button type="button" class="facet-chip" data-test="fav-go" @click="openFav">{{ t('ไปที่เพลงที่ชอบ ›') }}</button>
           </template>
         </div>
         <div class="song-list">
@@ -934,13 +935,13 @@ onMounted(async () => {
          Un-starring here takes the row away at once (AC 2). Empty → say what to do (AC 6, มาตรฐาน ก-08). -->
     <section v-else-if="level === 'fav'" data-test="fav-view">
       <div class="book-bar">
-        <button type="button" class="crumb" @click="backToBooks">← เล่มทั้งหมด</button>
-        <h2>เพลงที่ชอบ</h2>
-        <span class="count muted" aria-live="polite">{{ favCount }} เพลง</span>
+        <button type="button" class="crumb" @click="backToBooks">{{ t('← เล่มทั้งหมด') }}</button>
+        <h2>{{ t('เพลงที่ชอบ') }}</h2>
+        <span class="count muted" aria-live="polite">{{ t('{n} เพลง', { n: favCount }) }}</span>
       </div>
       <p class="sr-only" aria-live="polite">{{ moveNote }}</p>
       <p v-if="!storageOk" class="muted db-note" data-test="fav-nostore">
-        เครื่องนี้จำเพลงที่ชอบไว้ไม่ได้ — ดาวที่กดจะหายเมื่อปิดเว็บ
+        {{ t('เครื่องนี้จำเพลงที่ชอบไว้ไม่ได้ — ดาวที่กดจะหายเมื่อปิดเว็บ') }}
       </p>
       <!-- ▶ เล่นเพลงที่ชอบต่อกัน (พี่เอม 13 ธ.ค. 2569) — ติ๊กเลือกเพลง · วน 3 แบบ · สลับ · เล่นต่อตอนปิดจอ
            (lib/favQueue.js). ช่องติ๊กเป็นพี่น้องของแถว ⛔ ไม่อยู่ในลิงก์ — กดติ๊กไม่เปิดเพลง -->
@@ -953,30 +954,30 @@ onMounted(async () => {
             type="checkbox"
             :checked="pickedSongs.length === favCount"
             :indeterminate.prop="pickedSongs.length > 0 && pickedSongs.length < favCount"
-            aria-label="เลือกทุกเพลง"
+            :aria-label="t('เลือกทุกเพลง')"
             data-test="fq-all"
             @change="pickAll($event.target.checked)"
           >
-          <span>ทั้งหมด</span>
+          <span>{{ t('ทั้งหมด') }}</span>
         </label>
         <button
           type="button" class="facet-chip fq-order" :class="{ on: ordering }" :aria-pressed="ordering"
           data-test="fq-order" @click="ordering = !ordering"
-        ><Icon :name="ordering ? 'check' : 'pencil'" :size="16" /><span>{{ ordering ? 'เสร็จ' : 'แก้ไข' }}</span></button>
+        ><Icon :name="ordering ? 'check' : 'pencil'" :size="16" /><span>{{ ordering ? t('เสร็จ') : t('แก้ไข') }}</span></button>
       </div>
       <div class="song-list">
         <!-- ปกติ: ☑ เลือกว่าเล่นเพลงไหน · แก้ไข: ⊖ เอาออกจากเพลงที่ชอบ + ▲ ▼ ย้าย (แบบโหมดแก้ไขของ iPhone — ระหว่างแก้ไข
              ช่องติ๊กพักไว้ ชื่อเพลงจึงยังกว้างพอ) · ไม่มี ★ ทุกแถว เพราะทุกเพลงในหน้านี้เป็นเพลงที่ชอบอยู่แล้ว -->
         <div v-for="(s, i) in favList" :key="s.id" class="fq-row">
           <button
-            v-if="ordering" type="button" class="fq-remove" :aria-label="`เอา ${s.title_th} ออกจากเพลงที่ชอบ`"
-            :title="`เอาออกจากเพลงที่ชอบ`" data-test="fq-remove" @click="removeSong(s)"
+            v-if="ordering" type="button" class="fq-remove" :aria-label="t('เอา {title} ออกจากเพลงที่ชอบ', { title: s.title_th })"
+            :title="t('เอาออกจากเพลงที่ชอบ')" data-test="fq-remove" @click="removeSong(s)"
           ><Icon name="minus-circle" :size="24" /></button>
-          <label v-else class="fq-tick" :title="`เล่นเพลง ${s.title_th}`">
+          <label v-else class="fq-tick" :title="t('เล่นเพลง {title}', { title: s.title_th })">
             <input
               type="checkbox"
               :checked="isPicked(s.id)"
-              :aria-label="`เล่นเพลง ${s.title_th} ในรายการ`"
+              :aria-label="t('เล่นเพลง {title} ในรายการ', { title: s.title_th })"
               data-test="fq-tick"
               @change="setPicked(s.id, $event.target.checked)"
             >
@@ -984,18 +985,18 @@ onMounted(async () => {
           <SongRow :song="s" :logged-in="loggedIn" from="fav" :star="false" :now="nowOf(s)" :note="noteOf(s)" :kept="keptIds.has(String(s.id))" />
           <div v-if="ordering" class="fq-move">
             <button
-              type="button" :disabled="i === 0" :aria-label="`ย้าย ${s.title_th} ขึ้น`" :data-move="`up-${s.id}`"
+              type="button" :disabled="i === 0" :aria-label="t('ย้าย {title} ขึ้น', { title: s.title_th })" :data-move="`up-${s.id}`"
               data-test="fq-up" @click="moveSong(i, -1)"
             ><Icon name="chevron-up" :size="22" /></button>
             <button
-              type="button" :disabled="i === favList.length - 1" :aria-label="`ย้าย ${s.title_th} ลง`" :data-move="`down-${s.id}`"
+              type="button" :disabled="i === favList.length - 1" :aria-label="t('ย้าย {title} ลง', { title: s.title_th })" :data-move="`down-${s.id}`"
               data-test="fq-down" @click="moveSong(i, 1)"
             ><Icon name="chevron-down" :size="22" /></button>
           </div>
         </div>
       </div>
       <p v-if="favCount === 0" class="muted empty" data-test="fav-empty">
-        ยังไม่มีเพลงที่ชอบ กดดาว ☆ ที่เพลงเพื่อเก็บไว้ที่นี่
+        {{ t('ยังไม่มีเพลงที่ชอบ กดดาว ☆ ที่เพลงเพื่อเก็บไว้ที่นี่') }}
       </p>
     </section>
 
@@ -1010,8 +1011,8 @@ onMounted(async () => {
              people find it before they have starred anything (the list itself explains how). -->
         <div v-if="shelf.length" class="book-row-wrap fav-shelf">
           <button type="button" class="book-row" data-test="fav-open" @click="openFav">
-            <span class="bk-name"><span class="fav-glyph" aria-hidden="true">★</span> เพลงที่ชอบ</span>
-            <span class="bk-count">{{ favCount }} เพลง</span>
+            <span class="bk-name"><span class="fav-glyph" aria-hidden="true">★</span> {{ t('เพลงที่ชอบ') }}</span>
+            <span class="bk-count">{{ t('{n} เพลง', { n: favCount }) }}</span>
             <span class="chev" aria-hidden="true">›</span>
           </button>
         </div>
@@ -1023,7 +1024,7 @@ onMounted(async () => {
         >
           <button type="button" class="book-row" @click="openBook(b.code)">
             <span class="bk-name">{{ b.name }}</span>
-            <span class="bk-count">{{ b.count }} เพลง</span>
+            <span class="bk-count">{{ t('{n} เพลง', { n: b.count }) }}</span>
             <span class="chev" aria-hidden="true">›</span>
           </button>
           <!-- ③ "ในแต่ละเล่มอ่ะ มีที่ยังไม่เสร็จอ่ะ ... เท่าไหร่" (พี่เปา บรรทัด 227).
