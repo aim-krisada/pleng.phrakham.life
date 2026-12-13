@@ -6,12 +6,13 @@
 import { computed, watch, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import Icon from './Icon.vue'
-import { active, current, index, queue, status, position, duration, errorText, repeatMode, REPEAT_LABEL, cycleRepeat, togglePause, next, prev, stop } from '../lib/favQueue.js'
+import { active, current, index, queue, status, position, duration, errorText, prepPct, repeatMode, REPEAT_LABEL, cycleRepeat, togglePause, next, prev, stop } from '../lib/favQueue.js'
 
 const props = defineProps({ hidden: { type: Boolean, default: false } })
 const router = useRouter()
 const show = computed(() => active.value && !props.hidden)
-const pct = computed(() => (duration.value > 0 ? Math.min(100, (position.value / duration.value) * 100) : 0))
+// while a song is being made the line fills with how far that has got, then with how far the song has played
+const pct = computed(() => (status.value === 'preparing' ? prepPct.value : duration.value > 0 ? Math.min(100, (position.value / duration.value) * 100) : 0))
 const title = computed(() => [current.value?.number, current.value?.title_th].filter((x) => x != null && x !== '').join(' '))
 const playingNow = computed(() => status.value === 'playing')
 
@@ -25,13 +26,13 @@ function openSong() { if (current.value) router.push(`/song/${current.value.id}`
 
 <template>
   <div v-if="show" class="fq-spacer" aria-hidden="true" />
-  <div v-if="show" class="fq-mini" role="region" aria-label="กำลังเล่นเพลงที่ชอบ" data-test="fq-mini">
+  <div v-if="show" class="fq-mini" :class="{ prep: status === 'preparing' }" role="region" aria-label="กำลังเล่นเพลงที่ชอบ" data-test="fq-mini">
     <div class="fq-prog" aria-hidden="true"><div :style="{ width: pct + '%' }" /></div>
     <div class="fq-row">
       <button type="button" class="fq-info" :title="`เปิดเพลง ${title}`" @click="openSong">
         <span class="fq-title">{{ title }}</span>
-        <span class="fq-sub" aria-live="polite">
-          {{ status === 'preparing' ? 'กำลังเตรียมเพลง…' : `เพลง ${index + 1} จาก ${queue.length}` }}
+        <span class="fq-sub">
+          เพลง {{ index + 1 }}/{{ queue.length }}<template v-if="status === 'preparing'"> · กำลังเตรียมเพลง {{ prepPct }}%</template>
           <template v-if="errorText"> · {{ errorText }}</template>
         </span>
       </button>
@@ -58,7 +59,8 @@ function openSong() { if (current.value) router.push(`/song/${current.value.id}`
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 .fq-prog { height: 3px; background: var(--line); }
-.fq-prog > div { height: 3px; background: var(--brand); }
+.fq-prog > div { height: 3px; background: var(--brand); transition: width 0.3s; }
+.fq-mini.prep .fq-prog > div { background: var(--muted); }
 .fq-row { display: flex; align-items: center; gap: 2px; max-width: var(--container); margin: 0 auto; padding: 4px 8px; }
 .fq-info {
   flex: 1 1 auto; min-width: 0; min-height: var(--touch-min); text-align: left; font: inherit;

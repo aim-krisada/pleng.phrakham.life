@@ -11,6 +11,7 @@
 //
 // Nothing leaves the device. Which favorites are ticked, the repeat mode and shuffle stay in localStorage.
 import { ref, computed } from 'vue'
+import { storeKey, getStored, putStored } from './favAudioStore.js'
 
 export const PICK_KEY = 'pleng.favQueue.skip' // the favorites NOT ticked (so a new ★ starts ticked)
 export const MODE_KEY = 'pleng.favQueue.mode'
@@ -106,6 +107,12 @@ export const errorText = ref('')
 export const position = ref(0) // seconds
 export const duration = ref(0)
 export const current = computed(() => queue.value[index.value] || null)
+// กำลังเตรียมเพลงไปกี่ % (พี่เอม 13 ธ.ค. 2569 "กด play แล้วควรมี feedback ว่ากำลังทำเพลงอยู่ กี่เปอร์เซ็นต์")
+// song id → 0..1. The samples are ~the first 30%, the render the rest.
+export const prep = ref({})
+export const prepPct = computed(() => Math.round(((current.value && prep.value[String(current.value.id)]) || 0) * 100))
+function setPrep(id, f) { prep.value = { ...prep.value, [String(id)]: Math.max(0, Math.min(1, f)) } }
+export const stageFraction = ({ stage, fraction }) => (stage === 'load' ? 0.3 * fraction : 0.3 + 0.7 * fraction)
 export const active = computed(() => status.value !== 'idle' && queue.value.length > 0)
 
 let audio = null
@@ -133,16 +140,34 @@ function el() {
 }
 
 async function renderUrl(song) {
-  const key = String(song.id)
-  if (cache.has(key)) return cache.get(key)
+  const id = String(song.id)
+  if (cache.has(id)) return cache.get(id)
   const p = (async () => {
+    const opts = { sampleRate: 44100, songId: song.id, ...soundFor(song) }
+    const key = storeKey(song, opts)
+    // made before on this device → play the kept file at once
+    const kept = await getStored(key)
+    if (kept) { setPrep(id, 1); return URL.createObjectURL(kept) }
+    setPrep(id, 0)
     const { renderSongToBuffer } = await import('./audioExport.js')
-    const buf = await renderSongToBuffer(song.content, { sampleRate: 44100, songId: song.id, ...soundFor(song) })
-    const blob = new Blob([pcmToWav(buf.getChannelData(0), buf.sampleRate)], { type: 'audio/wav' })
-    return URL.createObjectURL(blob)
+    const buf = await renderSongToBuffer(song.content, { ...opts, onProgress: (e) => setPrep(id, stageFraction(e)) })
+    setPrep(id, 1)
+    keepOnDevice(key, buf)
+    return URL.createObjectURL(new Blob([pcmToWav(buf.getChannelData(0), buf.sampleRate)], { type: 'audio/wav' }))
   })()
-  cache.set(key, p)
-  try { return await p } catch (e) { cache.delete(key); throw e }
+  cache.set(id, p)
+  try { return await p } catch (e) { cache.delete(id); throw e }
+}
+
+// Shrink a just-made song to MP3 and keep it (lib/favAudioStore.js) — one at a time, after the song has
+// started, so it never holds up the sound. A failure only means it is made again next time.
+let keepChain = Promise.resolve()
+function keepOnDevice(key, buf) {
+  keepChain = keepChain.then(async () => {
+    const { floatToInt16, encodePcmToMp3 } = await import('./audioExport.js')
+    const blob = await encodePcmToMp3(floatToInt16(buf.getChannelData(0)), { sampleRate: buf.sampleRate, kbps: 96, onProgress: () => {} }) // a listener makes it pause now and then, so the page stays smooth
+    await putStored(key, blob)
+  }).catch(() => {})
 }
 
 // keep only the current song's file and the next one — a song is a few MB

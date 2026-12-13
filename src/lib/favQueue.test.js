@@ -55,3 +55,30 @@ describe('ไฟล์เสียง WAV', () => {
     expect(v.getInt16(48, true)).toBe(-32768)
   })
 })
+
+import { stageFraction } from './favQueue.js'
+import { renderWithProgress } from './audioExport.js'
+describe('กำลังเตรียมเพลงกี่ %', () => {
+  it('samples are the first 30%, the render the rest', () => {
+    expect(stageFraction({ stage: 'load', fraction: 0 })).toBe(0)
+    expect(stageFraction({ stage: 'load', fraction: 1 })).toBeCloseTo(0.3)
+    expect(stageFraction({ stage: 'render', fraction: 0.5 })).toBeCloseTo(0.65)
+    expect(stageFraction({ stage: 'render', fraction: 1 })).toBe(1)
+  })
+  it('the render reports 0 → 20 steps → 1, pausing the render at each step', async () => {
+    const seen = []
+    const suspends = []
+    const ctx = {
+      suspend: (t) => { const p = Promise.resolve(); suspends.push(t); return p },
+      resume: () => {},
+      startRendering: async () => { await Promise.resolve(); await Promise.resolve(); return 'BUF' },
+    }
+    const buf = await renderWithProgress(ctx, 44100 * 10, 44100, (e) => seen.push(e.fraction))
+    expect(buf).toBe('BUF')
+    expect(suspends).toHaveLength(19)
+    expect(suspends[0]).toBeCloseTo(0.5)
+    expect(seen[0]).toBe(0)
+    expect(seen.at(-1)).toBe(1)
+    expect(seen.length).toBeGreaterThan(10)
+  })
+})
