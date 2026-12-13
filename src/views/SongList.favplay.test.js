@@ -121,7 +121,11 @@ describe('เพลงที่ชอบ — เล่นต่อกัน', ()
   it('จัดลำดับ shows ▲ ▼ per song; ▼ on the first moves it down, and ▶ plays the new order', async () => {
     const w = await openFav()
     expect(w.find('[data-test="fq-up"]').exists()).toBe(false)
+    expect(w.find('[data-test="fav-star"]').exists()).toBe(false) // no ★ on each row in this list
     await w.find('[data-test="fq-order"]').trigger('click')
+    expect(w.find('[data-test="fq-order"]').text()).toBe('เสร็จ')
+    expect(w.findAll('[data-test="fq-tick"]')).toHaveLength(0) // ticks rest while editing
+    expect(w.findAll('[data-test="fq-remove"]')).toHaveLength(3)
     expect(w.findAll('[data-test="fq-up"]')[0].attributes('disabled')).toBeDefined()
     expect(w.findAll('[data-test="fq-down"]').at(-1).attributes('disabled')).toBeDefined()
     await w.findAll('[data-test="fq-down"]')[0].trigger('click')

@@ -86,12 +86,16 @@ describe('home — ★ เพลงที่ชอบ', () => {
     expect(titles).toEqual(['กางเขน', 'สรรเสริญ'])
   })
 
-  it('AC 2 — un-starring inside เพลงที่ชอบ takes the row away at once', async () => {
+  // ★ is not on each row here any more (every song in this list is a favourite · G + N 13 ธ.ค. 2569):
+  // taking one out is ⊖ in แก้ไข mode
+  it('AC 2 — taking a song out inside เพลงที่ชอบ takes the row away at once', async () => {
     toggleFavorite('s2')
     const w = await mountList()
     await w.find('[data-test="fav-open"]').trigger('click')
     expect(w.findAll('[data-test="fav-view"] .song-row')).toHaveLength(1)
-    await w.find('[data-test="fav-view"] [data-test="fav-star"]').trigger('click')
+    expect(w.find('[data-test="fav-view"] [data-test="fav-star"]').exists()).toBe(false)
+    await w.find('[data-test="fq-order"]').trigger('click')
+    await w.find('[data-test="fav-view"] [data-test="fq-remove"]').trigger('click')
     expect(w.findAll('[data-test="fav-view"] .song-row')).toHaveLength(0)
     expect(w.find('[data-test="fav-empty"]').exists()).toBe(true)
   })
