@@ -3,9 +3,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 const made = []
+const parts = []
 vi.mock('./audioExport.js', () => ({
   renderSongToBuffer: async (content, opts) => {
     made.push(`${opts.songId}:${opts.instrument}`)
+    parts.push((content.arrangement || []).length)
     opts.onProgress?.({ stage: 'render', fraction: 1 })
     return { sampleRate: 8000, getChannelData: () => new Float32Array(8) }
   },
@@ -249,5 +251,21 @@ describe('ติ๊กเปลี่ยนระหว่างเล่น ร
     Q.updateQueue(songs)
     expect(Q.queue.value.map((s) => s.id)).toEqual(['a', 'b', 'c', 'd'])
     expect(Q.current.value.id).toBe('a')
+  })
+})
+
+describe('ความยาวการเล่น: ท่อน 1 + ท่อนรับ (พี่เปา · พี่เอม 13 ธ.ค. 2569)', () => {
+  const long = [{ id: 'x', number: 9, title_th: 'ยาว', content: { arrangement: [{ stanza: 'A', syllables: [] }, { label: 'ข้อ2', stanza: 'A', syllables: [] }, { label: 'รับ', stanza: 'B', syllables: [] }] } }]
+  it('starts as the full hymn; the short one is made from verse 1 + refrain and kept apart', async () => {
+    expect(Q.playLength.value).toBe('full')
+    Q.setAheadMode('off')
+    const fullKey = Q.keyFor(long[0])
+    Q.setPlayLength('v1')
+    expect(Q.keyFor(long[0])).not.toBe(fullKey)
+    parts.length = 0
+    Q.startQueue(long)
+    await settle()
+    expect(parts).toEqual([2])
+    expect(localStorage.getItem(Q.LENGTH_KEY)).toBe('"v1"')
   })
 })

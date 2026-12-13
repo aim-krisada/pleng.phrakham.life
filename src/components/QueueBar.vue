@@ -27,7 +27,7 @@ import {
   active, current, status, position, duration, errorText, prepPct, launcher,
   repeatMode, REPEAT_LABEL, cycleRepeat, shuffleOn, toggleShuffle, togglePause, next, prev, stop,
   swapping, soundChanged,
-  queueSource,
+  queueSource, playLength, setPlayLength,
 } from '../lib/favQueue.js'
 import { t } from '../lib/i18n.js'
 
@@ -140,6 +140,18 @@ function openSong() { if (!idle.value && current.value) router.push(`/song/${cur
         </span>
       </label>
       <p class="fq-hint">{{ t('เปลี่ยนแล้ว เพลงที่กำลังเล่นจะเปลี่ยนเสียงเมื่อเตรียมเสร็จ โดยเล่นต่อจากจุดเดิม · ใช้กับหน้าเพลงด้วย') }}</p>
+      <!-- พี่เปา · พี่เอม 13 ธ.ค. 2569 — ความยาวการเล่น (คำและค่าเริ่มต้นจาก N + G): ใช้กับแถบเล่นรายการเท่านั้น -->
+      <h2 id="fq-len-h" class="fq-sheet-h fq-sheet-h2">{{ t('ความยาวการเล่น') }}</h2>
+      <div role="radiogroup" aria-labelledby="fq-len-h">
+        <label class="fq-opt" data-test="fq-len-full">
+          <input type="radio" name="fq-len" value="full" :checked="playLength === 'full'" @change="setPlayLength('full')" />
+          <span class="fq-opt-t">{{ t('ทั้งเพลง') }}</span>
+        </label>
+        <label class="fq-opt" data-test="fq-len-v1">
+          <input type="radio" name="fq-len" value="v1" :checked="playLength === 'v1'" @change="setPlayLength('v1')" />
+          <span class="fq-opt-t">{{ t('ท่อน 1 + ท่อนรับ') }}<small>{{ t('ท่อนรับเล่น 1 รอบ (ถ้ามี) แล้วไปเพลงถัดไป') }}</small></span>
+        </label>
+      </div>
       <button type="button" class="fq-link" data-test="fq-storage" @click="goStorage">{{ t('จัดการพื้นที่ในเครื่อง') }}<Icon name="chevron-down" :size="18" class="right" /></button>
     </div>
   </Teleport>
@@ -190,6 +202,7 @@ function openSong() { if (!idle.value && current.value) router.push(`/song/${cur
 }
 .fq-grab { width: 36px; height: 4px; border-radius: 2px; background: #ccc; margin: 4px auto 10px; }
 .fq-sheet-h { margin: 0 20px 6px; font-size: 1.1rem; }
+.fq-sheet-h2 { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
 .fq-opt { display: flex; align-items: center; gap: 14px; min-height: 56px; padding: 6px 20px; cursor: pointer; }
 .fq-opt input { width: 22px; height: 22px; margin: 0; accent-color: var(--brand); flex: 0 0 auto; }
 .fq-opt-t { display: flex; flex-direction: column; }
