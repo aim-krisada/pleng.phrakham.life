@@ -69,7 +69,7 @@ function openSong() { if (!idle.value && current.value) router.push(`/song/${cur
       <button
         type="button" class="fq-btn fq-mode" :class="{ on: repeatMode !== 'off' }" :aria-label="`โหมดวน: ${REPEAT_LABEL[repeatMode]} (กดเพื่อเปลี่ยน)`"
         :title="REPEAT_LABEL[repeatMode]" data-test="fq-repeat" @click="cycleRepeat"
-      ><Icon :name="repeatMode === 'one' ? 'repeat-1' : 'repeat'" :size="22" /></button>
+      ><Icon :name="repeatMode === 'one' ? 'repeat-1' : repeatMode === 'all' ? 'repeat-a' : 'repeat'" :size="22" /></button>
     </div>
   </div>
 </template>
@@ -100,10 +100,11 @@ function openSong() { if (!idle.value && current.value) router.push(`/song/${cur
 }
 .fq-btn :deep(.solid) { fill: currentColor; }
 .fq-btn.fq-main { width: 52px; height: 52px; background: var(--brand); color: #fff; }
-/* โหมดปิด = ไอคอนจาง · เปิด = สีหลัก + จุดใต้ไอคอน (แบบแอปเพลงทั่วไป) — ชื่อโหมดเต็มอยู่ในป้ายของปุ่ม */
-.fq-btn.fq-mode { position: relative; color: var(--muted); }
-.fq-btn.fq-mode.on { color: var(--brand); }
-.fq-btn.fq-mode.on::after { content: ''; position: absolute; bottom: 4px; left: 50%; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: currentColor; }
+/* ปุ่มเปิด/ปิด แบบ Material 3 toggle icon button: ปิด = ไอคอนจาง ไม่มีพื้น · เปิด = สีหลัก + พื้นวงกลมสีอ่อน
+   (ไม่พึ่งสีอย่างเดียว · ⛔ ไม่ใช้จุดใต้ไอคอน — พี่เอม 13 ธ.ค. 2569 "จุดข้างล่างไม่รู้ว่าแปลว่าอะไร")
+   วน: ไอคอนบอกโหมดเอง — A = วนทั้งรายการ · 1 = วนเพลงเดียว · ไอคอนจาง = เล่นจบแล้วหยุด */
+.fq-btn.fq-mode { color: var(--muted); }
+.fq-btn.fq-mode.on { color: var(--brand); background: color-mix(in srgb, var(--brand) 14%, transparent); }
 .fq-btn:disabled { opacity: 0.4; cursor: default; }
 .fq-btn.fq-main:disabled { opacity: 0.5; }
 @media print { .fq-mini, .fq-spacer { display: none; } }
