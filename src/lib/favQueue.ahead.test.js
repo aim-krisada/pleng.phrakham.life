@@ -305,6 +305,19 @@ describe('เตรียมเสียงทุกเพลงทีเดี�
     await settle()
     expect(withProgress).toEqual([false])
   })
+  it('the job is written down while it runs (to carry on if the page is closed) and cleared when done', async () => {
+    const run = Q.prepareList(songs, ['grand', 'nylon'])
+    expect(Q.pendingPrepare()).toEqual({ ids: songs.map((s) => String(s.id)), insts: ['grand', 'nylon'] })
+    await run
+    await settle()
+    expect(Q.pendingPrepare()).toBe(null)
+  })
+  it('หยุด also forgets the job', async () => {
+    const run = Q.prepareList(songs)
+    Q.stopPrepare()
+    await run
+    expect(Q.pendingPrepare()).toBe(null)
+  })
   it('หยุด stops before the next song', async () => {
     const run = Q.prepareList(songs)
     Q.stopPrepare()

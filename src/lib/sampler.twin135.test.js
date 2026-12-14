@@ -70,4 +70,20 @@ describe('ใบ#135 — the piano plays its chords on a twin', () => {
     await loadInstrument('grand', offline)
     expect(made).toHaveLength(1)
   })
+  it('every prepared song (its own offline context) shares ONE sample loader — the piano is unpacked once', async () => {
+    made.length = 0
+    const a = Object.assign(fakeCtx(), { startRendering() {} })
+    const b = Object.assign(fakeCtx(), { startRendering() {} })
+    await loadInstrument('grand', a)
+    await loadInstrument('grand', b)
+    expect(made).toHaveLength(2)
+    expect(made[1].opts.loader).toBe(made[0].opts.loader)
+  })
+  it('a finished song\'s offline context is not kept (each call makes a fresh instrument for its own context)', async () => {
+    made.length = 0
+    const a = Object.assign(fakeCtx(), { startRendering() {} })
+    await loadInstrument('grand', a)
+    await loadInstrument('grand', a)
+    expect(made).toHaveLength(2)
+  })
 })
