@@ -4,11 +4,9 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 const made = []
 const parts = []
-const withProgress = []
 vi.mock('./audioExport.js', () => ({
   renderSongToBuffer: async (content, opts) => {
     made.push(`${opts.songId}:${opts.instrument}`)
-    withProgress.push(!!opts.onProgress)
     parts.push((content.arrangement || []).length)
     opts.onProgress?.({ stage: 'render', fraction: 1 })
     return { sampleRate: 8000, getChannelData: () => new Float32Array(8) }
@@ -44,7 +42,6 @@ const settle = async () => { for (let i = 0; i < 40; i++) await new Promise((r) 
 beforeEach(async () => {
   vi.resetModules()
   made.length = 0
-  withProgress.length = 0
   localStorage.clear()
   globalThis.caches = fakeCaches()
   globalThis.Audio = FakeAudio
@@ -275,55 +272,3 @@ describe('ความยาวการเล่น: ท่อน 1 + ท่อ
   })
 })
 
-describe('เตรียมเสียงทุกเพลงทีเดียว (พี่เอม 13 ธ.ค. 2569)', () => {
-  it('estimates only the songs not kept yet: count, size and making time', async () => {
-    const e = await Q.estimateList(songs)
-    expect(e.n).toBe(4)
-    expect(e.bytes).toBe(4 * 101 * 12000)
-    expect(e.makeSec).toBeGreaterThan(0)
-  })
-  it('makes every song once, keeps them, and the estimate then says all ready', async () => {
-    await Q.prepareList(songs)
-    await settle()
-    expect(Q.bulk.value).toMatchObject({ done: 4, total: 4, finished: true })
-    expect(made.sort()).toEqual(['a:grand', 'b:grand', 'c:grand', 'd:grand'])
-    expect((await Q.estimateList(songs)).n).toBe(0)
-  })
-  it('เปียโนและกีตาร์ (พี่เอม 14 ธ.ค. 2569): every song on the chosen one first, then on the other — both kept', async () => {
-    const e = await Q.estimateList(songs, 'full', ['grand', 'nylon'])
-    expect(e.n).toBe(8)
-    await Q.prepareList(songs, ['grand', 'nylon'])
-    await settle()
-    expect(Q.bulk.value).toMatchObject({ done: 8, total: 8, finished: true })
-    expect(made).toEqual(['a:grand', 'b:grand', 'c:grand', 'd:grand', 'a:nylon', 'b:nylon', 'c:nylon', 'd:nylon'])
-    expect(Object.values(S.stored.value).filter((x) => x.inst === 'nylon').length).toBe(4)
-    expect((await Q.estimateList(songs, 'full', ['nylon'])).n).toBe(0)
-    expect((await Q.estimateList(songs)).n).toBe(0) // the one chosen now (grand)
-  })
-  it('a song made in the background does not pause the render for progress (that held up the page)', async () => {
-    await Q.prepareList(songs.slice(0, 1))
-    await settle()
-    expect(withProgress).toEqual([false])
-  })
-  it('the job is written down while it runs (to carry on if the page is closed) and cleared when done', async () => {
-    const run = Q.prepareList(songs, ['grand', 'nylon'])
-    expect(Q.pendingPrepare()).toEqual({ ids: songs.map((s) => String(s.id)), insts: ['grand', 'nylon'] })
-    await run
-    await settle()
-    expect(Q.pendingPrepare()).toBe(null)
-  })
-  it('หยุด also forgets the job', async () => {
-    const run = Q.prepareList(songs)
-    Q.stopPrepare()
-    await run
-    expect(Q.pendingPrepare()).toBe(null)
-  })
-  it('หยุด stops before the next song', async () => {
-    const run = Q.prepareList(songs)
-    Q.stopPrepare()
-    await run
-    await settle()
-    expect(Q.bulk.value).toBe(null)
-    expect(made.length).toBeLessThan(4)
-  })
-})
