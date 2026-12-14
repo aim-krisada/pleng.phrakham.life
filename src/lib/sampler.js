@@ -151,8 +151,8 @@ export function clampGainToLayer(gain) {
 }
 
 // name -> { instrument, ready, loading:Promise } — one entry per (name, AudioContext).
-// Keyed by context because an OfflineAudioContext (MP3) is a different context than the live
-// one; we don't want to share decoded buffers across incompatible contexts.
+// Keyed by context because an instrument's nodes belong to one context. The unpacked samples are NOT
+// per context: every instrument shares one loader (sharedLoader below). Offline contexts are not kept.
 const cache = new Map()
 function cacheKey(name, context) {
   if (!cache._ctxIds) cache._ctxIds = new WeakMap()
@@ -173,6 +173,34 @@ function makeStorage(CacheStorage) {
     if (typeof caches !== 'undefined' && CacheStorage) return new CacheStorage(CACHE_NAME)
   } catch { /* Cache API blocked → fall through to smplr's default HTTP storage */ }
   return undefined
+}
+
+// One sample loader for every context (the player and each prepared song). It unpacks with a tiny
+// context of its own that is never rendered, so it still works after a song's context has finished.
+// AudioBuffers are not tied to the context that made them; any context plays them (resampled if needed).
+let shared = null
+function sharedLoader(SampleLoader, storage, context) {
+  if (!shared) {
+    const Ctx = typeof window !== 'undefined' ? (window.OfflineAudioContext || window.webkitOfflineAudioContext) : null
+    let decodeCtx = context
+    try { if (Ctx) decodeCtx = new Ctx(1, 1, 44100) } catch { /* use the first caller's own */ }
+    shared = SampleLoader(decodeCtx, { storage })
+  }
+  return shared
+}
+// a 'sampler' instrument's map of notes → files, fetched once (not once per prepared song)
+const presets = new Map()
+function presetFor(name, base, entry) {
+  if (!presets.has(name)) {
+    const p = fetch(base + entry.preset).then((r) => r.json()).then((preset) => {
+      preset.samples = preset.samples || {}
+      preset.samples.baseUrl = base + entry.baseUrl
+      return preset
+    })
+    p.catch(() => presets.delete(name))
+    presets.set(name, p)
+  }
+  return presets.get(name)
 }
 
 // Build the smplr instrument for a registry name (smplr loaded lazily). onProgress(0..1) fires as
@@ -200,7 +228,11 @@ async function createInstrument(name, context, onProgress) {
   // ใบ v3/pleng#135 — one sample cache for this instrument. Everything built below shares it, so the
   // TWIN (see makeTwin) reuses every sample already fetched and decoded: no second download, no second
   // copy in memory. smplr caches by sample URL inside the loader.
-  const loader = SampleLoader ? SampleLoader(context, { storage }) : undefined
+  // ONE loader for every context (14 ธ.ค. 2569): each prepared song is made in its own new offline
+  // context, and a loader per context unpacked the whole piano again for EACH song — ~274 MB of sound
+  // every time, kept forever — so a phone ran out of memory and froze while songs were prepared. Now
+  // the samples are unpacked once and the player and every prepared song use the same copy.
+  const loader = SampleLoader ? sharedLoader(SampleLoader, storage, context) : undefined
 
   // makeup gain: lift the instrument to a usable level (see REGISTRY.makeup). One gain for all
   // voices → the melody/chord balance (set by velocity) is preserved. Routed as the instrument's
@@ -253,9 +285,7 @@ async function createInstrument(name, context, onProgress) {
   } else if (entry.kind === 'sampler') {
     // Fetch the hosted SmplrPreset (per-note ogg map) and point it at the mirror. smplr then loads
     // each region's ogg from `${base}${baseUrl}/<midi>.ogg` (same-origin → SW-precacheable).
-    const preset = await (await fetch(base + entry.preset)).json()
-    preset.samples = preset.samples || {}
-    preset.samples.baseUrl = base + entry.baseUrl
+    const preset = await presetFor(name, base, entry)
     velMap = gainToVelocityFull
     build = (progress) => {
       const makeup = context.createGain()
@@ -340,7 +370,9 @@ export async function loadInstrument(name, context, { onProgress } = {}) {
   const existing = cache.get(key)
   if (existing) return existing.loading
   const e = { instrument: null, ready: false, wrapper: null, loading: null }
-  cache.set(key, e)
+  // an offline (MP3) context is used for one song only — keeping it here held every finished song's
+  // context (and its sound) in memory for good
+  if (typeof context.startRendering !== 'function') cache.set(key, e)
   e.loading = createInstrument(name, context, onProgress)
     .then((res) => {
       if (!res) { cache.delete(key); return null } // unknown name → no instrument

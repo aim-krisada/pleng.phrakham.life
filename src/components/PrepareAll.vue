@@ -7,7 +7,7 @@
 import { ref, computed, watch, nextTick } from 'vue'
 import Icon from './Icon.vue'
 import { t } from '../lib/i18n.js'
-import { estimateList, roomNow, prepareList, stopPrepare, bulk, playLength, setPlayLength, setSoundOptions } from '../lib/favQueue.js'
+import { estimateList, roomNow, prepareList, pendingPrepare, stopPrepare, bulk, playLength, setPlayLength, setSoundOptions } from '../lib/favQueue.js'
 import { LIMITS, setLimit, fmtSize, storedBytes } from '../lib/favAudioStore.js'
 import { INSTRUMENT_OPTS } from '../lib/soundOptions.js'
 import { leadInstrument } from '../store.js'
@@ -31,6 +31,15 @@ function refresh() {
 // count over every song ran again after each song prepared and held up the page — 14 ธ.ค. 2569)
 watch(() => [props.songs.map((s) => s.id).join(','), playLength.value, leadInstrument.value, !!bulk.value?.finished].join('|'), refresh, { immediate: true })
 const running = computed(() => !!bulk.value && !bulk.value.finished)
+// the page was closed mid-way (the phone needed the memory) → carry on by itself, no tap needed
+watch(() => props.songs.map((s) => s.id).join(','), () => {
+  if (running.value) return
+  const p = pendingPrepare()
+  if (!p) return
+  const want = new Set(p.ids)
+  const songs = props.songs.filter((s) => want.has(String(s.id)))
+  if (songs.length) prepareList(songs, p.insts)
+}, { immediate: true })
 const allReady = computed(() => !running.value && est.value && !est.value.n && est.value.ready > 0)
 
 const mins = (sec) => Math.max(1, Math.round(sec / 60))
@@ -113,7 +122,7 @@ function stop() { stopPrepare(); close() }
     >
       <template v-if="running">
         <h2 id="pa-h">{{ t('กำลังเตรียมเสียง… {done}/{total} เพลง', { done: bulk.done, total: bulk.total }) }}</h2>
-        <p class="pa-muted">{{ t('แนะนำให้เสียบสายชาร์จ และเปิดหน้านี้ไว้จนเสร็จ') }}</p>
+        <p class="pa-muted">{{ t('ใช้เว็บต่อได้เลย ถ้าสลับไปแอพอื่น จะพักไว้ แล้วทำต่อเองเมื่อกลับมา') }}</p>
         <div class="pa-btns">
           <button type="button" data-test="pa-stop" @click="stop">{{ t('หยุด') }}</button>
           <button type="button" class="primary" data-test="pa-close" @click="close">{{ t('ปิด') }}</button>
@@ -136,7 +145,7 @@ function stop() { stopPrepare(); close() }
             <p v-if="ask.room.free != null">{{ t('พื้นที่ว่างในเครื่องตอนนี้ {free} · ทำเสร็จจะเหลือประมาณ {left}', { free: fmtSize(ask.room.free), left: fmtSize(leftAfter) }) }}</p>
             <p v-if="phoneShort" class="pa-warn" data-test="pa-phone-short">{{ t('พื้นที่ในเครื่องไม่พอ') }}</p>
             <p v-else-if="overLimit" class="pa-warn" data-test="pa-over">{{ t('รายการนี้ใช้พื้นที่ประมาณ {size} เกินที่จำกัดไว้ ({limit})', { size: fmtSize(ask.est.bytes), limit: fmtSize(ask.room.limit) }) }}</p>
-            <p class="pa-muted">{{ t('แนะนำให้เสียบสายชาร์จ และเปิดหน้านี้ไว้จนเสร็จ') }}</p>
+            <p class="pa-muted">{{ t('ใช้เว็บต่อได้เลย ถ้าสลับไปแอพอื่น จะพักไว้ แล้วทำต่อเองเมื่อกลับมา') }}</p>
           </template>
         </template>
         <div class="pa-btns">

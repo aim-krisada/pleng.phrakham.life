@@ -542,7 +542,7 @@ export default {
   "พื้นที่ว่างในเครื่องตอนนี้ {free} · ทำเสร็จจะเหลือประมาณ {left}": "Free now: {free} · left after: about {left}",
   "พื้นที่ในเครื่องไม่พอ": "Not enough space on this phone",
   "รายการนี้ใช้พื้นที่ประมาณ {size} เกินที่จำกัดไว้ ({limit})": "This list needs about {size}, exceeding your limit ({limit}).",
-  "แนะนำให้เสียบสายชาร์จ และเปิดหน้านี้ไว้จนเสร็จ": "Best with the charger plugged in and this page open until done.",
+  "ใช้เว็บต่อได้เลย ถ้าสลับไปแอพอื่น จะพักไว้ แล้วทำต่อเองเมื่อกลับมา": "Keep using the site. If you switch to another app, it pauses and carries on when you come back.",
   "ขยายที่จำกัดเป็น {limit}": "Raise the limit to {limit}",
   "เตรียมแค่ท่อน 1 + ท่อนรับ (ประมาณ {size})": "Only Part 1 + refrain (about {size})",
   "เริ่มเตรียมเสียง": "Start preparing",

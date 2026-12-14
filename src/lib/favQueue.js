@@ -691,9 +691,26 @@ export const bulk = ref(null) // { done, total, failed, full, finished } while (
 let bulkGen = 0
 let wake = null
 // insts: the instruments to make, in order (none = the one chosen now) — every song on the first, then the next
+// The job is written down, so if the phone closes the page (another app needed the memory) it carries
+// on by itself the next time the site is opened (PrepareAll) — the page need not stay open until it is
+// done (พี่เอม 14 ธ.ค. 2569). A page that was only hidden simply continues when it is shown again.
+const PENDING_KEY = 'pleng.prepare.pending'
+function writePending(v) { try { if (v) localStorage.setItem(PENDING_KEY, JSON.stringify(v)); else localStorage.removeItem(PENDING_KEY) } catch { /* private mode */ } }
+export function pendingPrepare() {
+  try { const v = JSON.parse(localStorage.getItem(PENDING_KEY)); return v && Array.isArray(v.ids) ? v : null } catch { return null }
+}
+if (typeof document !== 'undefined') {
+  // the screen lock is let go whenever the page is hidden — take it again on coming back
+  document.addEventListener('visibilitychange', async () => {
+    if (document.visibilityState !== 'visible' || !bulk.value || bulk.value.finished) return
+    try { wake = await navigator.wakeLock?.request?.('screen') } catch { wake = null }
+  })
+}
+
 export async function prepareList(songs, insts = null) {
   const my = ++bulkGen
   const part = playLength.value
+  writePending({ ids: songs.map((s) => String(s.id)), insts })
   const todo = []
   for (const inst of insts?.length ? insts : [undefined]) {
     for (const s of songs) if (s?.content && !isStored(storeKey(s, optsWith(s, part, inst)))) todo.push([s, inst])
@@ -713,12 +730,12 @@ export async function prepareList(songs, insts = null) {
       if (my !== bulkGen) return
       const ok = await keepOnDevice(key, buf, metaOf(s, opts), { room: false })
       noteMakeTime(Date.now() - t0, buf.duration) // the next estimate uses how fast THIS phone really is
-      if (!ok && !isStored(key)) { bulk.value = { ...bulk.value, full: true, finished: true }; releaseWake(); return }
+      if (!ok && !isStored(key)) { bulk.value = { ...bulk.value, full: true, finished: true }; writePending(null); releaseWake(); return }
     }
     if (my !== bulkGen) return
     bulk.value = { ...bulk.value, done: bulk.value.done + 1 }
   }
-  if (my === bulkGen) { bulk.value = { ...bulk.value, finished: true }; releaseWake() }
+  if (my === bulkGen) { bulk.value = { ...bulk.value, finished: true }; writePending(null); releaseWake() }
 }
 function releaseWake() { try { wake?.release?.() } catch { /* gone */ } wake = null }
-export function stopPrepare() { bulkGen++; bulk.value = null; releaseWake() }
+export function stopPrepare() { bulkGen++; bulk.value = null; writePending(null); releaseWake() }
