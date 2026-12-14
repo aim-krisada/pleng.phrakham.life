@@ -8,10 +8,11 @@ import { buildArrangeCfg } from './arranger/techniques.js'
 import { songPref } from './songPrefs.js'
 import { keyTranspose } from './midi.js'
 
-export function queueSoundFor(song) {
+// inst: make it for another instrument than the one chosen now (เตรียมเสียงทุกเพลง · เปียโน and กีตาร์ both)
+export function queueSoundFor(song, inst) {
   const content = song?.content || {}
   const pref = songPref(song?.id)
-  const instrument = leadInstrument.value
+  const instrument = inst || leadInstrument.value
   const style = styleAuto.value
     ? (recommendRecipe(songFeatures(content)) === 'piano-calm' ? 'calm' : 'arrangement')
     : playStyle.value

@@ -533,7 +533,11 @@ export default {
   "เตรียมไว้ครบแล้ว": "All ready",
   "{n} เพลง · ประมาณ {size}": "{n} songs · about {size}",
   "เตรียมเสียงเพลงทั้งหมดในรายการนี้?": "Prepare all songs in this list?",
-  "จะสร้างเสียงเพลงในเครื่องนี้ ({inst} · {len}) แล้วเก็บไว้ เล่นได้ทันทีแม้ไม่มีเน็ต": "Creates audio on this phone ({inst} · {len}) and saves it for instant offline play.",
+  "จะสร้างเสียงเพลงในเครื่องนี้ ({len}) แล้วเก็บไว้ เล่นได้ทันทีแม้ไม่มีเน็ต": "Creates audio on this phone ({len}) and saves it for instant offline play.",
+  // ปุ่มในแถบเล่นล่างจอ ข้างเครื่องดนตรี — คำจาก N + G 14 ธ.ค. 2569
+  "{n} เพลง · {k} เครื่องดนตรี · ประมาณ {size} · ใช้เวลาประมาณ {min} นาที": "{n} songs · {k} instruments · about {size} · about {min} min",
+  "เตรียมเสียง": "Prepare audio",
+  "พร้อมแล้ว": "Ready",
   "{n} เพลง · ประมาณ {size} · ใช้เวลาประมาณ {min} นาที": "{n} songs · about {size} · about {min} min",
   "พื้นที่ว่างในเครื่องตอนนี้ {free} · ทำเสร็จจะเหลือประมาณ {left}": "Free now: {free} · left after: about {left}",
   "พื้นที่ในเครื่องไม่พอ": "Not enough space on this phone",
