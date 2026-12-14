@@ -23,13 +23,11 @@ import Icon from './Icon.vue'
 import { leadInstrument, setLeadInstrument } from '../store.js'
 import { INSTRUMENT_OPTS } from '../lib/soundOptions.js'
 import { byInstrument } from '../lib/favAudioStore.js'
-import { queueSoundFor } from '../lib/favQueueSound.js'
-import PrepareAll from './PrepareAll.vue'
 import {
   active, current, status, position, duration, errorText, prepPct, launcher,
   repeatMode, REPEAT_LABEL, cycleRepeat, shuffleOn, toggleShuffle, togglePause, next, prev, stop,
   swapping, soundChanged,
-  queueSource, playLength, setPlayLength, queue,
+  queueSource, playLength, setPlayLength,
 } from '../lib/favQueue.js'
 import { t } from '../lib/i18n.js'
 
@@ -92,7 +90,6 @@ watch([show, H], ([v, h]) => document.documentElement.style.setProperty('--fq-mi
 onBeforeUnmount(() => document.documentElement.style.setProperty('--fq-mini-h', '0px'))
 
 // เตรียมเสียงทุกเพลง (พี่เอม 14 ธ.ค. 2569 "ควรมาอยู่ข้าง ๆ เปียโน"): the list this page would play, else the one playing
-const prepSongs = computed(() => launcher.value?.list || queue.value || [])
 
 function openSong() { if (!idle.value && current.value) router.push(`/song/${current.value.id}`) }
 </script>
@@ -107,7 +104,6 @@ function openSong() { if (!idle.value && current.value) router.push(`/song/${cur
       </button>
       <span v-else class="fq-info" aria-hidden="true" />
       <span class="fq-right">
-      <PrepareAll v-if="prepSongs.length" :songs="prepSongs" :sound-for="queueSoundFor" :slim="!idle && !wide" />
       <button
         v-if="showInst" type="button" class="fq-inst" aria-haspopup="dialog" :aria-expanded="sheetOpen"
         :aria-label="t('เครื่องดนตรี: {inst} (กดเพื่อเปลี่ยน)', { inst: t(instNow.short) })" data-test="fq-inst" @click="openSheet"
