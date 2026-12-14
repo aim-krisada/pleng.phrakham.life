@@ -272,13 +272,15 @@ function el() {
 }
 
 // make a song's sound (or join the making already under way); the progress goes to `prep`
-function makeBuffer(song, key, opts) {
+// `quiet`: made in the background (prepared ahead, เตรียมเสียงทุกเพลง) — no progress: the progress pauses
+// the render 20 times, and the pauses hold up the page for a moment (measured 14 ธ.ค. 2569)
+function makeBuffer(song, key, opts, { quiet = false } = {}) {
   if (inflight.has(key)) return inflight.get(key)
   const id = String(song.id)
   const p = (async () => {
     setPrep(id, 0)
     const { renderSongToBuffer } = await import('./audioExport.js')
-    const buf = await renderSongToBuffer(contentFor(song, opts), { ...opts, onProgress: (e) => setPrep(id, stageFraction(e)) })
+    const buf = await renderSongToBuffer(contentFor(song, opts), { ...opts, ...(quiet ? {} : { onProgress: (e) => setPrep(id, stageFraction(e)) }) })
     setPrep(id, 1)
     return buf
   })()
@@ -309,8 +311,8 @@ async function renderUrl(song) {
 let keepChain = Promise.resolve(true)
 function keepOnDevice(key, buf, meta, how = {}) {
   keepChain = keepChain.then(async () => {
-    const { floatToInt16, encodePcmToMp3 } = await import('./audioExport.js')
-    const blob = await encodePcmToMp3(floatToInt16(buf.getChannelData(0)), { sampleRate: buf.sampleRate, kbps: 96, onProgress: () => {} }) // a listener makes it pause now and then, so the page stays smooth
+    const { encodeMp3 } = await import('./mp3OffThread.js')
+    const blob = await encodeMp3(buf.getChannelData(0), { sampleRate: buf.sampleRate, kbps: 96 }) // beside the page, so taps stay quick
     return putStored(key, blob, meta, { protect: playingKeys(), ...how })
   }).catch(() => false)
   return keepChain
@@ -356,7 +358,7 @@ async function prepareAhead() {
     await keepChain // the last one is still being shrunk — one heavy job at a time
     if (my !== aheadGen || !active.value) return
     let buf
-    try { buf = await makeBuffer(song, key, opts) } catch { continue }
+    try { buf = await makeBuffer(song, key, opts, { quiet: true }) } catch { continue }
     if (my !== aheadGen) return
     const ok = await keepOnDevice(key, buf, metaOf(song, opts), { room: false })
     if (!ok) { if (my === aheadGen) aheadPaused.value = 'ที่เก็บเต็มตามที่ตั้งไว้'; return }
@@ -636,25 +638,44 @@ function noteMakeTime(ms, songSec) {
   const old = Number(readJson(MAKE_KEY, 0)) || r
   writeJson(MAKE_KEY, old * 0.7 + r * 0.3)
 }
-const optsWith = (song, part) => ({ sampleRate: 44100, songId: song.id, ...soundFor(song), ...(part === 'v1' ? { part: 'v1' } : {}) })
+// inst: another instrument than the one chosen now (เตรียมเสียงทุกเพลง can make เปียโน and กีตาร์ both)
+const optsWith = (song, part, inst) => {
+  const o = { sampleRate: 44100, songId: song.id, ...soundFor(song, inst), ...(part === 'v1' ? { part: 'v1' } : {}) }
+  if (inst) o.instrument = inst
+  return o
+}
 
+// how long a song plays — worked out once per song (1,000 songs took 0.3–0.8 s each time on a fast computer)
+const secondsMemo = new WeakMap() // content → { full, v1 }
+function songSeconds(A, content, part) {
+  let m = secondsMemo.get(content)
+  if (!m) secondsMemo.set(content, (m = {}))
+  if (m[part] == null) {
+    const c = part === 'v1' ? oneVerseContent(content) : content
+    try { m[part] = A.notesDurationSec(A.exportPlayNotes(c), Number(content.bpm) || 92) } catch { m[part] = 120 }
+  }
+  return m[part]
+}
 // how much a list would take with this length ('full' | 'v1'): songs still to make · bytes · seconds of making
-export async function estimateList(songs, part = playLength.value) {
+// insts: the instruments to make ([] or none = the one chosen now) · n counts a song once per instrument, songs once
+export async function estimateList(songs, part = playLength.value, insts = null) {
   const A = await import('./audioExport.js')
   const rate = Number(readJson(MAKE_KEY, 0)) || DEFAULT_RATE
   let n = 0
   let sec = 0
   let ready = 0
-  for (const s of songs) {
-    if (!s?.content) continue
-    if (isStored(storeKey(s, optsWith(s, part)))) { ready++; continue }
-    const c = part === 'v1' ? oneVerseContent(s.content) : s.content
-    let d = 0
-    try { d = A.notesDurationSec(A.exportPlayNotes(c), Number(s.content.bpm) || 92) } catch { d = 120 }
-    n++
-    sec += d + 1
+  const ids = new Set() // songs with at least one sound still to make
+  for (const inst of insts?.length ? insts : [undefined]) {
+    for (const s of songs) {
+      if (!s?.content) continue
+      if (isStored(storeKey(s, optsWith(s, part, inst)))) { ready++; continue }
+      const d = songSeconds(A, s.content, part)
+      n++
+      ids.add(String(s.id))
+      sec += d + 1
+    }
   }
-  return { n, ready, bytes: Math.round(sec * MP3_BYTES_PER_SEC), makeSec: Math.round(sec * rate + n * 0.5) }
+  return { n, songs: ids.size, ready, bytes: Math.round(sec * MP3_BYTES_PER_SEC), makeSec: Math.round(sec * rate + n * 0.5) }
 }
 // room under the limit the listener set, and on the phone itself (rough — the browser's own estimate)
 export async function roomNow() {
@@ -669,21 +690,26 @@ export async function roomNow() {
 export const bulk = ref(null) // { done, total, failed, full, finished } while (and just after) preparing a list
 let bulkGen = 0
 let wake = null
-export async function prepareList(songs) {
+// insts: the instruments to make, in order (none = the one chosen now) — every song on the first, then the next
+export async function prepareList(songs, insts = null) {
   const my = ++bulkGen
-  const todo = songs.filter((s) => s?.content && !isStored(keyFor(s)))
+  const part = playLength.value
+  const todo = []
+  for (const inst of insts?.length ? insts : [undefined]) {
+    for (const s of songs) if (s?.content && !isStored(storeKey(s, optsWith(s, part, inst)))) todo.push([s, inst])
+  }
   bulk.value = { done: 0, total: todo.length, failed: 0 }
   try { wake = await navigator.wakeLock?.request?.('screen') } catch { wake = null } // keep the screen on while making
-  for (const s of todo) {
+  for (const [s, inst] of todo) {
     if (my !== bulkGen) return
-    const opts = optsFor(s)
+    const opts = optsWith(s, part, inst)
     const key = storeKey(s, opts)
     if (!isStored(key)) {
       await keepChain
       if (my !== bulkGen) return
       const t0 = Date.now()
       let buf
-      try { buf = await makeBuffer(s, key, opts) } catch { bulk.value = { ...bulk.value, done: bulk.value.done + 1, failed: bulk.value.failed + 1 }; continue }
+      try { buf = await makeBuffer(s, key, opts, { quiet: true }) } catch { bulk.value = { ...bulk.value, done: bulk.value.done + 1, failed: bulk.value.failed + 1 }; continue }
       if (my !== bulkGen) return
       const ok = await keepOnDevice(key, buf, metaOf(s, opts), { room: false })
       noteMakeTime(Date.now() - t0, buf.duration) // the next estimate uses how fast THIS phone really is
