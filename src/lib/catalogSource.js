@@ -114,6 +114,36 @@ async function loadCatalogFile() {
 
 // → { data, error } like a Supabase read. An answer equal to the last one is the same array, so
 // pages can skip work (saving the offline copy, redrawing the list) when nothing changed.
+// db/030 — closed songs this device already holds, by id: { u: updated_at, row }. Kept in
+// localStorage (the offline copy of the list holds them too), so a visit re-reads only what changed.
+const CLOSED_KEY = 'pleng.closedSongs.v1'
+function readClosedCache() {
+  try { return JSON.parse(localStorage.getItem(CLOSED_KEY) || '{}') || {} } catch { return {} }
+}
+function writeClosedCache(c) {
+  try { localStorage.setItem(CLOSED_KEY, JSON.stringify(c)) } catch { /* full or blocked: just re-read next time */ }
+}
+export function forgetClosedSongs() { try { localStorage.removeItem(CLOSED_KEY) } catch { /* nothing kept */ } }
+// stamps → full rows marked closed, or null when the words could not be read
+async function closedRows(stamps, retryOff) {
+  const cache = readClosedCache()
+  const missing = stamps.filter((x) => cache[x.id]?.u !== x.updated_at).map((x) => x.id)
+  if (missing.length) {
+    const res = await retryOff(supabase.rpc('closed_songs_for_me').select(CATALOG_COLUMNS + ', updated_at').in('id', missing))
+    if (res.error) return null
+    for (const r of res.data || []) cache[r.id] = { u: r.updated_at, row: r }
+  }
+  const next = {}
+  const out = []
+  for (const x of stamps) {
+    if (!cache[x.id]) continue
+    next[x.id] = cache[x.id]
+    out.push({ ...cache[x.id].row, closed: true })
+  }
+  writeClosedCache(next) // songs no longer closed to this account (or gone) leave the device
+  return out
+}
+
 export async function fetchCatalog({ signedIn = false, quick = false } = {}) {
   const file = await readCatalogFile()
   if (!file) return fetchFullCatalog({ quick })
@@ -138,16 +168,22 @@ export async function fetchCatalog({ signedIn = false, quick = false } = {}) {
       .limit(MAX_DELTA + 1))
     : null
   // db/030: songs closed to most people — the file never holds them, and the database answers each
-  // account with only the ones it may see. Its own call, so a database without db/030 yet (no such
-  // function → an error) changes nothing for the rest. Each gets `closed: true` for the เฉพาะบางคน mark.
+  // account with only the ones it may see. Supabase quota: first only their ids + stamps (a few
+  // bytes each); the words are read only for a song this device has not kept at that stamp.
   const closedQ = signedIn
-    ? retryOff(supabase.rpc('closed_songs_for_me').select(CATALOG_COLUMNS + ', updated_at').limit(MAX_DELTA + 1))
+    ? retryOff(supabase.rpc('closed_songs_for_me').select('id, updated_at').limit(MAX_DELTA + 1))
     : null
   const [changed, counted, unchecked, closedRes] = await Promise.all([changedQ, countQ, uncheckedQ || { data: [], error: null }, closedQ || { data: [], error: null }])
-  const closed = closedRes.error ? [] : (closedRes.data || []).map((r) => ({ ...r, closed: true }))
   const opts = { team: !!signedIn }
   // The database cannot be reached: the file alone is still a good, recent list.
   if (changed.error || counted.error || unchecked.error) return { data: mergeCatalog(file.rows, [], null, opts), error: null }
+  const closed = closedRes.error ? null : await closedRows(closedRes.data || [], retryOff)
+  // closed songs unknown this time → never reconcile the count (that could fall back to the whole
+  // list, ~6 MB): the file + what changed is still a good list, without the closed songs.
+  if (!closed) {
+    const rows = mergeCatalog(file.rows, [...(unchecked.data || []), ...(changed.data || [])], null, opts)
+    return { data: rows, error: null }
+  }
   if ((changed.data || []).length > MAX_DELTA || (unchecked.data || []).length > MAX_DELTA) return fetchFullCatalog({ quick })
 
   // closed last, so its row (the one marked closed) is the one kept

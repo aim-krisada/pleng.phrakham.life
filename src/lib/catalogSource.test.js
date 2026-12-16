@@ -12,9 +12,10 @@ function builder(kind) {
     gt(col, v) { this.kind = 'changed'; this.since = v; return this },
     not(col, op, v) { this.kind = 'unchecked'; this.not = [col, op, v]; return this },
     range() { return this },
+    in(col, v) { this.kind = 'closedRows'; this.ids = v; return this },
     then(res, rej) {
       calls.push(this.kind)
-      const a = answers[this.kind] ?? (this.kind === 'closed' ? { data: [], error: null } : undefined)
+      const a = answers[this.kind] ?? (this.kind === 'closed' || this.kind === 'closedRows' ? { data: [], error: null } : undefined)
       return Promise.resolve(a).then(res, rej)
     },
   }
@@ -31,6 +32,7 @@ const file = { v: 1, at: '2026-11-22T00:00:00Z', count: 3, rows: [song('a', 1), 
 
 beforeEach(() => {
   calls.length = 0
+  localStorage.clear()
   _forgetCatalogFile()
   answers = {}
   globalThis.fetch = vi.fn(async () => ({ ok: true, json: async () => file }))
@@ -100,11 +102,38 @@ describe('fetchCatalog', () => {
     answers = {
       changed: { data: [song('p', 5, { updated_at: 'z' })], error: null },
       count: { count: 4, error: null }, unchecked: none,
-      closed: { data: [song('p', 5, { updated_at: 'z' })], error: null },
+      closed: { data: [{ id: 'p', updated_at: 'z' }], error: null },
+      closedRows: { data: [song('p', 5, { updated_at: 'z' })], error: null },
     }
     const { data } = await fetchCatalog(T)
     expect(data.find((r) => r.id === 'p').closed).toBe(true)
     expect(data.find((r) => r.id === 'a').closed).toBeUndefined()
+  })
+  // Supabase quota — the words of a closed song are read once per change, not at every visit
+  it('a closed song kept on the device at the same stamp is not read again', async () => {
+    const base = { changed: none, count: { count: 4, error: null }, unchecked: none, closed: { data: [{ id: 'p', updated_at: 'z' }], error: null } }
+    answers = { ...base, closedRows: { data: [song('p', 5, { updated_at: 'z' })], error: null } }
+    await fetchCatalog(T)
+    expect(calls).toContain('closedRows')
+    calls.length = 0
+    _forgetCatalogFile()
+    answers = { ...base }
+    const { data } = await fetchCatalog(T)
+    expect(calls).not.toContain('closedRows')
+    expect(data.find((r) => r.id === 'p').closed).toBe(true)
+    expect(calls).not.toContain('full')
+  })
+  it('closed songs cannot be read: never falls back to the whole list', async () => {
+    answers = { changed: none, count: { count: 9, error: null }, unchecked: none, closed: { data: null, error: { message: 'timeout' } } }
+    const { data } = await fetchCatalog(T)
+    expect(calls).not.toContain('full')
+    expect(calls).not.toContain('ids')
+    expect(data).toHaveLength(3)
+  })
+  it('the words of closed songs cannot be read: never falls back to the whole list', async () => {
+    answers = { changed: none, count: { count: 4, error: null }, unchecked: none, closed: { data: [{ id: 'q', updated_at: 'y' }], error: null }, closedRows: { data: null, error: { message: 'x' } } }
+    await fetchCatalog(T)
+    expect(calls).not.toContain('full')
   })
   it('a database without db/030 yet (the closed call fails) changes nothing for the team', async () => {
     answers = {

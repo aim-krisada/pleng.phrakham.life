@@ -70,6 +70,7 @@ beforeEach(async () => {
   db = await PGlite.create()
   await db.exec(BOOTSTRAP)
   await db.exec(load('030-song-access.sql'))
+  await db.exec(load('031-song-access-quota.sql'))
   await db.exec(`insert into public.profiles values ('${PAO}', 'พี่เปา', 'approver'), ('${A}', 'เอ', 'editor'), ('${B}', 'บี', 'editor'), ('${C}', 'ซี', 'editor');
     insert into public.book_categories values ('anuchon', 'อนุชน'), ('young-grace', 'Young Grace');`)
   ;[{ id: open }] = await rows(`insert into public.songs (title_th, category) values ('1 ทุกคน', 'anuchon') returning id`)
@@ -165,5 +166,24 @@ describe('only approvers change it', () => {
     expect(await songTitles()).toEqual(['1 ทุกคน'])
     await as('authenticated', A)
     expect(await songTitles()).toEqual(['1 ทุกคน', '2 เฉพาะเอ', '3 เล่ม YG'])
+  })
+})
+
+// 031 — Supabase quota: closing stamps nothing (no song looks "just changed" to every team visit);
+// opening stamps, so the public file picks the songs up again without a full read
+describe('031 stamps only on opening', () => {
+  const stamp = async (id) => (await rows(`select updated_at::text as u from public.songs where id = '${id}'`))[0].u
+  it('closing a song or a เล่ม leaves updated_at alone; opening moves it', async () => {
+    await asOwner()
+    await db.exec(`update public.songs set updated_at = '2020-01-01' where id in ('${open}', '${yg1}')`)
+    await as('authenticated', PAO)
+    await db.exec(`select public.set_song_access('${open}', array['${A}']::uuid[], '{}')`)
+    await db.exec(`select public.set_book_access('young-grace', array['${A}']::uuid[], '{}')`)
+    expect(await stamp(open)).toMatch(/^2020-01-01/)
+    expect(await stamp(yg1)).toMatch(/^2020-01-01/)
+    await db.exec(`select public.set_song_access('${open}', '{}', '{}')`)
+    await db.exec(`select public.set_book_access('young-grace', '{}', '{}')`)
+    expect(await stamp(open)).not.toMatch(/^2020/)
+    expect(await stamp(yg1)).not.toMatch(/^2020/)
   })
 })

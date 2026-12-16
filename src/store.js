@@ -3,6 +3,7 @@ import { supabase } from './supabase.js'
 import { ENABLED_ENSEMBLES, ENABLED_INSTRUMENTS } from './lib/soundOptions.js'
 import { normalizeVolume, effectiveVolume, publishLevels } from './lib/volume.js'
 import { orderLangs } from './lib/songModel.js'
+import { forgetClosedSongs } from './lib/catalogSource.js'
 
 // Song currently open in the viewer — drives the navbar download tool.
 export const currentSong = ref(null)
@@ -441,6 +442,7 @@ export async function login(email, password) {
 
 export async function logout() {
   await supabase.auth.signOut()
+  forgetClosedSongs() // db/030 — closed songs kept for quick visits leave this device with the account
 }
 
 export async function updatePassword(password) {
