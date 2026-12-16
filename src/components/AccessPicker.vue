@@ -43,7 +43,7 @@ const invalid = computed(() => !choiceValid(v.value))
         <div class="ap-list-h">รายคน</div>
         <label v-for="p in people" :key="p.id" class="ap-check">
           <input type="checkbox" :checked="(v.users || []).includes(p.id)" :data-test="'ap-user-' + p.id" @change="toggle('users', p.id)" />
-          {{ p.name }}
+          {{ p.name }} <span v-if="p.approver" class="muted">(ผู้อนุมัติ)</span>
         </label>
       </div>
       <p v-if="invalid" class="ap-warn" role="alert">กรุณาเลือกอย่างน้อย 1 คน</p>

@@ -29,6 +29,14 @@ describe('AccessPicker', () => {
   })
 })
 
+// พี่เอม 16 ธ.ค. 2569 "ให้เฉพาะผมกับพี่เปา" — both approvers: they must be in the list to be chosen
+it('approvers are listed and marked, so "only the approvers" can be saved', async () => {
+  const w = mount(AccessPicker, { props: { modelValue: { closed: true, users: [], groups: [] }, label: 'x', people: [{ id: 'a1', name: 'เอม', approver: true }], groups: [] } })
+  expect(w.text()).toContain('(ผู้อนุมัติ)')
+  await w.find('[data-test="ap-user-a1"]').setValue(true)
+  expect(w.emitted('update:modelValue').at(-1)[0]).toEqual({ closed: true, users: ['a1'], groups: [] })
+})
+
 describe('choice rules', () => {
   it('closed with nobody is not valid; open always is', () => {
     expect(choiceValid({ closed: true, users: [], groups: [] })).toBe(false)
