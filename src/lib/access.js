@@ -9,7 +9,8 @@ export const EVERYONE = Object.freeze({ closed: false, users: [], groups: [] })
 export const choiceValid = (c) => !c?.closed || (c.users || []).length + (c.groups || []).length > 0
 
 // Everything the pickers need, in one go. → { people, groups, songRules, bookRules, error }
-//   people: [{ id, name }] — every account that is not an approver (approvers see every song anyway)
+//   people: [{ id, name, approver }] — every account. Approvers see every song anyway, but are listed
+//   too: "only พี่เอม and พี่เปา" (both approvers) must be a choice that can be saved (16 ธ.ค. 2569)
 //   groups: [{ id, name, members: [uid] }]
 //   songRules / bookRules: Map(song id | book code → { users, groups })
 export async function loadAccess() {
@@ -27,8 +28,7 @@ async function readAccess() {
   const error = p.error || g.error || m.error || r.error || null
   if (error) return { people: [], groups: [], songRules: new Map(), bookRules: new Map(), error }
   const people = (p.data || [])
-    .filter((x) => x.role !== 'approver')
-    .map((x) => ({ id: x.id, name: x.display_name || '—' }))
+    .map((x) => ({ id: x.id, name: x.display_name || '—', approver: x.role === 'approver' }))
     .sort((a, b) => a.name.localeCompare(b.name, 'th'))
   const groups = (g.data || [])
     .map((x) => ({ id: x.id, name: x.name, members: (m.data || []).filter((y) => y.group_id === x.id).map((y) => y.user_id) }))
