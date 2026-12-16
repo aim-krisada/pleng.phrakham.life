@@ -840,6 +840,7 @@ onMounted(async () => {
           <div class="song-card-head">
             <strong class="song-title">{{ s.number != null ? s.number + '. ' : '' }}{{ shownTitle(s) }}</strong>
             <span class="head-tags">
+              <span v-if="s.closed" class="badge closed" title="ดูได้เฉพาะคนที่เลือก">เฉพาะบางคน</span>
               <span v-if="loggedIn && flagCount(s)" class="badge warn" :title="flagTitle(s)">⚠️ ต้องตรวจ</span>
               <span v-if="showVerifiedBadge(s, loggedIn)" class="badge ok" :title="W.done">✓ {{ W.done }}</span>
               <span v-else-if="showUnverifiedBadge(s, loggedIn)" class="badge pending" :title="W.unfinished">{{ W.unfinished }}</span>
@@ -1527,6 +1528,8 @@ onMounted(async () => {
 /* "ยังไม่ตรวจ" = neutral grey (not alarming red — a song simply awaits review, it isn't
    broken). Slate on a light-grey chip; contrast ≥ 7:1 so it reads on the warm cream page. */
 .badge.pending { background: #eef0f2; color: #4a4f57; border: 1px solid #cfd4da; }
+/* db/030 — a song only chosen people see (team view only) */
+.badge.closed { background: #fff4e0; color: #7a4b00; border: 1px solid #f0cf8f; }
 .key-chip {
   background: var(--cream);
   border: 1px solid var(--line);

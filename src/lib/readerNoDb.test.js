@@ -11,7 +11,7 @@ function builder() {
   }
   return b
 }
-vi.mock('../supabase.js', () => ({ supabase: { from: () => builder() } }))
+vi.mock('../supabase.js', () => ({ supabase: { from: () => builder(), rpc: () => builder() } }))
 
 const { fetchCatalog, _forgetCatalogFile } = await import('./catalogSource.js')
 const song = (id, number) => ({ id, number, title_th: 't' + id, verified: true, content: { v: 2 } })

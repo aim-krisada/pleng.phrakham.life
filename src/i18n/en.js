@@ -524,4 +524,6 @@ export default {
   "ไฟล์เสียงอื่นในโปรแกรมที่ยังไม่ได้ใช้: เชลโล Bigcat cello (CC0) · ไวโอลิน VSCO-2-CE (CC0) · FluidR3_GM © Frank Wen (CC BY 3.0)": "Other sound files in the software, not used yet: cello Bigcat cello (CC0) · violin VSCO-2-CE (CC0) · FluidR3_GM © Frank Wen (CC BY 3.0)",
   "อยากช่วย": "Want to help?",
   "พบเพลงผิด หรืออยากช่วยพิมพ์เพลง ส่งอีเมลมาที่ {email}": "Found a mistake in a song, or want to help type in songs? Email us at {email}.",
+  "เฉพาะบางคน": "Selected people only",
+  "ดูได้เฉพาะคนที่เลือก": "only the people chosen can see this song",
 }
