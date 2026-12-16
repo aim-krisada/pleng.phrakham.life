@@ -80,9 +80,10 @@ watch(leadInstrument, () => soundChanged())
 // row 1 is there whenever the bar is (idle on เพลงที่ชอบ it holds the instrument chip only), so the
 // bar never changes height when a list starts. Without an instrument to choose, idle is the button row only.
 const hasTop = computed(() => !idle.value || showInst)
-// พี่เอม 13 ธ.ค. 2569: "ถ้าจอใหญ่ toolbar ควรมี row เดียว" ⇒ จอกว้างตั้งแต่ 768px แถบเหลือแถวเดียว
+// พี่เอม 13 ธ.ค. 2569: "ถ้าจอใหญ่ toolbar ควรมี row เดียว" ⇒ จอกว้างตั้งแต่ 600px แถบเหลือแถวเดียว
+// (16 ธ.ค. 2569 ลดจาก 768 ⇒ Galaxy Z Fold 6 จอในกว้าง 707px · 600 = เกณฑ์จอขนาดกลางของ Material 3)
 // ชื่อเพลงซ้าย · ปุ่มเล่นกลางจอ · เครื่องดนตรี + ปิดขวา (แบบตัวเล่นเพลงบนจอคอม เช่น Spotify, YouTube Music)
-const wideMq = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(min-width: 768px)') : null
+const wideMq = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(min-width: 600px)') : null
 const wide = ref(!!wideMq?.matches)
 wideMq?.addEventListener?.('change', (e) => { wide.value = e.matches })
 const H = computed(() => (wide.value ? 64 : hasTop.value ? 110 : 62)) // measured: 360px 109.7 · 60.7 · wide 63.x
@@ -218,9 +219,10 @@ function openSong() { if (!idle.value && current.value) router.push(`/song/${cur
 .fq-link :deep(.right) { transform: rotate(-90deg); color: var(--muted); }
 /* inst + close sit together on the right of row 1 (phone) */
 .fq-right { display: inline-flex; align-items: center; flex: 0 0 auto; }
-/* จอกว้าง: แถวเดียว — ชื่อเพลง | ปุ่มเล่น (กลางจอพอดี) | เครื่องดนตรี + ปิด */
-@media (min-width: 768px) {
-  .fq-mini { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; column-gap: 12px; padding-left: max(8px, calc((100% - var(--container)) / 2)); padding-right: max(8px, calc((100% - var(--container)) / 2)); }
+/* จอกว้าง: แถวเดียว — ชื่อเพลง | ปุ่มเล่น (กลางจอพอดี) | เครื่องดนตรี + ปิด
+   ช่องขวาไม่หดต่ำกว่าของข้างใน (จอ 600 + ตัวหนังสือใหญ่) ⇒ ชื่อเพลงหดแทน ไม่ทับปุ่มเล่น */
+@media (min-width: 600px) {
+  .fq-mini { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr); align-items: center; column-gap: 12px; padding-left: max(8px, calc((100% - var(--container)) / 2)); padding-right: max(8px, calc((100% - var(--container)) / 2)); }
   .fq-mini:not([data-idle]) { padding-top: 3px; }
   .fq-prog { position: absolute; top: 0; left: 0; right: 0; }
   .fq-top { display: contents; }
