@@ -8,7 +8,7 @@ import { ref, computed, watch, watchEffect, onMounted, onUnmounted, nextTick } f
 import { pageBreaks } from '../lib/printPages.js'
 import { useRoute, useRouter } from 'vue-router'
 import { supabase } from '../supabase.js'
-import { fetchCatalog, FILE_KEEP_MS } from '../lib/catalogSource.js'
+import { fetchCatalog, peekCatalog, FILE_KEEP_MS } from '../lib/catalogSource.js'
 import { migrateToV2, resolveContent, lyricSetName, inLyricSet, songLangs, shownLangs, readerContent, langMarks, headTitles } from '../lib/songModel.js'
 import { readCatalog, readSong, saveCatalog, isNetworkFailure } from '../lib/offlineSongs.js'
 import { songBasename } from '../lib/songName.js'
@@ -93,6 +93,8 @@ function liveFromRow(data) {
     title_th: data.title_th,
     title_en: data.title_en,
     category: data.category, // ใบ#105 — which printed book the ตามต้นฉบับ phrasing comes from
+    // db/030 — only chosen people see it: the team's list marks such songs (lib/catalogSource.js)
+    closed: !!(data.closed || peekCatalog(true)?.find((r) => r.id === data.id)?.closed),
     content,
   }
 }

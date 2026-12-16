@@ -31,6 +31,8 @@ import RevisionHistory from './RevisionHistory.vue'
 import DockKey from './DockKey.vue'
 import ExportTool from './ExportTool.vue'
 import SoundControl from './SoundControl.vue'
+import AccessPicker from './AccessPicker.vue'
+import { loadAccess, ruleFor, saveSongAccess, sameChoice, choiceValid, EVERYONE } from '../lib/access.js'
 import { headerHidden, markProgrammaticScroll } from '../lib/headerHide.js'
 
 // ---------- mode contract (DS-04) ----------
@@ -2641,6 +2643,27 @@ const myDrafts = ref([])
 const pendingDrafts = ref([])
 const profilesMap = ref({})
 
+// ── ใครดูเพลงนี้ได้ (db/030 · พี่เอม 16 ธ.ค. 2569) — approvers only. The box shows only when the
+// database has db/030 (loadAccess succeeds), so a song can never be "closed" on a database that
+// cannot keep it closed. A closed เล่ม closes every song in it; the box then says so.
+const access = ref(null)
+const songAccess = ref({ ...EVERYONE })
+const songAccessSaved = ref({ ...EVERYONE })
+const accessReady = computed(() => isApprover.value && !!access.value && !access.value.error && !reviewingDraft.value)
+const bookClosed = computed(() => !!access.value?.bookRules?.has(meta.category))
+async function refreshAccess() {
+  if (!isApprover.value || !session.value) { access.value = null; return }
+  access.value = await loadAccess()
+  syncSongAccess()
+}
+function syncSongAccess() {
+  const c = ruleFor(access.value?.songRules, editingId.value)
+  songAccess.value = { ...c, users: [...c.users], groups: [...c.groups] }
+  songAccessSaved.value = { ...songAccess.value }
+}
+watch(() => [isApprover.value, session.value?.user?.id], refreshAccess, { immediate: true })
+watch(editingId, syncSongAccess)
+
 async function loadProfilesMap() {
   if (legacy.value || !session.value) return
   const { data } = await supabase.from('profiles').select('id, display_name')
@@ -2838,6 +2861,11 @@ async function saveDirect() {
     saveMsg.value = '⚠️ กรุณาใส่ชื่อเพลงภาษาไทย'
     return false
   }
+  if (accessReady.value && !choiceValid(songAccess.value)) {
+    saveMsg.value = '⚠️ ใครดูเพลงนี้ได้: กรุณาเลือกอย่างน้อย 1 คน'
+    return false
+  }
+  const wantAccess = accessReady.value && !sameChoice(songAccess.value, songAccessSaved.value) ? { ...songAccess.value } : null
   // B-DUP — the library write. Same name + same เล่ม never goes in unnoticed.
   if (!passTitleGate('เผยแพร่')) return false
   emit('save', 'publish')
@@ -2862,6 +2890,18 @@ async function saveDirect() {
   }
   const error = res.error
   if (!editingId.value && res.data) editingId.value = res.data.id
+  // db/030 — who sees it, right after the song itself is written (a new song needs its id first)
+  let accessFailed = false
+  if (!error && wantAccess && editingId.value) {
+    const r = await saveSongAccess(editingId.value, wantAccess)
+    accessFailed = !!r.error
+    if (!r.error) {
+      if (wantAccess.closed) access.value.songRules.set(editingId.value, wantAccess)
+      else access.value.songRules.delete(editingId.value)
+      songAccess.value = { ...wantAccess }
+      songAccessSaved.value = { ...wantAccess }
+    }
+  }
   if (error) {
     // B-DUP — db/011 (if P'Aim has run it) refuses a duplicate title at the database, which
     // is also the last line under the bulk-import door. Say that in the user's words instead
@@ -2872,6 +2912,7 @@ async function saveDirect() {
   } else {
     saveMsg.value =
       count > 0 ? `⚠️ เผยแพร่แล้ว — แต่พบปัญหาโน้ต ${count} จุด (ติดป้ายไว้ให้ตรวจ)` : '✅ เผยแพร่แล้ว'
+    if (accessFailed) saveMsg.value = '⚠️ บันทึกเพลงแล้ว แต่ตั้งว่าใครดูได้ไม่สำเร็จ กดเผยแพร่อีกครั้ง'
     markClean() // B100: a published song is no longer "unsaved"
     loadedFlags.value = flags // keep in sync so a same-session re-publish preserves them
     // publishing from one's own draft closes that draft
@@ -4609,6 +4650,15 @@ defineExpose({
           ></textarea>
           <span id="edFootnoteHint" class="muted ed-refs-hint">ขึ้นใต้เพลง ตัวเล็ก ติดไปตอนพิมพ์ด้วย ⇒ อยากอธิบายคำไหน ใส่ * ท้ายคำนั้นในเนื้อ แล้วมีกล่องให้พิมพ์ใต้คำเลย ระบบเปลี่ยนดาวเป็นเลข ¹ ² ³ ให้เอง</span>
         </label>
+        <AccessPicker
+          v-if="accessReady"
+          v-model="songAccess"
+          class="ed-access"
+          label="ใครดูเพลงนี้ได้"
+          :people="access.people"
+          :groups="access.groups"
+          :note="bookClosed ? 'เล่มนี้ตั้งให้ดูได้เฉพาะบางคนอยู่แล้ว คนที่ถูกเลือกที่เล่มจะเห็นเพลงนี้ด้วย' : ''"
+        />
       </div>
     </div>
 
@@ -7005,6 +7055,7 @@ defineExpose({
 }
 .ed-refs-hint { font-size: 0.78rem; line-height: 1.3; }
 .ed-settings-grid .ed-footnote { grid-column: 1 / -1; }
+.ed-settings-grid .ed-access { grid-column: 1 / -1; }
 .ed-wordnotes { display: flex; flex-direction: column; gap: 4px; }
 .ed-wordnotes .ed-footnote-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin: 3px 0; }
 .ed-footnote-label { white-space: nowrap; }

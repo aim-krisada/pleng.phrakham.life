@@ -137,13 +137,21 @@ export async function fetchCatalog({ signedIn = false, quick = false } = {}) {
       .not('verified', 'is', true)
       .limit(MAX_DELTA + 1))
     : null
-  const [changed, counted, unchecked] = await Promise.all([changedQ, countQ, uncheckedQ || { data: [], error: null }])
+  // db/030: songs closed to most people — the file never holds them, and the database answers each
+  // account with only the ones it may see. Its own call, so a database without db/030 yet (no such
+  // function → an error) changes nothing for the rest. Each gets `closed: true` for the เฉพาะบางคน mark.
+  const closedQ = signedIn
+    ? retryOff(supabase.rpc('closed_songs_for_me').select(CATALOG_COLUMNS + ', updated_at').limit(MAX_DELTA + 1))
+    : null
+  const [changed, counted, unchecked, closedRes] = await Promise.all([changedQ, countQ, uncheckedQ || { data: [], error: null }, closedQ || { data: [], error: null }])
+  const closed = closedRes.error ? [] : (closedRes.data || []).map((r) => ({ ...r, closed: true }))
   const opts = { team: !!signedIn }
   // The database cannot be reached: the file alone is still a good, recent list.
   if (changed.error || counted.error || unchecked.error) return { data: mergeCatalog(file.rows, [], null, opts), error: null }
   if ((changed.data || []).length > MAX_DELTA || (unchecked.data || []).length > MAX_DELTA) return fetchFullCatalog({ quick })
 
-  const extra = [...(unchecked.data || []), ...(changed.data || [])]
+  // closed last, so its row (the one marked closed) is the one kept
+  const extra = [...(unchecked.data || []), ...(changed.data || []), ...closed]
   let rows = mergeCatalog(file.rows, extra, null, opts)
   let key = [file.at, counted.count, stampOf(extra)].join('|')
   if (typeof counted.count === 'number' && rows.length !== counted.count) {

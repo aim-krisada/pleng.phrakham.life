@@ -12,11 +12,15 @@ function builder(kind) {
     gt(col, v) { this.kind = 'changed'; this.since = v; return this },
     not(col, op, v) { this.kind = 'unchecked'; this.not = [col, op, v]; return this },
     range() { return this },
-    then(res, rej) { calls.push(this.kind); return Promise.resolve(answers[this.kind]).then(res, rej) },
+    then(res, rej) {
+      calls.push(this.kind)
+      const a = answers[this.kind] ?? (this.kind === 'closed' ? { data: [], error: null } : undefined)
+      return Promise.resolve(a).then(res, rej)
+    },
   }
   return b
 }
-vi.mock('../supabase.js', () => ({ supabase: { from: () => builder('full') } }))
+vi.mock('../supabase.js', () => ({ supabase: { from: () => builder('full'), rpc: (fn) => builder(fn === 'closed_songs_for_me' ? 'closed' : fn) } }))
 
 const { fetchCatalog, mergeCatalog, catalogOrder, _forgetCatalogFile, peekCatalog } = await import('./catalogSource.js')
 
@@ -87,9 +91,35 @@ describe('fetchCatalog', () => {
       unchecked: { data: [song('u', 9, { verified: false, updated_at: 'y' })], error: null },
     }
     const { data } = await fetchCatalog({ signedIn: true })
-    expect(calls.sort()).toEqual(['changed', 'count', 'unchecked'])
+    expect(calls.sort()).toEqual(['changed', 'closed', 'count', 'unchecked'])
     expect(data.map((r) => r.id)).toEqual(['a', 'b', 'u', 'c'])
     expect(data.find((r) => r.id === 'u').updated_at).toBeUndefined()
+  })
+  // db/030 — a song closed to most people: never in the file, asked for by the team only
+  it('the team also gets the closed songs it may see, marked closed', async () => {
+    answers = {
+      changed: { data: [song('p', 5, { updated_at: 'z' })], error: null },
+      count: { count: 4, error: null }, unchecked: none,
+      closed: { data: [song('p', 5, { updated_at: 'z' })], error: null },
+    }
+    const { data } = await fetchCatalog(T)
+    expect(data.find((r) => r.id === 'p').closed).toBe(true)
+    expect(data.find((r) => r.id === 'a').closed).toBeUndefined()
+  })
+  it('a database without db/030 yet (the closed call fails) changes nothing for the team', async () => {
+    answers = {
+      changed: { data: [], error: null }, count: { count: 4, error: null },
+      unchecked: { data: [song('u', 9, { verified: false })], error: null },
+      closed: { data: null, error: { message: 'Could not find the function public.closed_songs_for_me' } },
+    }
+    const { data, error } = await fetchCatalog(T)
+    expect(error).toBeNull()
+    expect(data.map((r) => r.id)).toEqual(['a', 'b', 'u', 'c'])
+  })
+  it('a reader never asks for closed songs', async () => {
+    answers = { changed: { data: [], error: null }, count: { count: 3, error: null } }
+    await fetchCatalog()
+    expect(calls).not.toContain('closed')
   })
   it('a reader never asks for unchecked songs', async () => {
     answers = { changed: { data: [], error: null }, count: { count: 3, error: null } }
