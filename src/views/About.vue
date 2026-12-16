@@ -22,55 +22,28 @@ const GH = 'https://github.com/aim-krisada/pleng.phrakham.life'
 
 <template>
   <div class="reading-page">
+    <!-- พี่เอม 16 ธ.ค. 2569: เขียนให้น้อยที่สุด จะได้ผิดน้อยที่สุด · ภาษาตรวจกับ N + G แล้ว -->
     <div class="card">
       <h2 style="margin-top: 0">{{ t('เกี่ยวกับเรา') }}</h2>
       <p>
-        <template v-for="(x, i) in seg('{site} คือคลังเพลงนมัสการที่ทำขึ้นเพื่อให้พี่น้อง ทุกคนเรียนรู้และร้องเพลงนมัสการได้ง่าย เปิดดูเนื้อร้อง คอร์ด และโน้ตตัวเลข ได้จากมือถือ แท็บเล็ต หรือคอมพิวเตอร์ เลือกดูแบบครบ หรือเนื้อร้องอย่างเดียวก็ได้ กดฟังทำนองเพื่อฝึกร้อง ย้ายคีย์ได้ทันที เก็บเพลงที่ชอบไว้ ส่งเพลงให้เพื่อน และพิมพ์เป็นกระดาษ A4 ได้')" :key="i"><strong v-if="x.slot === 'site'">เพลง.พระคำ.ชีวิต</strong><template v-else>{{ x.text }}</template></template>
+        <template v-for="(x, i) in seg('{site} คือคลังเพลงนมัสการ ดูเนื้อร้อง คอร์ด และโน้ตตัวเลขได้ กดฟังทำนองเพื่อฝึกร้องได้ ใช้ฟรี ไม่มีโฆษณา')" :key="i"><strong v-if="x.slot === 'site'">เพลง.พระคำ.ชีวิต</strong><template v-else>{{ x.text }}</template></template>
       </p>
-      <p>
-        {{ t('ติดตั้งเป็นแอพบนมือถือได้ ติดตั้งแล้วเปิดเพลงได้แม้ไม่มีเน็ต เช่น ในโบสถ์ที่ไม่มีสัญญาณ เพลงที่ทีมงานเพิ่มหรือแก้ จะเข้ามาในเครื่องเองเมื่อเปิดตอนมีเน็ต ใช้ฟรีทั้งหมด ไม่มีค่าใช้จ่าย') }}
-      </p>
+      <p style="margin-bottom: 0">{{ t('ติดตั้งเป็นแอพบนมือถือได้ และใช้ได้แม้ไม่มีเน็ต') }}</p>
     </div>
 
     <div class="card" id="license">
       <h3 style="margin-top: 0">{{ t('ซอฟต์แวร์นี้เป็นของทุกคน (Open Source)') }}</h3>
       <p>
-        <template v-for="(x, i) in seg('โปรแกรมทั้งหมดของเว็บนี้เปิดเผยโค้ดภายใต้สัญญาอนุญาต {gpl} — หมายความว่าใครก็ตาม (เช่น คริสตจักรอื่น) สามารถนำโค้ดไปใช้ ปรับแก้ และสร้างคลังเพลงของตัวเองได้ฟรี โดยมีเงื่อนไขเดียวคือต้องเปิดเผยโค้ดที่แก้ต่อไป แบบเดียวกัน ดูโค้ดและวิธีติดตั้งได้ที่ {github}')" :key="i"><a v-if="x.slot === 'gpl'" :href="GH + '/blob/main/LICENSE'" target="_blank" rel="noopener">GNU GPL v3</a><a v-else-if="x.slot === 'github'" :href="GH" target="_blank" rel="noopener">GitHub</a><template v-else>{{ x.text }}</template></template>
+        <template v-for="(x, i) in seg('โปรแกรมของเว็บนี้ให้ทุกคนนำไปใช้หรือแก้ไขได้ฟรี ตามสัญญา {gpl} แต่ต้องเปิดโค้ดที่แก้ให้คนอื่นใช้ต่อได้ ดูได้ที่ {github}')" :key="i"><a v-if="x.slot === 'gpl'" :href="GH + '/blob/main/LICENSE'" target="_blank" rel="noopener">GNU GPL v3</a><a v-else-if="x.slot === 'github'" :href="GH" target="_blank" rel="noopener">GitHub</a><template v-else>{{ x.text }}</template></template>
       </p>
-      <p class="muted">
-        <template v-for="(x, i) in seg('สัญญาอนุญาตนี้ครอบคลุมเฉพาะ{program}เท่านั้น — เนื้อเพลงและทำนองเป็นลิขสิทธิ์ของผู้ประพันธ์และผู้แปลแต่ละท่าน เรารวบรวมไว้เพื่อการนมัสการและการศึกษาภายในคริสตจักร')" :key="i"><strong v-if="x.slot === 'program'">{{ t('ตัวโปรแกรม') }}</strong><template v-else>{{ x.text }}</template></template>
-      </p>
+      <p class="muted" style="margin-bottom: 0">{{ t('เนื้อเพลงและทำนองเป็นลิขสิทธิ์ของผู้แต่งและผู้แปลแต่ละท่าน เรารวบรวมไว้เพื่อการนมัสการ') }}</p>
     </div>
 
     <div class="card">
-      <h3 class="about-h" style="margin-top: 0"><Icon name="book-open" :size="22" class="about-ico" />{{ t('ขอบคุณ & แหล่งที่มา') }}</h3>
-      <p>
-        {{ t('เว็บนี้เกิดขึ้นได้เพราะมีผู้จัดทำหนังสือเพลง ผู้ประพันธ์ ผู้แปล และผู้แบ่งปันเสียงเครื่องดนตรีมาก่อนหน้า ขอขอบพระคุณทุกท่านจากใจ') }}
-      </p>
-
-      <h4 style="margin-bottom: 4px">{{ t('โน้ตและเนื้อเพลง') }}</h4>
-      <p style="margin-top: 0">
-        <template v-for="(x, i) in seg('เพลงในเว็บจัดเป็นเล่มตามหนังสือเพลงที่คริสตจักรใช้ ได้แก่ {books} ทีมงานคีย์และตรวจทีละเพลง แล้วเทียบเคียงข้ามกับหนังสือเพลงอีกหลายเล่ม ได้แก่ เล่มเล็ก · เล่มเยอรมัน · เยอรมันอนุชน (Yuko) · เล่มมงคลสมรส · เล่มสิงคโปร์ · สิงคโปร์อนุชน · อังกฤษ Hymn · เล่มไว้อาลัย · และหนังสือบทเพลงสรรเสริญ')" :key="i"><strong v-if="x.slot === 'books'">{{ t('เล่มใหญ่ · อนุชน · เด็กเล็ก') }}</strong><template v-else>{{ x.text }}</template></template>
-      </p>
-      <p class="muted">
-        {{ t('ขอขอบคุณผู้จัดทำหนังสือเหล่านี้ทุกท่าน ที่รวบรวมและวางรากฐานไว้ให้พี่น้อง ได้ร้องเพลงนมัสการสืบต่อกันมา') }}
-      </p>
-
-      <h4 style="margin-bottom: 4px">{{ t('เสียงเครื่องดนตรี') }}</h4>
-        <p style="margin-top: 0">
-          {{ t('เสียงเปียโนที่เว็บใช้เล่นมาจาก Splendid Grand Piano (AKAI) ซึ่งเป็นสาธารณสมบัติ (Public Domain) ขอขอบคุณผู้จัดทำ') }}
-        </p>
-        <p class="muted">
-          {{ t('ในโปรแกรมยังมีไฟล์เสียงเครื่องดนตรีอื่นที่เตรียมไว้ แต่ยังไม่เปิดใช้: กีตาร์ Meta Nylon Guitar (CC0) · เชลโล Bigcat cello (CC0) · ไวโอลิน VSCO-2-CE Solo Violin (CC0) · FluidR3_GM soundfont © Frank Wen (Creative Commons Attribution 3.0)') }}
-        </p>
-
-      <h4 style="margin-bottom: 4px">{{ t('การเรียบเรียงเสียงดนตรี') }}</h4>
-      <p style="margin-top: 0">
-        {{ t('เว็บมี "เครื่องยนต์เปียโน" ที่เรียบเรียงเสียงให้ไพเราะเองอัตโนมัติ — มีตัวคุมจังหวะ (คล้ายวาทยกร) ไม่ให้เสียงชนกัน · เน้นทำนอง (มือขวา) ให้เด่นเสมอ · หายใจและยืดเสียงตรงปลายวรรค · ใส่ความเป็นมนุษย์ (ผ่อนหนักเบาและจังหวะสุ่มเล็กน้อย) · และเหยียบเพดัลให้เสียงต่อเนื่อง') }}
-      </p>
-      <p class="muted" style="margin-bottom: 0">
-        <template v-for="(x, i) in seg('อยากดูรายละเอียดเชิงเทคนิคจริง ๆ เปิดดูซอร์สโค้ดได้เลย (เผยแพร่ภายใต้ GPL v3) ที่ {github}')" :key="i"><a v-if="x.slot === 'github'" :href="GH" target="_blank" rel="noopener">GitHub</a><template v-else>{{ x.text }}</template></template>
-      </p>
+      <h3 class="about-h" style="margin-top: 0"><Icon name="book-open" :size="22" class="about-ico" />{{ t('ขอบคุณ') }}</h3>
+      <p>{{ t('ขอบคุณผู้จัดทำหนังสือเพลง ผู้แต่ง และผู้แปลทุกท่าน') }}</p>
+      <p>{{ t('เสียงเปียโนมาจาก Splendid Grand Piano (Public Domain) · เสียงกีตาร์มาจาก Meta Nylon Guitar (CC0)') }}</p>
+      <p class="muted" style="margin-bottom: 0">{{ t('ไฟล์เสียงอื่นในโปรแกรมที่ยังไม่ได้ใช้: เชลโล Bigcat cello (CC0) · ไวโอลิน VSCO-2-CE (CC0) · FluidR3_GM © Frank Wen (CC BY 3.0)') }}</p>
     </div>
 
     <!-- ใบ v3/pleng#154 — shown only when page counting is switched on (lib/analytics.js GA_ID) -->
@@ -87,12 +60,10 @@ const GH = 'https://github.com/aim-krisada/pleng.phrakham.life'
     </div>
 
     <div class="card">
-      <h3 style="margin-top: 0">{{ t('อยากช่วยทำได้อย่างไร') }}</h3>
-      <ul>
-        <li>{{ t('อยากช่วยคีย์หรือตรวจเพลง: ติดต่อทีมงานของคริสตจักร เพื่อขอบัญชีทีมแก้เพลง') }}</li>
-        <li><template v-for="(x, i) in seg('พบข้อผิดพลาดในเพลงหรือโปรแกรม: แจ้งทีมงานของคริสตจักร หรือเปิด issue ใน {github}')" :key="i"><a v-if="x.slot === 'github'" :href="GH + '/issues'" target="_blank" rel="noopener">GitHub</a><template v-else>{{ x.text }}</template></template></li>
-        <li>{{ t('เป็นนักพัฒนา: fork โปรเจกต์ไปต่อยอดได้เลย') }}</li>
-      </ul>
+      <h3 style="margin-top: 0">{{ t('อยากช่วย') }}</h3>
+      <p style="margin-bottom: 0">
+        <template v-for="(x, i) in seg('พบเพลงผิด หรืออยากช่วยพิมพ์เพลง ส่งอีเมลมาที่ {email}')" :key="i"><a v-if="x.slot === 'email'" href="mailto:pleng@phrakham.life">pleng@phrakham.life</a><template v-else>{{ x.text }}</template></template>
+      </p>
     </div>
   </div>
 </template>
