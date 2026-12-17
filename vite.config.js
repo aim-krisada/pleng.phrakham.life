@@ -68,5 +68,9 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     setupFiles: ['./vitest.setup.js'],
+    // พี่เอม 17 ธ.ค. 2569: on the 32-core machine vitest started ~31 workers at once (hundreds of MB to
+    // 1.5 GB each), filled the RAM and the system killed every Claude window. Two at a time is plenty.
+    maxWorkers: 2,
+    minWorkers: 1, // vitest 2 refuses a max below its default min (half the cores)
   },
 })
