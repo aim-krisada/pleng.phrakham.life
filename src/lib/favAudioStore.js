@@ -16,6 +16,7 @@
 // The cache name does NOT start with "pleng-": the service worker (public/sw.js) deletes every
 // "pleng-…" cache it does not know when it updates, and these files must survive a new version.
 import { ref, computed } from 'vue'
+import { songOctave } from './midi.js'
 
 export const AUDIO_CACHE = 'fav-audio-v2'
 const OLD_CACHES = ['fav-audio-v1'] // v1 kept one file per song (no instrument) — dropped once
@@ -48,7 +49,10 @@ export function storeKey(song, opts) {
   const base = (typeof location !== 'undefined' ? location.origin : 'http://localhost') + (import.meta.env?.BASE_URL || '/')
   // ท่อน 1 + ท่อนรับ เก็บแยกช่องจากทั้งเพลง ไม่ทับกัน (part = 'v1' · lib/oneVerse.js)
   const inst = encodeURIComponent(String(how.instrument || 'grand')) + (how.part ? '~' + encodeURIComponent(String(how.part)) : '')
-  return `${base}fav-audio/${encodeURIComponent(String(song.id))}/${inst}/${fingerprint({ c: song.content, how })}.mp3`
+  // แก้เสียงสูงต่ำ 17 ธ.ค. 2569 — a song now played an octave up/down is a different file; a song whose
+  // height did not change keeps its file (the field is there only when the octave moved)
+  const o = songOctave(song.content)
+  return `${base}fav-audio/${encodeURIComponent(String(song.id))}/${inst}/${fingerprint(o ? { c: song.content, how, o } : { c: song.content, how })}.mp3`
 }
 // everything before the fingerprint: one song on one instrument
 const slot = (key) => key.slice(0, key.lastIndexOf('/') + 1)

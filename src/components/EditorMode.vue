@@ -18,7 +18,7 @@ import { songBookRefs, parseBookRefs, bookRefsCodeText, bookRefLabels } from '..
 import { pendingReview } from '../lib/reviewQueue.js'
 import { WORK_WORDS } from '../i18n/workWords.js'
 import { findTitleConflicts, earlyDupNote } from '../lib/songTitleKey.js'
-import { playSong, playEnsemble, stopPlayback } from '../lib/midi.js'
+import { playSong, playEnsemble, stopPlayback, songOctave } from '../lib/midi.js'
 import { singTarget, keepInBox, SING_HANDS_OFF_MS } from '../lib/singFollow.js'
 import { presetCfg } from '../lib/arranger/presets.js'
 import { SOUND_OPTS, ENSEMBLE_OPTS, INSTRUMENT_OPTS, STYLE_OPTS } from '../lib/soundOptions.js'
@@ -3301,6 +3301,8 @@ function singAlong(n) {
 }
 async function runPlay(content, liOffset, follow = true, sing = false) {
   if (playing.value) return stopAll()
+  // แก้เสียงสูงต่ำ — a ท่อน / บรรทัด / ห้อง plays at the height the whole song plays (lib/midi.js songOctave)
+  content = { ...content, _octave: songOctave(resolvedPreview.value) }
   const id = ++playSeq
   playing.value = true
   const onNote = follow ? followBar(liOffset) : sing ? singAlong : undefined

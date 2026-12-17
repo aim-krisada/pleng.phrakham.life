@@ -581,7 +581,7 @@ async function startPlay(startIndex = 0) {
     bpm: Number(tempo.value) || resolved.value.bpm || 92,
     loop: loop.value,
     order: order.value,
-    transpose: keyTranspose(props.song.content.key, displayKey.value || props.song.content.key),
+    transpose: keyTranspose(props.song.content.key, displayKey.value || props.song.content.key, props.song.content),
     songId, startIndex, onInstrumentPending, onNote,
   }
   if (ensembleMode.value === 'ensemble') {
@@ -678,7 +678,7 @@ watch(displayKey, (k) => {
   if (!playing.value) return
   // ensemble + any real sampler can't re-tune scheduled voices → reschedule; only the synth detunes live.
   if (ensembleMode.value === 'ensemble' || isSampledInstrument(leadInstrument.value)) startPlay(playedIndex.value)
-  else setTranspose(keyTranspose(props.song.content.key, k || props.song.content.key))
+  else setTranspose(keyTranspose(props.song.content.key, k || props.song.content.key, props.song.content))
 })
 // ใบ v3/pleng#103 ข้อ 2 — live tempo change: re-schedule the notes ahead at the new bpm,
 // continuing from here — but WAIT until the number stops moving first.
@@ -740,7 +740,7 @@ function downloadJson() { if (currentSong.value) downloadSong(currentSong.value)
 
 // MP3 export moved to the dock's unified ExportTool (PDF/JSON/MP3). SongViewer just hands it
 // the content + the chosen key/tempo so the MP3 renders exactly like "ฟัง" (see the template).
-const mp3Transpose = computed(() => keyTranspose(props.song?.content?.key, displayKey.value || props.song?.content?.key))
+const mp3Transpose = computed(() => keyTranspose(props.song?.content?.key, displayKey.value || props.song?.content?.key, props.song?.content))
 
 // ---------- the ⚙ settings panel controls (§4c) — every control, inline ----------
 // icons = Lucide names (rendered via <Icon>), badge = the current value shown on the bar

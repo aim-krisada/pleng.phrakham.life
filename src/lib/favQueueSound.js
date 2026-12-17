@@ -25,7 +25,7 @@ export function queueSoundFor(song, inst) {
   }
   return {
     bpm: Number(pref.bpm) || Number(content.bpm) || 92,
-    transpose: pref.key && content.key ? keyTranspose(content.key, pref.key) : 0,
+    transpose: pref.key && content.key ? keyTranspose(content.key, pref.key, content) : 0,
     voices: soundMode.value,
     instrument,
     arranger,
