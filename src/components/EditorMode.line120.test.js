@@ -13,7 +13,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 
-vi.mock('../lib/midi.js', () => ({ playSong: vi.fn(), playEnsemble: vi.fn(), stopPlayback: () => {} }))
+vi.mock('../lib/midi.js', () => ({ songOctave: () => 0, playSong: vi.fn(), playEnsemble: vi.fn(), stopPlayback: () => {} }))
 vi.mock('../supabase.js', () => {
   const makeQuery = () => {
     const q = {}

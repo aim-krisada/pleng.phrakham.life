@@ -9,7 +9,7 @@ const { playSongSpy, playEnsembleSpy } = vi.hoisted(() => ({
   playSongSpy: vi.fn(() => Promise.resolve(true)),
   playEnsembleSpy: vi.fn(() => Promise.resolve(true)),
 }))
-vi.mock('../lib/midi.js', () => ({ playSong: playSongSpy, playEnsemble: playEnsembleSpy, stopPlayback: () => {} }))
+vi.mock('../lib/midi.js', () => ({ songOctave: () => 0, playSong: playSongSpy, playEnsemble: playEnsembleSpy, stopPlayback: () => {} }))
 vi.mock('../supabase.js', () => {
   const makeQuery = () => {
     const q = {}

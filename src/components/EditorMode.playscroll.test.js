@@ -11,6 +11,7 @@ const { playSongSpy, playEnsembleSpy } = vi.hoisted(() => ({
   playEnsembleSpy: vi.fn(() => new Promise(() => {})),
 }))
 vi.mock('../lib/midi.js', () => ({
+  songOctave: () => 0,
   playSong: playSongSpy,
   playEnsemble: playEnsembleSpy,
   stopPlayback: () => {},

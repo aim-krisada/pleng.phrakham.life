@@ -10,7 +10,7 @@ const { playSongSpy, playEnsembleSpy, ctl } = vi.hoisted(() => ({
   playEnsembleSpy: vi.fn(),
   ctl: { done: null },
 }))
-vi.mock('../lib/midi.js', () => ({ playSong: playSongSpy, playEnsemble: playEnsembleSpy, stopPlayback: () => {} }))
+vi.mock('../lib/midi.js', () => ({ songOctave: () => 0, playSong: playSongSpy, playEnsemble: playEnsembleSpy, stopPlayback: () => {} }))
 vi.mock('../supabase.js', () => {
   const makeQuery = () => {
     const q = {}
@@ -100,7 +100,10 @@ describe('ใบ#148 — karaoke ในแผ่นเพลงของหน�
     const w = await mountEd({ sidePaper: true, playContent: shown })
     run(w, /^ฟังทั้งเพลง$/)
     await nextTick()
-    expect(lastCall()[0]).toStrictEqual(shown) // (a props proxy of it, not the same object)
+    // (a props proxy of it, not the same object) · `_octave` = the whole song's height (แก้เสียงสูงต่ำ)
+    const { _octave, ...played } = lastCall()[0]
+    expect(typeof _octave).toBe('number')
+    expect(played).toStrictEqual(shown)
   })
 
   it('the floating ดูผลทั้งเพลง window draws the lit word', async () => {

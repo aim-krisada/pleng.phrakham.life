@@ -7,7 +7,7 @@ import { nextTick } from 'vue'
 import fs from 'node:fs'
 import path from 'node:path'
 
-vi.mock('../lib/midi.js', () => ({ playSong: vi.fn(), playEnsemble: vi.fn(), stopPlayback: () => {} }))
+vi.mock('../lib/midi.js', () => ({ songOctave: () => 0, playSong: vi.fn(), playEnsemble: vi.fn(), stopPlayback: () => {} }))
 vi.mock('../supabase.js', () => {
   const makeQuery = () => {
     const q = {}

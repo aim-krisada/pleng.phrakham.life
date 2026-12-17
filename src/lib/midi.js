@@ -21,11 +21,63 @@ export const KEY_MIDI = { C: 60, 'C#': 61, Db: 61, D: 62, 'D#': 63, Eb: 63, E: 6
   'F#': 66, Gb: 66, G: 55, 'G#': 56, Ab: 56, A: 57, 'A#': 58, Bb: 58, B: 59 }
 const MAJOR_SCALE = [0, 2, 4, 5, 7, 9, 11] // semitone offsets for degrees 1-7
 
-// Semitone offset to transpose a melody from one key to another. Matches how
-// songToNotes roots pitches at KEY_MIDI, so it picks the nearest register
-// (E -> C goes down 4, not up 8). Used for live key changes during playback.
-export function keyTranspose(fromKey, toKey) {
-  return (KEY_MIDI[toKey] ?? 60) - (KEY_MIDI[fromKey] ?? 60)
+// แก้เสียงสูงต่ำ (ไฟล์เสียง 17 ธ.ค. 2569: "กดคีย์ F ติดสูง · กดคีย์ G ติดต่ำ"). KEY_MIDI above keeps every
+// TONIC in G3..F#4, so a G song starts almost an octave under an F song, and moving F → G in the player
+// went DOWN 10 instead of up 2. Measured on all 1,078 songs: G songs sat D3–D4 and A songs E3–E4, while
+// C/D/E/F songs sat around C4–D5. So the octave is now chosen per SONG from its own melody: the one that
+// keeps the tune inside the range a congregation sings comfortably (C4–D5, the usual hymnal range), the
+// old one when it already fits. One rule for the whole page: songToNotes applies it, so live play, the
+// MP3, the ensemble and the prepared files all move together.
+export const SING_LOW = 60 // C4
+export const SING_HIGH = 74 // D5
+const overflowOf = (lo, hi) => Math.max(0, SING_LOW - lo) + Math.max(0, hi - SING_HIGH)
+// Of `cands` (semitone shifts, the first = the preferred one), the shift that sends lo..hi furthest INTO
+// the range; a tie keeps the earlier one.
+function bestShift(lo, hi, cands) {
+  let best = cands[0]
+  let bestOver = overflowOf(lo + best, hi + best)
+  for (const c of cands.slice(1)) {
+    const o = overflowOf(lo + c, hi + c)
+    if (o < bestOver) { best = c; bestOver = o }
+  }
+  return best
+}
+function pitchRange(notes) {
+  let lo = Infinity
+  let hi = -Infinity
+  for (const n of notes || []) {
+    if (n.midi == null) continue
+    if (n.midi < lo) lo = n.midi
+    if (n.midi > hi) hi = n.midi
+  }
+  return lo === Infinity ? null : { lo, hi }
+}
+// the octave (0 or ±12) songToNotes adds to this song so its tune sits in the singing range
+export function octaveFit(notes) {
+  const r = pitchRange(notes)
+  return r ? bestShift(r.lo, r.hi, [0, 12, -12]) : 0
+}
+
+// Semitone offset to transpose a song from one key to another in the player: the NEAREST way (F → G is up
+// 2, E → C down 4, a tritone goes down), so a higher key sounds higher. With the song's `content`, an
+// octave is added or taken off only when the moved tune would go more than a major third past the
+// singing range and the other octave fits better. Used for live key changes during playback.
+const PC = { C: 0, 'C#': 1, Db: 1, D: 2, 'D#': 3, Eb: 3, E: 4, F: 5, 'F#': 6, Gb: 6, G: 7, 'G#': 8, Ab: 8, A: 9, 'A#': 10, Bb: 10, B: 11 }
+const KEY_MARGIN = 4 // semitones (a major third) past the range a key change may still go before the octave flips
+export function keyTranspose(fromKey, toKey, content) {
+  const a = PC[fromKey]
+  const b = PC[toKey]
+  if (a == null || b == null) return 0
+  let d = (b - a + 12) % 12
+  if (d >= 6) d -= 12 // -6..+5
+  if (!d || !content) return d
+  let r = null
+  try { r = pitchRange(songToNotes(content.lines ? content : { ...content, lines: resolveContent(content) })) } catch { r = null }
+  if (!r) return d
+  // the near move wins unless it sends the tune more than KEY_MARGIN past the range (and past where the
+  // song already was) — so a song already near the top still goes UP a step, as the ear expects
+  if (overflowOf(r.lo + d, r.hi + d) <= Math.max(KEY_MARGIN, overflowOf(r.lo, r.hi))) return d
+  return bestShift(r.lo, r.hi, [d, d + 12, d - 12])
 }
 
 // Standard Italian tempo markings with representative BPM values (ps3-viewer US V1).
@@ -171,6 +223,20 @@ function expandRepeats(bars) {
 // each NoteRow digit (a held '-' or a melisma keeps its slot but takes no new word).
 // Repeat/volta marks are expanded so playback actually loops.
 export function songToNotes(content) {
+  const notes = songToNotesAt(content)
+  // แก้เสียงสูงต่ำ — the octave that fits this song's tune in the singing range (see octaveFit above).
+  // A part of a song (the editor's ฟังท่อน / ฟังบรรทัด) brings the WHOLE song's octave as `_octave`,
+  // so a line never plays an octave away from how it sounds in the full song.
+  const shift = typeof content._octave === 'number' ? content._octave : octaveFit(notes)
+  if (shift) for (const n of notes) if (n.midi != null) n.midi += shift
+  return notes
+}
+// the octave songToNotes gives this (whole, resolved) song — for playing a part of it at the same height
+export function songOctave(content) {
+  if (!content) return 0
+  try { return octaveFit(songToNotesAt(content.lines ? content : { ...content, lines: resolveContent(content) })) } catch { return 0 }
+}
+function songToNotesAt(content) {
   const root = KEY_MIDI[content.key] ?? 60
   // Suggested holds for any fermata note without a stored value (old songs / freshly-added ^),
   // so playback still holds even before the note is opened in the editor (backward-compat).

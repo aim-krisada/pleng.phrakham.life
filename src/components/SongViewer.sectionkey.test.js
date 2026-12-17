@@ -20,7 +20,7 @@ Element.prototype.scrollIntoView = Element.prototype.scrollIntoView || function 
 Element.prototype.setPointerCapture = Element.prototype.setPointerCapture || function () {}
 
 import SongViewer from './SongViewer.vue'
-import { songToNotes, KEY_MIDI } from '../lib/midi.js'
+import { songToNotes, KEY_MIDI, songOctave } from '../lib/midi.js'
 import { setEnsembleMode } from '../store.js'
 
 const Harness = {
@@ -77,8 +77,11 @@ describe('ใบ#95 — ฝึกร้อง plays a ท่อน in its own ke
     const [content] = playSongSpy.mock.calls.at(-1)
     expect(content.key).toBe('C')
     const notes = songToNotes(content).filter((n) => n.midi != null)
-    const C = KEY_MIDI.C
-    const A = KEY_MIDI.A
+    // แก้เสียงสูงต่ำ — the whole song may sit an octave up/down to fit the singing range; the ท่อน
+    // keys keep their distance inside it
+    const o = songOctave(content)
+    const C = KEY_MIDI.C + o
+    const A = KEY_MIDI.A + o
     expect(notes.map((n) => n.midi)).toEqual([C, C + 2, C + 4, A, A + 2, A + 4])
   })
 
@@ -92,6 +95,6 @@ describe('ใบ#95 — ฝึกร้อง plays a ท่อน in its own ke
     const midi = songToNotes(content).filter((n) => n.midi != null).map((n) => n.midi + opts.transpose)
     // รับ 1 now from D, รับ 2 from B — still 3 semitones apart, exactly as written (C vs A)
     expect(midi[0] - midi[3]).toBe(KEY_MIDI.C - KEY_MIDI.A)
-    expect(midi[3]).toBe(KEY_MIDI.A + 2)
+    expect(midi[3]).toBe(KEY_MIDI.A + 2 + songOctave(content))
   })
 })

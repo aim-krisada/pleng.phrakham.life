@@ -4,7 +4,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 
-vi.mock('../lib/midi.js', () => ({ playSong: () => Promise.resolve(true), playEnsemble: () => Promise.resolve(true), stopPlayback: () => {} }))
+vi.mock('../lib/midi.js', () => ({ songOctave: () => 0, playSong: () => Promise.resolve(true), playEnsemble: () => Promise.resolve(true), stopPlayback: () => {} }))
 vi.mock('../supabase.js', () => {
   const makeQuery = () => {
     const q = {}
