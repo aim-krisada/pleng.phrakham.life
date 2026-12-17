@@ -241,3 +241,34 @@ export function chordOptions(key) {
     ...rest.map((c) => ({ value: c, label: c })),
   ]
 }
+
+// เปลี่ยนคีย์แล้วคอร์ดย้ายตาม (ไฟล์เสียง "เปลี่ยน key default" 17 ธ.ค. 2569): the chords are all in and right,
+// only the key should change. Moves EVERY chord of the song (all melodies, in place) by the distance
+// fromKey → toKey, slash bass included, and each ท่อน's own key by the same distance — the melody is
+// numbers (jianpu), so it already follows the key. A chord the parser cannot read is left as it is.
+// Returns how many chords moved.
+export function moveSongChords(stanzas, arrangement, fromKey, toKey) {
+  const semis = semitonesBetween(fromKey, toKey)
+  if (!semis || noteIndex(fromKey) === -1 || noteIndex(toKey) === -1) return 0
+  let moved = 0
+  for (const st of stanzas || []) {
+    for (const ln of st?.lines || []) {
+      for (const b of ln?.bars || []) {
+        for (const s of b?.segments || []) {
+          if (!s?.chord) continue
+          const next = transposeChord(s.chord, semis, toKey)
+          if (next !== s.chord) { s.chord = next; moved++ }
+        }
+      }
+    }
+  }
+  for (const row of arrangement || []) {
+    if (row?.key) row.key = transposeKey(row.key, fromKey, toKey)
+  }
+  return moved
+}
+
+// Does any melody of the song hold a chord? (only then is there something to move)
+export function songHasChords(stanzas) {
+  return (stanzas || []).some((st) => (st?.lines || []).some((ln) => (ln?.bars || []).some((b) => (b?.segments || []).some((s) => s?.chord))))
+}

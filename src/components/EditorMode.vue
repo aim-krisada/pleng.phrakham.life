@@ -4,7 +4,7 @@ import { onBeforeRouteLeave, useRoute } from 'vue-router'
 import { supabase } from '../supabase.js'
 import { footnoteMarks, supNum, countStars, entrySig, reconcileNotes, moveLineNotesToWords } from '../lib/footnotes.js'
 import { fetchCatalog } from '../lib/catalogSource.js'
-import { KEYS, TIME_SIGNATURES, chordOptions, parseChord, normalizeChord, chordError } from '../lib/chords.js'
+import { KEYS, TIME_SIGNATURES, chordOptions, parseChord, normalizeChord, chordError, moveSongChords, songHasChords, semitonesBetween } from '../lib/chords.js'
 import { parseNotes, beatCount, expectedBeats, syllableSlots, noteBoxKinds, suggestHoldForBar, storedHold, holdValue, HOLD_STEP, HOLD_MIN, HOLD_DEFAULT, snapHalf, slurSpans } from '../lib/notation.js'
 import { planArcs, makeHalfHider } from '../lib/slurArcs.js'
 import { noteSlotEdit } from '../lib/noteSlotEdit.js'
@@ -695,6 +695,25 @@ const resolvedPreview = computed(() => ({
 // already leads with a "— ไม่มีคอร์ด —" entry (value ''), so the picker reuses it —
 // picking that clears/merges a chord at a note (no duplicate "no chord" row).
 const chordOpts = computed(() => chordOptions(opts.key))
+
+// เปลี่ยนคีย์แล้วคอร์ดย้ายตาม (ไฟล์เสียง "เปลี่ยน key default" 17 ธ.ค. 2569 — chords all in and right,
+// only the key should change; before, each chord had to be retyped). Picking a new song key changes the
+// key at once, then — only when the song has chords — asks whether the chords move too: "ย้าย" moves
+// every chord and each ท่อน key by the same distance; "ไม่ต้องย้าย" keeps the chords (the key name was the
+// thing that was wrong). Same choice music notation programs offer when transposing. `from` stays the
+// key the chords are written in, so picking twice before answering still moves them the right distance.
+const keyAsk = ref(null) // { from, to } while the question is open
+function setSongKey(k) {
+  if (!k || k === opts.key) return
+  const from = keyAsk.value ? keyAsk.value.from : opts.key
+  opts.key = k
+  keyAsk.value = semitonesBetween(from, k) && songHasChords(stanzas.value) ? { from, to: k } : null
+}
+function moveChordsToKey() {
+  if (!keyAsk.value) return
+  moveSongChords(stanzas.value, arrangement.value, keyAsk.value.from, keyAsk.value.to)
+  keyAsk.value = null
+}
 const chordPickOpts = chordOpts
 
 // The quick-pick lists common chords, but worship music also uses maj7, m7b5, sus2/4, add9,
@@ -2551,6 +2570,7 @@ function applyRow(data) {
   const movedNotes = moveLineNotesToWords({ ...content, footnote: footnote.value })
   if (movedNotes) footnote.value = movedNotes.footnote
   opts.key = content.key || 'C'
+  keyAsk.value = null
   opts.timeSignature = content.timeSignature || '4/4'
   opts.bpm = content.bpm ?? null
   // Data-safety (see rest() at the top): stash every key this editor does not model so save
@@ -2623,6 +2643,7 @@ function resetForm() {
   themeKnown.value = true
   verified.value = false
   opts.key = 'C'
+  keyAsk.value = null
   opts.timeSignature = '4/4'
   opts.bpm = null
   contentExtras.value = {} // a brand-new song inherits no unknown keys from the last one
@@ -3408,6 +3429,7 @@ function applyState(entry) {
   const s = JSON.parse(entry.doc)
   Object.assign(meta, s.meta)
   Object.assign(opts, s.opts)
+  keyAsk.value = null // undo/redo: the question was about a key that may no longer be set
   stanzas.value = s.stanzas
   arrangement.value = s.arrangement
   langVerified.value = s.langVerified || {}
@@ -4593,7 +4615,12 @@ defineExpose({
         <label>เลขเพลง<input v-model.number="meta.number" type="number" placeholder="เลขเพลง" /></label>
         <label>ชื่อเพลง (ไทย)<input v-model="meta.title_th" placeholder="ชื่อเพลง (ไทย)" /></label>
         <label>ชื่อเพลง (อังกฤษ)<input v-model="meta.title_en" placeholder="ถ้ามี" /></label>
-        <label>คีย์<ComboSelect v-model="opts.key" :options="KEYS" width="100%" /></label>
+        <label>คีย์<ComboSelect :model-value="opts.key" :options="KEYS" width="100%" @update:model-value="setSongKey" /></label>
+        <div v-if="keyAsk" class="ed-key-ask" role="status">
+          <span>คอร์ดยังเป็นคีย์ {{ keyAsk.from }} ย้ายคอร์ดทั้งเพลงไปคีย์ {{ keyAsk.to }} ไหม?</span>
+          <button type="button" @click="moveChordsToKey">ย้ายคอร์ดไป {{ keyAsk.to }}</button>
+          <button type="button" class="secondary" @click="keyAsk = null">ไม่ต้องย้าย</button>
+        </div>
         <label>จังหวะ<ComboSelect v-model="opts.timeSignature" :options="TIME_SIGNATURES" allow-custom width="100%" /></label>
         <label>ความเร็ว (BPM)<input v-model.number="opts.bpm" type="number" min="30" max="240" placeholder="BPM" /></label>
         <!-- B108: a value the user actually picks IS genuine — mark that FIELD so publish may write it.
@@ -7056,6 +7083,13 @@ defineExpose({
 .ed-refs-hint { font-size: 0.78rem; line-height: 1.3; }
 .ed-settings-grid .ed-footnote { grid-column: 1 / -1; }
 .ed-settings-grid .ed-access { grid-column: 1 / -1; }
+/* เปลี่ยนคีย์แล้วคอร์ดย้ายตาม — the question under the key field, full width */
+.ed-settings-grid .ed-key-ask {
+  grid-column: 1 / -1;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px;
+  font-size: 0.9rem;
+}
 .ed-wordnotes { display: flex; flex-direction: column; gap: 4px; }
 .ed-wordnotes .ed-footnote-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin: 3px 0; }
 .ed-footnote-label { white-space: nowrap; }
