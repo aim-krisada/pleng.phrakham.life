@@ -62,7 +62,8 @@ function onMain() {
 // ---- เครื่องดนตรี ----
 const instOpts = INSTRUMENT_OPTS.filter((o) => !o.disabled)
 const showInst = instOpts.length > 1
-const instShort = (o) => `${o.label.split(' ')[0]} ${t(o.short)}` // "🎸 กีตาร์"
+const instIcon = (o) => o.label.split(' ')[0] // "🎸"
+const instShort = (o) => `${instIcon(o)} ${t(o.short)}` // "🎸 กีตาร์"
 const instNow = computed(() => instOpts.find((o) => o.value === leadInstrument.value) || instOpts[0])
 const sheetOpen = ref(false)
 const sheetEl = ref(null)
@@ -79,13 +80,15 @@ watch(leadInstrument, () => soundChanged())
 
 // row 1 is there whenever the bar is (idle on เพลงที่ชอบ it holds the instrument chip only), so the
 // bar never changes height when a list starts. Without an instrument to choose, idle is the button row only.
-const hasTop = computed(() => !idle.value || showInst)
-// พี่เอม 13 ธ.ค. 2569: "ถ้าจอใหญ่ toolbar ควรมี row เดียว" ⇒ จอกว้างตั้งแต่ 600px แถบเหลือแถวเดียว
-// (16 ธ.ค. 2569 ลดจาก 768 ⇒ Galaxy Z Fold 6 จอในกว้าง 707px · 600 = เกณฑ์จอขนาดกลางของ Material 3)
-// ชื่อเพลงซ้าย · ปุ่มเล่นกลางจอ · เครื่องดนตรี + ปิดขวา (แบบตัวเล่นเพลงบนจอคอม เช่น Spotify, YouTube Music)
 const wideMq = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(min-width: 600px)') : null
 const wide = ref(!!wideMq?.matches)
 wideMq?.addEventListener?.('change', (e) => { wide.value = e.matches })
+// มือถือ (พี่เอม 18 ธ.ค. 2569 "จอโปร 6 ดูแล้วมี 2 บรรทัดอีกแล้ว"): ปุ่มเครื่องดนตรีย้ายมาอยู่ท้ายแถวปุ่มเล่น
+// เหลือแค่รูปเครื่องดนตรี + ลูกศร ⇒ ตอนยังไม่เล่น แถบเหลือแถวเดียว · แถวชื่อเพลงขึ้นเฉพาะตอนเล่นอยู่ (แบบแอปเพลง)
+const hasTop = computed(() => !idle.value || (showInst && wide.value))
+// พี่เอม 13 ธ.ค. 2569: "ถ้าจอใหญ่ toolbar ควรมี row เดียว" ⇒ จอกว้างตั้งแต่ 600px แถบเหลือแถวเดียว
+// (16 ธ.ค. 2569 ลดจาก 768 ⇒ Galaxy Z Fold 6 จอในกว้าง 707px · 600 = เกณฑ์จอขนาดกลางของ Material 3)
+// ชื่อเพลงซ้าย · ปุ่มเล่นกลางจอ · เครื่องดนตรี + ปิดขวา (แบบตัวเล่นเพลงบนจอคอม เช่น Spotify, YouTube Music)
 const H = computed(() => (wide.value ? 64 : hasTop.value ? 110 : 62)) // measured: 360px 109.7 · 60.7 · wide 63.x
 watch([show, H], ([v, h]) => document.documentElement.style.setProperty('--fq-mini-h', v ? h + 'px' : '0px'), { immediate: true })
 onBeforeUnmount(() => document.documentElement.style.setProperty('--fq-mini-h', '0px'))
@@ -106,7 +109,7 @@ function openSong() { if (!idle.value && current.value) router.push(`/song/${cur
       <span v-else class="fq-info" aria-hidden="true" />
       <span class="fq-right">
       <button
-        v-if="showInst" type="button" class="fq-inst" aria-haspopup="dialog" :aria-expanded="sheetOpen"
+        v-if="showInst && wide" type="button" class="fq-inst" aria-haspopup="dialog" :aria-expanded="sheetOpen"
         :aria-label="t('เครื่องดนตรี: {inst} (กดเพื่อเปลี่ยน)', { inst: t(instNow.short) })" data-test="fq-inst" @click="openSheet"
       >{{ instShort(instNow) }}<Icon name="chevron-down" :size="16" /></button>
       <button v-if="!idle" type="button" class="fq-btn" :aria-label="t('ปิดตัวเล่น')" data-test="fq-close" @click="stop"><Icon name="x" :size="20" /></button>
@@ -126,6 +129,10 @@ function openSong() { if (!idle.value && current.value) router.push(`/song/${cur
         type="button" class="fq-btn fq-mode" :class="{ on: repeatMode !== 'off' }" :aria-label="t('โหมดวน: {mode} (กดเพื่อเปลี่ยน)', { mode: t(REPEAT_LABEL[repeatMode]) })"
         :title="t(REPEAT_LABEL[repeatMode])" data-test="fq-repeat" @click="cycleRepeat"
       ><Icon :name="repeatMode === 'one' ? 'repeat-1' : repeatMode === 'all' ? 'repeat-a' : 'repeat'" :size="22" /></button>
+      <button
+        v-if="showInst && !wide" type="button" class="fq-inst fq-inst-c" aria-haspopup="dialog" :aria-expanded="sheetOpen"
+        :aria-label="t('เครื่องดนตรี: {inst} (กดเพื่อเปลี่ยน)', { inst: t(instNow.short) })" :title="t(instNow.short)" data-test="fq-inst" @click="openSheet"
+      ><span aria-hidden="true">{{ instIcon(instNow) }}</span><Icon name="chevron-down" :size="16" /></button>
     </div>
   </div>
   <Teleport to="body">
@@ -135,7 +142,11 @@ function openSong() { if (!idle.value && current.value) router.push(`/song/${cur
       data-test="fq-inst-sheet" @keydown.esc="closeSheet"
     >
       <div class="fq-grab" aria-hidden="true" />
-      <h2 id="fq-sheet-h" class="fq-sheet-h">{{ t('เลือกเครื่องดนตรี') }}</h2>
+      <!-- พี่เอม 18 ธ.ค. 2569 "ถ้าไม่เลือกอะไร กดปิดไม่ได้ ช่วยใส่ x ปิด" ⇒ ปุ่ม ✕ มุมขวาบน (Material 3 bottom sheet) -->
+      <div class="fq-sheet-top">
+        <h2 id="fq-sheet-h" class="fq-sheet-h">{{ t('เลือกเครื่องดนตรี') }}</h2>
+        <button type="button" class="fq-btn fq-sheet-x" :aria-label="t('ปิด')" data-test="fq-inst-close" @click="closeSheet"><Icon name="x" :size="22" /></button>
+      </div>
       <label v-for="o in instOpts" :key="o.value" class="fq-opt" :data-test="`fq-inst-${o.value}`">
         <input type="radio" name="fq-inst" :value="o.value" :checked="o.value === leadInstrument" @change="pick(o.value)" />
         <span class="fq-opt-t">{{ instShort(o) }}
@@ -178,7 +189,7 @@ function openSong() { if (!idle.value && current.value) router.push(`/song/${cur
 .fq-title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.3; }
 .fq-prep { font-weight: 400; color: var(--muted); }
 /* ปุ่มเรียงกลางจอ ระยะเท่ากัน แบบตัวเล่นของแอปเพลง */
-.fq-ctrls { display: flex; align-items: center; justify-content: center; gap: 14px; max-width: var(--container); margin: 0 auto; padding: 4px 8px 4px; }
+.fq-ctrls { display: flex; align-items: center; justify-content: center; gap: clamp(6px, 2.5vw, 14px); max-width: var(--container); margin: 0 auto; padding: 4px 8px 4px; }
 .fq-btn {
   flex: 0 0 auto; width: 44px; height: 44px; padding: 0;
   display: inline-flex; align-items: center; justify-content: center;
@@ -198,6 +209,9 @@ function openSong() { if (!idle.value && current.value) router.push(`/song/${cur
   font: inherit; font-size: var(--fs-sm, 14px); color: var(--ink); background: var(--bg, #fff);
   border: 1px solid var(--line); border-radius: 18px; cursor: pointer; white-space: nowrap;
 }
+.fq-inst-c { min-height: 40px; margin: 0; padding: 0 6px 0 10px; font-size: 20px; line-height: 1; }
+.fq-sheet-top { display: flex; align-items: center; justify-content: space-between; padding-right: 8px; }
+.fq-sheet-top .fq-sheet-h { margin-bottom: 0; }
 .fq-scrim { position: fixed; inset: 0; z-index: 60; background: rgba(0, 0, 0, 0.38); }
 .fq-sheet {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 61; max-width: 560px; margin: 0 auto;
@@ -229,6 +243,11 @@ function openSong() { if (!idle.value && current.value) router.push(`/song/${cur
   .fq-info { grid-column: 1; grid-row: 1; }
   .fq-ctrls { grid-column: 2; grid-row: 1; margin: 0; padding: 4px 0; }
   .fq-right { grid-column: 3; grid-row: 1; justify-self: end; }
+}
+/* จอเล็กกว่า 360 (เช่น 320): 6 ปุ่มยังแถวเดียว — ปุ่มเล็กลงนิด ระยะห่างแคบลง */
+@media (max-width: 359px) {
+  .fq-ctrls { gap: 4px; }
+  .fq-ctrls .fq-btn:not(.fq-main) { width: 40px; }
 }
 @media print { .fq-mini, .fq-spacer { display: none; } }
 </style>
