@@ -20,8 +20,10 @@ describe('แถบเล่นล่างจอ', () => {
     setLauncher({ picked: 2, total: 5, play: () => started.push(1) })
     const w = mount(QueueBar)
     await nextTick()
-    // row 1 holds only the instrument choice — no title, no count (nothing to repeat)
-    expect(w.find('.fq-top').text()).toBe(w.find('[data-test="fq-inst"]').text())
+    // phone (พี่เอม 18 ธ.ค. 2569): one row — the instrument choice sits at the end of the button row,
+    // no title row, no count (nothing to repeat)
+    expect(w.find('.fq-top').exists()).toBe(false)
+    expect(w.find('.fq-ctrls [data-test="fq-inst"]').exists()).toBe(true)
     expect(w.find('.fq-prog').exists()).toBe(false)
     const main = w.find('[data-test="fq-toggle"]')
     expect(main.attributes('aria-label')).toBe('เล่น 2 เพลง')
@@ -39,12 +41,12 @@ describe('แถบเล่นล่างจอ', () => {
     expect(w.find('[data-test="fq-toggle"]').attributes('disabled')).toBeDefined()
   })
 
-  it('controls in music-app order: shuffle · prev · play · next · repeat', async () => {
+  it('controls in music-app order: shuffle · prev · play · next · repeat (+ instrument at the end on a phone)', async () => {
     setLauncher({ picked: 1, total: 1, play: () => {} })
     const w = mount(QueueBar)
     await nextTick()
     const order = w.findAll('.fq-ctrls button').map((b) => b.attributes('data-test'))
-    expect(order).toEqual(['fq-shuffle', 'fq-prev', 'fq-toggle', 'fq-next', 'fq-repeat'])
+    expect(order).toEqual(['fq-shuffle', 'fq-prev', 'fq-toggle', 'fq-next', 'fq-repeat', 'fq-inst'])
   })
 
   it('repeat steps through the three modes; shuffle turns on and off', async () => {
@@ -95,7 +97,7 @@ describe('เลือกเครื่องดนตรีในแถบเ�
     const w = mount(QueueBar, { attachTo: document.body })
     await nextTick()
     const chip = w.find('[data-test="fq-inst"]')
-    expect(chip.text()).toContain('เปียโน')
+    expect(chip.attributes('aria-label')).toContain('เปียโน')
     await chip.trigger('click')
     await nextTick()
     const sheet = document.querySelector('[data-test="fq-inst-sheet"]')
@@ -107,8 +109,25 @@ describe('เลือกเครื่องดนตรีในแถบเ�
     await nextTick()
     expect(leadInstrument.value).toBe('nylon')
     expect(document.querySelector('[data-test="fq-inst-sheet"]')).toBeNull()
-    expect(w.find('[data-test="fq-inst"]').text()).toContain('กีตาร์')
+    expect(w.find('[data-test="fq-inst"]').attributes('aria-label')).toContain('กีตาร์')
     leadInstrument.value = 'grand'
+    w.unmount()
+  })
+
+  it('the sheet has a ✕ that closes it without changing anything (พี่เอม 18 ธ.ค. 2569)', async () => {
+    const { leadInstrument } = await import('../store.js')
+    leadInstrument.value = 'grand'
+    setLauncher({ picked: 1, total: 1, play: () => {} })
+    const w = mount(QueueBar, { attachTo: document.body })
+    await nextTick()
+    await w.find('[data-test="fq-inst"]').trigger('click')
+    await nextTick()
+    const x = document.querySelector('[data-test="fq-inst-close"]')
+    expect(x.getAttribute('aria-label')).toBe('ปิด')
+    x.click()
+    await nextTick()
+    expect(document.querySelector('[data-test="fq-inst-sheet"]')).toBeNull()
+    expect(leadInstrument.value).toBe('grand')
     w.unmount()
   })
 })
