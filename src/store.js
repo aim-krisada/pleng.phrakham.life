@@ -56,9 +56,46 @@ const DISPLAY_KEY = 'pleng.sheetDisplay'
 export const SHEET_DISPLAYS = ['all', 'chord', 'note', 'lyric', 'noteonly']
 export const sheetDisplay = ref((() => {
   try { const v = localStorage.getItem(DISPLAY_KEY); if (SHEET_DISPLAYS.includes(v)) return v } catch { /* ignore */ }
-  return 'all'
+  return 'lyric' // พี่เอม 20 ธ.ค. 2569 — most readers do not use the numbered notes (was 'all')
 })())
 watch(sheetDisplay, (v) => { try { localStorage.setItem(DISPLAY_KEY, v) } catch { /* ignore */ } })
+// พี่เอม 20 ธ.ค. 2569 — เนื้อล้วน on ฝึกร้อง: the words as big as they can be while the longest line still fits
+// this screen, so the size follows each reader's own screen (SongViewer works it out). Aa ก− / ก+ there moves
+// the words up or down FROM that fitted size (lyricFitAdjust) and leaves the other pages' size alone;
+// "คืนค่าปกติ" puts it back to the plain fit.
+const FIT_ADJ_KEY = 'pleng.lyricFitAdjust'
+export const lyricFitAdjust = ref((() => {
+  try { const v = parseFloat(localStorage.getItem(FIT_ADJ_KEY)); if (v >= -1.4 && v <= 1.4) return v } catch { /* ignore */ }
+  return 0
+})())
+watch(lyricFitAdjust, (v) => { try { localStorage.setItem(FIT_ADJ_KEY, String(v)) } catch { /* ignore */ } })
+// the size on screen while a เนื้อล้วน song is fitted (null otherwise) — Aa shows it as its %
+export const lyricFitScale = ref(null)
+export const fitTotal = (fit, adj) => Math.min(2.2, Math.max(0.8, Math.round((fit + adj) * 100) / 100))
+export function stepFontScale(d) {
+  if (lyricFitScale.value == null) return bumpFontScale(d)
+  lyricFitAdjust.value = Math.round((lyricFitAdjust.value + d) * 100) / 100
+}
+export function typeFontPct(pct) {
+  const n = Number(pct)
+  if (lyricFitScale.value == null || !Number.isFinite(n)) return setFontPct(pct)
+  const fit = lyricFitScale.value - lyricFitAdjust.value
+  lyricFitAdjust.value = Math.round((Math.min(2.2, Math.max(0.8, n / 100)) - fit) * 100) / 100
+}
+export function resetFontAll() { readingFontScale.value = 1; lyricFitAdjust.value = 0 }
+// ONE reset for everyone (พี่เอม 20 ธ.ค. 2569): every device opens songs once more on ฝึกร้อง · เนื้อล้วน with the
+// fitted size, whatever it had before. The flag makes it once: a choice made after it stays.
+const RESET_20DEC_KEY = 'pleng.reset20Dec2569'
+try {
+  if (localStorage.getItem(RESET_20DEC_KEY) !== '1') {
+    sheetDisplay.value = 'lyric'
+    lyricFitAdjust.value = 0
+    localStorage.setItem('pleng.viewMode', 'sing') // lib/viewMode.js — ฝึกร้อง, not แผ่นเพลง
+    localStorage.setItem(DISPLAY_KEY, 'lyric')
+    localStorage.setItem(FIT_ADJ_KEY, '0')
+    localStorage.setItem(RESET_20DEC_KEY, '1')
+  }
+} catch { /* a device that cannot save starts at the defaults anyway */ }
 // ใบ v1#158 — which LANGUAGES of a song's words to show (ไทย · English · 中文, several at once). ONE choice for
 // แผ่นเพลง, ฝึกร้อง and แก้ไข, kept across songs on this device. Stored as a JSON list; anything unreadable or
 // empty falls back to Thai. What each song actually shows is worked out from this (songModel.shownLangs).

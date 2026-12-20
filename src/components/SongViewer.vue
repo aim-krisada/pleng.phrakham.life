@@ -22,7 +22,8 @@ import { resolveContent, resolvePlayOrder, lyricSetName, inLyricSet, songLangs, 
 import { downloadSong } from '../lib/jsonIO.js'
 import { currentSong, readingFontScale, soundMode, setSoundMode, playStyle, setPlayStyle, styleAuto,
   sparkleLevel, setSparkleLevel, arrangeOverrides, setArrangeOverride, resetArrangeOverrides,
-  ensembleMode, setEnsembleMode, leadInstrument, setLeadInstrument, sheetDisplay, lyricJoin, LYRIC_JOIN_DEFAULT, songLangChoice, canStore, canApprove } from '../store.js'
+  ensembleMode, setEnsembleMode, leadInstrument, setLeadInstrument, sheetDisplay, lyricJoin, LYRIC_JOIN_DEFAULT, songLangChoice, canStore, canApprove,
+  lyricFitScale, lyricFitAdjust, fitTotal } from '../store.js'
 import { presetCfg, presetIdFor, recommendRecipe, songFeatures } from '../lib/arranger/presets.js'
 import { buildArrangeCfg, readTechniques } from '../lib/arranger/techniques.js'
 import { SOUND_OPTS, ENSEMBLE_OPTS, INSTRUMENT_OPTS, STYLE_OPTS } from '../lib/soundOptions.js'
@@ -279,6 +280,59 @@ const setContent = computed(() => {
 // ใบ v1#158 — the languages this song has, and which of them to draw (the one shared choice)
 const songLangList = computed(() => songLangs(setContent.value))
 const sheetLangs = computed(() => shownLangs(songLangChoice.value, songLangList.value).shown)
+
+// ---------- พี่เอม 20 ธ.ค. 2569 — เนื้อล้วน: the biggest words whose longest line still fits this screen ----------
+// "ขนาด font ใหญ่ที่สุดอัตโนมัติ เท่าที่ได้ … ขึ้นกับจอของแต่ละคน". Each line is measured on one row (.sv-fit-measure),
+// the size is scaled so the widest just fits, then checked once more (margins in px do not scale). Never below
+// 100% (a longer line wraps rather than the words going tiny — WCAG 1.4.4) and never above Aa's 220%.
+// Aa ก− / ก+ move the words from the fitted size (store.lyricFitAdjust); แผ่นเพลง keeps its own print size.
+const FIT_MIN = 1
+const FIT_MAX = 2.2
+const fitOn = computed(() => sheetMode.value === 'lyrics' && !props.sheet)
+const fitScale = ref(null)
+const textScale = computed(() => (fitOn.value && fitScale.value ? fitTotal(fitScale.value, lyricFitAdjust.value) : readingFontScale.value))
+watchEffect(() => { lyricFitScale.value = fitOn.value ? textScale.value : null })
+function widestLine(wrap) {
+  wrap.classList.add('sv-fit-measure')
+  let w = 0
+  for (const ln of wrap.querySelectorAll('.song-line')) w = Math.max(w, ln.getBoundingClientRect().width)
+  wrap.classList.remove('sv-fit-measure')
+  return w
+}
+let fitWidth = 0
+function measureFit() {
+  const wrap = sheetWrap.value
+  if (!fitOn.value || !wrap) return
+  const avail = wrap.clientWidth
+  if (!avail) return
+  fitWidth = avail
+  const now = parseFloat(wrap.style.fontSize) || textScale.value // the size the lines are measured at
+  const w = widestLine(wrap)
+  if (!w) return
+  let next = Math.floor(Math.min(FIT_MAX, Math.max(FIT_MIN, (now * avail) / w)) * 20) / 20
+  if (next === fitScale.value) return
+  fitScale.value = next
+  nextTick(() => { // the px parts did not grow with the words: step down until it really fits
+    const el = sheetWrap.value
+    if (!el || !fitOn.value) return
+    while (next > FIT_MIN && widestLine(el) > el.clientWidth) {
+      next = Math.round((next - 0.05) * 100) / 100
+      fitScale.value = next
+      el.style.fontSize = next + 'rem' // measure now, before Vue's next render
+    }
+  })
+}
+let fitTimer = null
+function scheduleFit() { clearTimeout(fitTimer); fitTimer = setTimeout(measureFit, 50) }
+let fitRO = null
+onMounted(() => {
+  if (typeof ResizeObserver === 'function') {
+    fitRO = new ResizeObserver(() => { if (sheetWrap.value && sheetWrap.value.clientWidth !== fitWidth) scheduleFit() })
+    watch(sheetWrap, (el) => { fitRO.disconnect(); if (el) fitRO.observe(el) }, { immediate: true })
+  }
+  document.fonts?.ready?.then(scheduleFit)
+})
+onUnmounted(() => { fitRO?.disconnect(); clearTimeout(fitTimer); lyricFitScale.value = null })
 // the approvers' mark on a language button: "ยังไม่ได้ตรวจ" (พี่เอม 7 ธ.ค. 2569 — approvers only)
 const songLangMarks = computed(() => langMarks(setContent.value, canApprove.value))
 const resolved = computed(() => {
@@ -843,6 +897,8 @@ onMounted(() => {
   window.addEventListener('pleng:queue-start', onQueueStart) // a เพลงที่ชอบ list starts → this song stops
 })
 function onQueueStart() { if (playing.value) stopPlay() }
+// the fitted size is worked out again for every song, words and screen width (พี่เอม 20 ธ.ค. 2569)
+watch([fitOn, resolved, lyricJoin, sheetLangs, activeSet], () => nextTick(scheduleFit))
 onUnmounted(() => {
   window.removeEventListener('pleng:queue-start', onQueueStart)
   window.removeEventListener('wheel', onUserScroll)
@@ -935,7 +991,7 @@ function onSeek({ li, si, syk }) {
     <div
       ref="sheetWrap"
       class="sheet-scale"
-      :style="{ fontSize: readingFontScale + 'rem' }"
+      :style="{ fontSize: textScale + 'rem' }"
       :id="lyricSets ? 'lset-panel' : null"
       :role="setTabsVisible ? 'tabpanel' : null"
       :aria-labelledby="setTabsVisible ? `lset-tab-${activeSet}` : null"
@@ -1228,4 +1284,8 @@ function onSeek({ li, si, syk }) {
   font-size: var(--fs-sm);
 }
 .sv-closed { margin: 4px 0 0; display: inline-block; padding: 1px 10px; border-radius: 12px; font-size: var(--fs-xs, 13px); background: #fff4e0; color: #7a4b00; border: 1px solid #f0cf8f; }
+/* พี่เอม 20 ธ.ค. 2569 — measuring pass for the เนื้อล้วน fit (measureFit): each line on one row at its own width */
+.sv-fit-measure :deep(.song-line) { width: max-content; max-width: none; white-space: nowrap; flex-wrap: nowrap; }
+.sv-fit-measure :deep(.song-line .phrase) { max-width: none; }
+.sv-fit-measure :deep(.song-line .bar-group) { flex-wrap: nowrap; }
 </style>
