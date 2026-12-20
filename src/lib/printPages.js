@@ -31,14 +31,17 @@ export function pageBreaks(paper, root) {
     if (g && g.sec === sec) g.lines.push(box(el))
     else groups.push({ sec, lines: [box(el)] })
   }
-  for (const g of groups) {
+  groups.forEach((g, gi) => {
     const gTop = g.lines[0].top
     const gBottom = g.lines.at(-1).bottom
-    if (gBottom - pageTop <= pageH) continue // the whole ท่อน fits on this page
-    if (gBottom - gTop <= pageH && gTop > pageTop) { // fits on a fresh page → it moves there whole
+    if (gBottom - pageTop <= pageH) return // the whole ท่อน fits on this page
+    // พี่เอม 20 ธ.ค. 2569 — the FIRST ท่อน never moves to page 2 whole: that left page 1 with the title
+    // alone ("ทำไมหน้านี้ขึ้นหน้า 2 เลย"). It breaks between its lines instead, as print does
+    // (SongSheet: the first .song-section is not break-inside: avoid).
+    if (gi > 0 && gBottom - gTop <= pageH && gTop > pageTop) { // fits on a fresh page → it moves there whole
       pageTop = gTop
       out.push(gTop)
-      continue
+      return
     }
     for (const ln of g.lines) { // taller than a page (or already at a page top): break between lines
       if (ln.bottom - pageTop > pageH && ln.top > pageTop) {
@@ -46,6 +49,6 @@ export function pageBreaks(paper, root) {
         out.push(ln.top)
       }
     }
-  }
+  })
   return out
 }
