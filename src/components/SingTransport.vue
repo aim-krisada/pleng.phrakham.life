@@ -13,7 +13,7 @@
 //   (ใบ#113: on a wide enough screen the two share ONE row — ไทม์ไลน์ left, the buttons right)
 //   (Aa left the bar for the shared top bar — ใบ v3/pleng#142)
 //   ⚙ Setting: วนซ้ำ · คอร์ด · แสดงผล · เนื้อร้อง  (each: ปรับ inline · ▲▼ · 📌)
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import Icon from './Icon.vue'
 import DockKey from './DockKey.vue'
 import ExportTool from './ExportTool.vue'
@@ -120,11 +120,17 @@ const segLabels = computed(() => {
   if (!railW.value) return []
   return segments.value.map((s) => (labelFits(textW(s.label), segPx(s.width, railW.value)) ? s.label : ''))
 })
+// the rail lives in a DockKey slot that can render after this component mounts (and again when the bar
+// changes layout), so follow the element itself rather than reading it once on mount
 let railRO = null
 onMounted(() => {
-  if (typeof ResizeObserver !== 'function' || !seekEl.value) return
+  if (typeof ResizeObserver !== 'function') return
   railRO = new ResizeObserver(() => { railW.value = seekEl.value?.clientWidth || 0 })
-  railRO.observe(seekEl.value)
+  watch(seekEl, (el) => {
+    railRO.disconnect()
+    railW.value = el?.clientWidth || 0
+    if (el) railRO.observe(el)
+  }, { immediate: true, flush: 'post' })
 })
 onUnmounted(() => railRO?.disconnect())
 // D5: a visible divider at every section boundary (each segment start except the first) so
