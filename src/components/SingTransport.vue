@@ -20,6 +20,7 @@ import ExportTool from './ExportTool.vue'
 import SoundControl from './SoundControl.vue'
 import TempoControl from './TempoControl.vue'
 import { t, sectionName } from '../lib/i18n.js'
+import { seekLabel, segPx, labelFits } from '../lib/seekLabels.js'
 
 const props = defineProps({
   // ใบ v3/pleng#160 — which face of the song page is showing: 'sing' (ฝึกร้อง) or 'sheet' (แผ่นเพลง)
@@ -58,6 +59,13 @@ const emit = defineEmits(['toggle-play', 'prev', 'next', 'toggle-loop', 'seek', 
 const two = (n) => String(n).padStart(2, '0')
 const fmt = (s) => `${Math.floor(Math.max(0, s) / 60)}:${two(Math.round(Math.max(0, s) % 60))}`
 const totalLabel = computed(() => fmt(props.totalSec)) // DS: show total time only
+// a screen reader hears which ท่อน the knob is in too (the names under the rail are only drawn)
+const seekValueText = computed(() => {
+  const time = t('{now} จาก {total}', { now: fmt(props.frac * props.totalSec), total: totalLabel.value })
+  const seg = segments.value.findLast((s) => s.left <= props.frac + 1e-9)
+  const name = seg ? sectionName(props.markers[segments.value.indexOf(seg)]?.name || '') : ''
+  return name ? `${time} · ${name}` : time
+})
 // B102 — "รอบ N" badge text: the ท่อน sounding now, plus "รอบ n/total" when it repeats (a
 // refrain). Empty when idle. Lets the singer see which pass of the refrain is playing (and is
 // a live proof the last refrain fires — the badge reaches "รับ • รอบ 4/4").
@@ -92,9 +100,33 @@ const segments = computed(() => {
   return ms.map((m, i) => {
     const left = Math.max(0, Math.min(1, m.frac))
     const right = i + 1 < ms.length ? Math.max(left, Math.min(1, ms[i + 1].frac)) : 1
-    return { left, width: Math.max(0, right - left), picked: m.picked, active: m.active }
+    return { left, width: Math.max(0, right - left), picked: m.picked, active: m.active, label: seekLabel(m.name) }
   })
 })
+// พี่เอม 20 ธ.ค. 2569 — the ท่อน names under the rail (lib/seekLabels.js): measured against the rail's real width,
+// each shown only where it fits its own ท่อน. Text at 12px, weight 600 — the same as .st-lab below.
+const railW = ref(0)
+let measureCtx = null
+function textW(s) {
+  if (!s) return 0
+  try {
+    measureCtx = measureCtx || document.createElement('canvas').getContext('2d')
+    if (!measureCtx) return s.length * 8
+    measureCtx.font = `600 12px ${getComputedStyle(seekEl.value || document.body).fontFamily}`
+    return measureCtx.measureText(s).width
+  } catch { return s.length * 8 }
+}
+const segLabels = computed(() => {
+  if (!railW.value) return []
+  return segments.value.map((s) => (labelFits(textW(s.label), segPx(s.width, railW.value)) ? s.label : ''))
+})
+let railRO = null
+onMounted(() => {
+  if (typeof ResizeObserver !== 'function' || !seekEl.value) return
+  railRO = new ResizeObserver(() => { railW.value = seekEl.value?.clientWidth || 0 })
+  railRO.observe(seekEl.value)
+})
+onUnmounted(() => railRO?.disconnect())
 // D5: a visible divider at every section boundary (each segment start except the first) so
 // a 2-section song clearly reads as 2 parts, not one bar.
 const dividers = computed(() => segments.value.slice(1).map((s) => s.left))
@@ -272,7 +304,7 @@ const items = computed(() => {
           :aria-valuenow="Math.round(frac * 100)"
           aria-valuemin="0"
           aria-valuemax="100"
-          :aria-valuetext="t('{now} จาก {total}', { now: fmt(frac * totalSec), total: totalLabel })"
+          :aria-valuetext="seekValueText"
           @keydown="onSeekKey"
           @pointerdown="onSeekDown"
           @pointermove="onSeekMove"
@@ -288,6 +320,15 @@ const items = computed(() => {
             :style="{ left: posOf(s.left), width: widthOf(s.width) }"
           ></span>
           <span v-for="(d, i) in dividers" :key="'d' + i" class="st-div" :style="{ left: posOf(d) }"></span>
+          <span
+            v-for="(s, i) in segments"
+            v-show="segLabels[i]"
+            :key="'l' + i"
+            class="st-lab"
+            :class="{ off: !s.picked }"
+            :style="{ left: posOf(s.left + s.width / 2) }"
+            aria-hidden="true"
+          >{{ segLabels[i] }}</span>
           <span class="st-kn" :style="{ left: posOf(frac) }"></span>
         </span>
         <!-- always in the page (empty while stopped): a live region that is already there is read out
@@ -453,9 +494,19 @@ const items = computed(() => {
 .st-trk { position: absolute; left: 10px; right: 10px; height: 4px; background: #ece5d9; border-radius: 3px; top: 50%; transform: translateY(-50%); }
 /* B2: NO progress fill (it masqueraded as selection). Selection = the section bars only:
    skipped = a visible mid-grey (distinct from the track) · selected = brand · current = taller. */
-.st-seg { position: absolute; height: 6px; top: 50%; transform: translateY(-50%); border-radius: 3px; background: #c7bba6; pointer-events: none; transition: height 0.1s; }
-.st-seg.on { background: var(--brand); }
-.st-seg.cur { height: 10px; }
+/* พี่เอม 20 ธ.ค. 2569 — WCAG 2.2 AA + colour-blind safe: a skipped ท่อน differs by SHAPE as well as colour
+   (thin 4px vs the picked 8px), and its grey is 3.4:1 on the white bar (1.4.11). Refrain vs verse is told by
+   the name under the rail, never by a colour (1.4.1). */
+.st-seg { position: absolute; height: 4px; top: 50%; transform: translateY(-50%); border-radius: 3px; background: #958a76; pointer-events: none; transition: height 0.1s; }
+.st-seg.on { background: var(--brand); height: 8px; }
+.st-seg.cur { height: 12px; }
+.st-seg.cur:not(.on) { height: 6px; }
+/* the ท่อน name under its ท่อน — 12px · 600; #4a4a4a 8.9:1, a skipped ท่อน's #757575 4.6:1 (1.4.3). Only on the
+   40px-tall phone/tablet rail; the short rails (wide dock · แผ่นเพลง's first row) have no room under the line. */
+.st-lab { display: none; position: absolute; top: calc(50% + 8px); transform: translateX(-50%); font-size: 12px; line-height: 12px; font-weight: 600; color: #4a4a4a; white-space: nowrap; pointer-events: none; z-index: 1; }
+.st-lab.off { color: #757575; }
+.dk-bar .st-lab { display: block; }
+.dk-headrow .st-lab { display: none; }
 /* D5: a clear tick at every section boundary so 2 ท่อน read as 2 parts, not one bar */
 .st-div { position: absolute; top: 50%; transform: translate(-50%, -50%); width: 2px; height: 16px; background: #fff; border-radius: 1px; z-index: 2; pointer-events: none; }
 .st-kn { position: absolute; width: 16px; height: 16px; background: var(--brand); border: 3px solid #fff; border-radius: 50%; top: 50%; transform: translate(-50%, -50%); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35); pointer-events: none; z-index: 3; }
