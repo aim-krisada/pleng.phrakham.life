@@ -11,7 +11,7 @@ import { scriptureText } from '../lib/scripture.js'
 import { ref, computed, onMounted, onUnmounted, watch, watchEffect, nextTick } from 'vue'
 import { trackFeature, trackKeyChange, trackPlayTempo } from '../lib/analytics.js'
 import { songPref, setSongPref } from '../lib/songPrefs.js'
-import { pauseQueue } from '../lib/favQueue.js'
+import { pauseQueue, keepSong } from '../lib/favQueue.js'
 import { KEYS } from '../lib/chords.js'
 import {
   playSong, playEnsemble, stopPlayback, setTranspose, keyTranspose, songToNotes, TEMPO_MARKS,
@@ -603,6 +603,18 @@ watch(playingSyl, scrollToPlaying)
 watch(playingSeg, (seg) => { if (!playingSyl.value) scrollToPlaying(seg) })
 
 let playGen = 0
+// พี่เอม 20 ธ.ค. 2569 — once this song has been played here, keep its sound on the device when the playing
+// stops (paused, ended, or the page left), the same file the list player uses (lib/favQueue.keepSong).
+// Not while it plays: making the file is heavy and must not make the live sound stutter on a phone.
+let playedHere = false
+function keepPlayed() {
+  if (!playedHere || !props.favId) return // a saved song only — not a new song or an unsaved draft
+  playedHere = false
+  const song = { ...props.song, id: props.song?.id ?? props.favId }
+  setTimeout(() => { keepSong(song).catch(() => {}) }, 1500)
+}
+watch(playing, (on) => { if (on) playedHere = true; else keepPlayed() })
+onUnmounted(keepPlayed)
 function stopPlay() {
   playGen++
   stopPlayback()
