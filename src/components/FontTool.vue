@@ -9,7 +9,7 @@
 // it on an outside click and opening another menu closes it. The popup is clamped to stay on-screen.
 import { computed, nextTick, ref, watch } from 'vue'
 import { trackFeature } from '../lib/analytics.js'
-import { readingFontScale, bumpFontScale, resetFontScale, setFontPct, siteFont, setSiteFont, fontBold, shellMenu } from '../store.js'
+import { readingFontScale, siteFont, setSiteFont, fontBold, shellMenu, lyricFitScale, lyricFitAdjust, stepFontScale, typeFontPct, resetFontAll } from '../store.js'
 import NumberEntry from './NumberEntry.vue'
 import { fontStepLabels } from '../lib/fontStepLabels.js'
 import { t, uiLang, setUiLang, UI_LANGS, UI_LANG_NAME } from '../lib/i18n.js'
@@ -17,7 +17,10 @@ import { t, uiLang, setUiLang, UI_LANGS, UI_LANG_NAME } from '../lib/i18n.js'
 const open = computed(() => shellMenu.value === 'aa')
 const btnEl = ref(null)
 const popEl = ref(null)
-const pct = computed(() => Math.round(readingFontScale.value * 100))
+// พี่เอม 20 ธ.ค. 2569 — on a เนื้อล้วน song the size is fitted to the screen (store.lyricFitScale): show that size
+const pct = computed(() => Math.round((lyricFitScale.value ?? readingFontScale.value) * 100))
+// "คืนค่าปกติ" = the defaults: 100% on the other pages, and the plain fitted size for เนื้อล้วน
+const atDefault = computed(() => readingFontScale.value === 1 && lyricFitAdjust.value === 0)
 // ก− / ก+ on a Thai interface, A− / A+ on English or Chinese (ใบ#159) — follows the screen language
 const step = computed(() => fontStepLabels(uiLang.value))
 // ภาษาของหน้าจอ (พี่เอม 13 ธ.ค. 2569) — each language's name is written in its own script, so a reader
@@ -31,7 +34,7 @@ function pickLang(v) {
 // หน้าสถิติ (พี่เอม 18 พ.ย. 2569) — do people make the words bigger or smaller?
 function bump(d) {
   trackFeature(d > 0 ? 'font_up' : 'font_down')
-  bumpFontScale(d)
+  stepFontScale(d)
 }
 function setBold(v) { fontBold.value = v }
 function toggle() { shellMenu.value = open.value ? null : 'aa' }
@@ -94,12 +97,12 @@ watch(open, async (v) => {
         <button class="ft-step" :aria-label="t('ตัวเล็กลง')" :disabled="pct <= 80" @click="bump(-0.1)">
           <span class="ft-step-txt" aria-hidden="true">{{ step.smaller }}</span>
         </button>
-        <b class="ft-pct" aria-live="polite"><NumberEntry :value="pct" :min="80" :max="220" suffix="%" :label="t('ขนาดตัวอักษร')" @set="setFontPct" /></b>
+        <b class="ft-pct" aria-live="polite"><NumberEntry :value="pct" :min="80" :max="220" suffix="%" :label="t('ขนาดตัวอักษร')" @set="typeFontPct" /></b>
         <button class="ft-step" :aria-label="t('ตัวใหญ่ขึ้น')" :disabled="pct >= 220" @click="bump(0.1)">
           <span class="ft-step-txt" aria-hidden="true">{{ step.bigger }}</span>
         </button>
       </div>
-      <button class="ft-reset" :disabled="pct === 100" @click="resetFontScale">{{ t('คืนค่าปกติ (100%)') }}</button>
+      <button class="ft-reset" :disabled="atDefault" @click="resetFontAll">{{ t('คืนค่าปกติ (100%)') }}</button>
       <div class="ft-sep" role="separator"></div>
       <div class="sb-font">
         <div class="sb-font-lbl">{{ t('ตัวอักษรไทย') }}</div>
