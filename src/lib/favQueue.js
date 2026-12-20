@@ -365,6 +365,24 @@ async function prepareAhead() {
   }
 }
 
+// พี่เอม 20 ธ.ค. 2569 — "กดเล่นเพลงเดี่ยว ๆ มันไม่เก็บ … ควรได้ผลเหมือนกัน": a song played on its own page is
+// kept too. The song page plays note by note (no file), so once it stops this makes the SAME file the list
+// player would make and keeps it — quietly, one heavy job at a time, and never when the phone should be
+// spared (Data Saver · low battery). Afterwards the list plays it at once, without the internet, and the
+// row shows it is kept. Nothing happens if it is already kept or being made.
+export async function keepSong(song) {
+  if (!song?.id || !song.content) return false
+  const opts = optsFor(song)
+  const key = storeKey(song, opts)
+  if (isStored(key) || inflight.has(key)) return false
+  if (await spareReason()) return false
+  await keepChain // something else is being shrunk — wait for it
+  if (isStored(key) || inflight.has(key)) return false
+  let buf
+  try { buf = await makeBuffer(song, key, opts, { quiet: true }) } catch { return false }
+  return keepOnDevice(key, buf, metaOf(song, opts))
+}
+
 // The instrument (or another sound choice) changed while a list plays: the song now playing keeps
 // playing, its new sound is made, then swapped in at the same moment of the song. The kept files of the
 // old sound stay (switching back is instant). What is prepared ahead follows the new sound.
