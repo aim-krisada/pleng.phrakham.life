@@ -23,6 +23,7 @@ import { t } from '../lib/i18n.js'
 import { withUiTitle } from '../lib/songTitle.js'
 import { trackPage, songPageTitle, trackFeature, trackDeadEnd, songParts } from '../lib/analytics.js'
 import { songBookRefs } from '../lib/bookCodes.js'
+import { songBookName } from '../lib/bookshelf.js'
 import Icon from '../components/Icon.vue'
 import SongViewer from '../components/SongViewer.vue'
 import NumberEntry from '../components/NumberEntry.vue'
@@ -395,6 +396,12 @@ const sheetBookRefs = computed(() => (liveSong.value
   ? songBookRefs({ ...liveSong.value, book_refs: liveSong.value.book_refs ?? loadedSong.value?.book_refs })
   : []))
 
+// พี่เอม 27 ธ.ค. 2569 — แผ่นเพลง names its เล่ม like ฝึกร้อง does (screen only; paper keeps its one-line head)
+const sheetBookName = computed(() => {
+  const category = liveSong.value?.category ?? loadedSong.value?.category
+  return category ? songBookName({ category }) : ''
+})
+
 // ใบ v3/pleng#146 — every setting the แผ่นเพลง dock had, now a row in the ก่อนพิมพ์ panel (nothing taken away).
 // ดาวน์โหลด (JSON · MP3) stays in ฝึกร้อง's ดาวน์โหลด button (ใบ#146 Notes 2).
 const printSettings = computed(() => [
@@ -483,6 +490,7 @@ const paperSheetProps = computed(() => ({
   songTitle: sheetPrintTitle.value,
   songSubtitle: sheetPrintSubtitle.value,
   bookRefs: sheetBookRefs.value,
+  book: sheetBookName.value,
   songbook: sheetBook.value === 'songbook',
   lyricJoin: sheetLyricJoin.value !== 'split',
   bookPhrases: sheetBookMap.value,
