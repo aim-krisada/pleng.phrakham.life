@@ -47,7 +47,7 @@ export function partsOf(row) {
   const melody = {}
   const words = {}
   for (const k of Object.keys(c).sort()) {
-    if (k === 'footnote' || k === 'langVerified' || k === 'titles') continue // titles: ชื่อภาษาอื่น (ใบ #190)
+    if (k === 'footnote' || k === 'langVerified' || k === 'titles' || k === 'sourceNote') continue // titles: ชื่อภาษาอื่น (ใบ #190)
     if (MELODY_KEYS.includes(k)) melody[k] = c[k]
     // a word's note (ใบ #178) is a หมายเหตุ, and English / 中文 words are เนื้อภาษาอื่น
     else if (k === 'arrangement') words[k] = (Array.isArray(c[k]) ? c[k] : []).map(thaiRow)
@@ -61,7 +61,7 @@ export function partsOf(row) {
     words: JSON.stringify(words),
     langs: JSON.stringify([r.title_en || null, c.langVerified ?? null, rowsOf.map(altLyrics), c.titles ?? null]),
     notes: JSON.stringify([c.footnote || '', wordNotes]),
-    info: JSON.stringify([r.category ?? null, r.theme ?? null, r.book_refs ?? null, r.scripture ?? null]),
+    info: JSON.stringify([r.category ?? null, r.theme ?? null, r.book_refs ?? null, r.scripture ?? null, c.sourceNote || null]),
   }
 }
 
@@ -176,7 +176,7 @@ export function changeDetails(before, after) {
   }
   // other word fields (other languages, lyric sets …) not covered above
   for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
-    if (['stanzas', 'arrangement', 'key', 'timeSignature', 'bpm', 'footnote', 'lines'].includes(k)) continue
+    if (['stanzas', 'arrangement', 'key', 'timeSignature', 'bpm', 'footnote', 'sourceNote', 'lines'].includes(k)) continue
     if (k === 'langVerified') { if (!same(a[k], b[k])) out.push('เปลี่ยนป้ายตรวจภาษาแล้ว'); continue }
     if (k === 'titles') { // ใบ v3/pleng#190 — the Chinese title (content.titles.zh)
       const ta = (a.titles && typeof a.titles === 'object') ? a.titles : {}
@@ -190,6 +190,10 @@ export function changeDetails(before, after) {
   }
   if ((a.footnote || '') !== (b.footnote || '')) {
     out.push(b.footnote ? `หมายเหตุท้ายเพลง: ${quote(a.footnote)} → ${quote(b.footnote)}` : 'ลบหมายเหตุท้ายเพลง')
+  }
+  // พี่เอม 27 ธ.ค. 2569 — ที่มาของเพลง (ใต้คีย์ · จังหวะ) · ชื่อจาก N + G + O
+  if ((a.sourceNote || '') !== (b.sourceNote || '')) {
+    out.push(b.sourceNote ? `ที่มาของเพลง: ${quote(a.sourceNote)} → ${quote(b.sourceNote)}` : 'ลบที่มาของเพลง')
   }
 
   // v1 songs: one line per changed line

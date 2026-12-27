@@ -1,6 +1,5 @@
 <script setup>
 import { uiTitle, withUiTitle } from '../lib/songTitle.js'
-import { scriptureText } from '../lib/scripture.js'
 // The read/listen surface for one song — same engine as the old SongView (play,
 // transpose, tempo, loop, font size, display layers, play-by-section + follow-along
 // highlight = the karaoke feel). The controls are a bottom "music player" built on the
@@ -941,11 +940,8 @@ function onSeek({ li, si, syk }) {
     <header class="sv-head no-print" :style="{ fontSize: readingFontScale + 'rem' }" :class="{ 'has-fav': favId }">
       <!-- ★ top-right of the title, like a bookmark on the page (ใบ v3/pleng#152) -->
       <FavStar v-if="favId" class="sv-fav" :id="favId" :title="uiTitle(song) || song.title_th || ''" />
-      <SongHead :title="headTitle" :subtitle="headSubtitle" :note="heads.ours ? t('ชื่อเพลงนี้เว็บแปลเอง ยังไม่ใช่ชื่อจากหนังสือ') : ''" :info="headInfo" :book="headBook" screen-title />
+      <SongHead :title="headTitle" :subtitle="headSubtitle" :note="heads.ours ? t('ชื่อเพลงนี้เว็บแปลเอง ยังไม่ใช่ชื่อจากหนังสือ') : ''" :info="headInfo" :book="headBook" :scripture="song.scripture || ''" :source="song.content?.sourceNote || ''" screen-title />
       <p v-if="song.closed" class="sv-closed" data-test="sv-closed">{{ t('เฉพาะบางคน') }} · {{ t('ดูได้เฉพาะคนที่เลือก') }}</p>
-      <div v-if="song.scripture" class="song-refs">
-        <div class="scripture-tag muted">📖 {{ scriptureText(song.scripture) }}</div>
-      </div>
     </header>
 
     <!-- 717 multi-lyric — the words under the SAME melody, switched by segmented tabs that
@@ -1284,17 +1280,7 @@ function onSeek({ li, si, syk }) {
 .sv-fav { position: absolute; top: 0; right: 0; }
 .sv-head :deep(.sheet-print-title.on-screen) { text-align: left; }
 .sv-head.has-fav :deep(.sheet-print-title.on-screen) { padding-right: var(--touch-min); }
-/* B053 — the scripture caption: muted small text (matches SongList's caption weight), on its own
-   line so a long reference wraps cleanly on a phone. Uses S0 tokens only. */
-.song-refs {
-  margin-bottom: var(--sp-3);
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-1);
-}
-.song-refs .scripture-tag {
-  font-size: var(--fs-sm);
-}
+/* B053 — the 📖 scripture caption now lives in SongHead, shared with แผ่นเพลง (พี่เอม 27 ธ.ค. 2569) */
 .sv-closed { margin: 4px 0 0; display: inline-block; padding: 1px 10px; border-radius: 12px; font-size: var(--fs-xs, 13px); background: #fff4e0; color: #7a4b00; border: 1px solid #f0cf8f; }
 /* พี่เอม 20 ธ.ค. 2569 — measuring pass for the เนื้อล้วน fit (measureFit): each line on one row at its own width */
 .sv-fit-measure :deep(.song-line) { width: max-content; max-width: none; white-space: nowrap; flex-wrap: nowrap; }

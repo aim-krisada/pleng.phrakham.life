@@ -491,6 +491,8 @@ const paperSheetProps = computed(() => ({
   songSubtitle: sheetPrintSubtitle.value,
   bookRefs: sheetBookRefs.value,
   book: sheetBookName.value,
+  scripture: loadedSong.value?.scripture || '',
+  source: liveSong.value?.content?.sourceNote || '',
   songbook: sheetBook.value === 'songbook',
   lyricJoin: sheetLyricJoin.value !== 'split',
   bookPhrases: sheetBookMap.value,
