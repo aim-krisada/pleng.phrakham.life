@@ -74,7 +74,7 @@ describe('ใบ#144 — the head at the top of ฝึกร้อง', () => {
     expect(h1.classes()).toContain('on-screen')
     expect(headText(w)).toBe('คีย์ E จังหวะ 3/4 อ้างอิง ล.305 · ย.274')
     // the scripture caption stays, under the head
-    expect(head.find('.scripture-tag').text()).toContain('สดุดี 46:1')
+    expect(head.find('[data-test="head-scripture"]').text()).toContain('สดุดี 46:1')
     // the old "แหล่งเพลง:" caption is gone — อ้างอิง in the head says the same thing
     expect(w.text()).not.toContain('แหล่งเพลง')
   })
@@ -118,7 +118,7 @@ describe('ใบ#144 — the head at the top of ฝึกร้อง', () => {
     await nextTick()
     expect(headText(w)).toBe('คีย์ E')
     expect(w.find('.sv-head').text()).not.toMatch(/จังหวะ|อ้างอิง|—|undefined|null/)
-    expect(w.find('.sv-head .scripture-tag').exists()).toBe(false)
+    expect(w.find('.sv-head [data-test="head-scripture"]').exists()).toBe(false)
   })
 
   it('AC4 — a song with no key, meter or refs gets the title alone, with no head line at all', async () => {

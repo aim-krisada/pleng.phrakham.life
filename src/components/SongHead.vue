@@ -8,6 +8,7 @@
 //     song with none of them gets no line at all (no blank, no dash).
 import { computed } from 'vue'
 import { t } from '../lib/i18n.js'
+import { scriptureText } from '../lib/scripture.js'
 
 const props = defineProps({
   title: { type: String, default: '' },
@@ -20,6 +21,11 @@ const props = defineProps({
   subtitle: { type: String, default: '' },
   // พี่เอม 13 ธ.ค. 2569 — หมายเหตุใต้ชื่อที่เว็บแปลเอง (บนจอเท่านั้น ⇒ แผ่นที่พิมพ์ไม่เลื่อน)
   note: { type: String, default: '' },
+  // พี่เอม 27 ธ.ค. 2569 — ฝึกร้อง กับ แผ่นเพลง มีหัวเพลงเหมือนกัน: ข้อพระคัมภีร์ 📖 (song.scripture) และ
+  // ที่มาของเพลง (content.sourceNote — พี่เปา: ข้อมูลของเพลงอยู่ใต้คีย์ · จังหวะ ส่วนหมายเหตุที่ขยายเนื้อร้องอยู่ท้ายเพลง)
+  // บนจอเท่านั้น ⇒ แผ่นที่พิมพ์ยังเป็นหัวบรรทัดเดียว เพลงไม่ล้นหน้า
+  scripture: { type: String, default: '' },
+  source: { type: String, default: '' },
 })
 const hasHead = computed(() => props.head && !!(props.info.key || props.info.meter || props.info.refs || props.book))
 </script>
@@ -33,6 +39,10 @@ const hasHead = computed(() => props.head && !!(props.info.key || props.info.met
   <p v-if="hasHead" class="sheet-head">
     <span v-if="info.key" class="sheet-head-item">{{ t('คีย์') }} <b>{{ info.key }}</b></span>{{ info.key && info.meter ? ' ' : '' }}<span v-if="info.meter" class="sheet-head-item">{{ t('จังหวะ') }} <b>{{ info.meter }}</b></span>{{ (info.key || info.meter) && info.refs ? ' ' : '' }}<span v-if="info.refs" class="sheet-head-item sheet-head-refs">{{ t('อ้างอิง') }} <b>{{ info.refs }}</b></span><span v-if="book" class="sheet-head-item sheet-head-book no-print" data-test="head-book">{{ book }}</span>
   </p>
+  <div v-if="head && (scripture || source)" class="sheet-head-more no-print">
+    <p v-if="scripture" class="sheet-head-scripture" data-test="head-scripture">📖 {{ scriptureText(scripture) }}</p>
+    <p v-if="source" class="sheet-head-source" data-test="head-source">{{ source }}</p>
+  </div>
 </template>
 
 <style scoped>
@@ -45,6 +55,9 @@ const hasHead = computed(() => props.head && !!(props.info.key || props.info.met
   line-height: 1.4;
   color: var(--ink);
 }
+.sheet-head-more { margin: -0.4em 0 0.8em; font-size: var(--fs-sm, 0.9em); line-height: 1.4; color: var(--muted); } /* #757575 = 4.6:1 */
+.sheet-head-more p { margin: 0 0 0.2em; }
+@media print { .sheet-head-more { display: none; } }
 .sheet-head-item { display: inline-block; white-space: nowrap; margin-right: 1em; }
 /* ใบ v3/pleng#189 — the เล่ม, as the same small pill the search cards use */
 .sheet-head-book {
